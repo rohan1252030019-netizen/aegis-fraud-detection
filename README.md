@@ -200,6 +200,7 @@ python scripts/generate_stage_config.py --check
 ## 📑 Documentation
 
 - [Project Structure & Desktop Conversion Guide](docs/PROJECT_STRUCTURE.md)
+- [Claims Register (claim-to-code map)](docs/CLAIMS_REGISTER.md)
 - [Implementation Gap Matrix](docs/AEGIS_IMPLEMENTATION_GAP.md)
 - [Empirical Evaluation & Benchmarking Report](docs/EVALUATION.md)
 - [Final Architectural Implementation Report](docs/AEGIS_FINAL_IMPLEMENTATION_REPORT.md)
