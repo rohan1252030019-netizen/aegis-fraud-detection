@@ -36,6 +36,7 @@ from ml.fusion.engine import EvidenceFusionEngine
 from ml.fusion.evidence import UnifiedRiskProfile, EvidenceItem
 from ml.explainability.engine import SHAPExplainabilityEngine
 from ml.verification.engine import FormalVerificationEngine
+from ml.verification.gate import apply_verification_gate
 from ml.threat_memory.store import ThreatMemoryStore
 from ml.llm.client import OllamaIntelligenceClient
 from ml.pipeline_stages import validate_stage_order
@@ -323,6 +324,27 @@ class AegisPipelineOrchestrator:
             threat_memory_matches=t_matches,
             formal_verification_status=verif_report.overall_status,
         )
+
+        # Step 10b: Verify the LLM narrative against the ledger, then gate the dossier.
+        valid_accounts = set(clean_df["sender_account_id"].astype(str)).union(
+            set(clean_df["receiver_account_id"].astype(str))
+        )
+        narrative_check = self.verifier.verify_llm_claims(
+            llm_text=brief.get("narrative", ""),
+            df=clean_df,
+            valid_accounts=valid_accounts,
+            account_id=account_id,
+        )
+        brief["verification"] = narrative_check
+        brief["is_grounded"] = narrative_check["is_grounded"]
+        brief["verification_status"] = narrative_check["verification_status"]
+        gate_result = apply_verification_gate(
+            profile=fused_profile,
+            narrative_check=narrative_check,
+            evidence_status=verif_report.overall_status,
+            brief=brief,
+        )
+
         dur_llm = round((time.monotonic() - t0) * 1000, 2)
         t_end_iso = datetime.now(timezone.utc).isoformat()
         llm_meta = {
@@ -335,6 +357,9 @@ class AegisPipelineOrchestrator:
             "output_count": 1,
             "error": None,
             "provider": brief["provider"],
+            "is_grounded": narrative_check["is_grounded"],
+            "verification_status": narrative_check["verification_status"],
+            "withheld": brief.get("withheld", False),
         }
         trace.append(llm_meta)
         _notify("OLLAMA_INVESTIGATION", "COMPLETED", llm_meta)
@@ -365,6 +390,8 @@ class AegisPipelineOrchestrator:
             },
             "explainability": explanation.to_dict(),
             "formal_verification": verif_report.to_dict(),
+            "narrative_verification": narrative_check,
+            "dossier_status": gate_result["dossier_status"],
             "threat_memory_matches": t_matches,
             "investigation_brief": brief,
             "data_quality": quality_report.to_dict(),
