@@ -2,7 +2,7 @@
 
 **Document Version:** 1.0.0  
 **Target Dataset:** `aegis_100mb_synthetic_transactions.csv` (100.00 MB, 663,373 rows)  
-**Status:** RESOLVED — Production-Grade Fix Implemented & Verified  
+**Status:** RESOLVED — parser fix implemented and verified on the synthetic dataset. This is a diagnostic record, not a production-certification claim.
 
 ---
 

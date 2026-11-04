@@ -1,83 +1,93 @@
-# AEGIS Empirical Architectural Evaluation & Benchmark Report
+# AEGIS Synthetic Evaluation & Benchmark Report
 
-**Specification Reference**: VIT FF No. 180 (Section 3 Performance Metrics) & Patent Claims 1-8  
-**Evaluation Date**: 2026-09-23 13:21:16 UTC  
-**Evaluator**: AEGIS Autonomous Automated Testing Harness  
+> **Status: synthetic, detector-aligned benchmark — not independent validation.**
+> The cohort is generated inside `scripts/evaluate_pipeline.py`, and mule accounts are constructed to match detector thresholds. These numbers show that the pipeline runs end to end and expose its precision/recall trade-off; they do not establish real-world fraud-detection performance.
+>
+> **Harness status:** the report generator currently crashes on a stage-name mismatch while computing per-layer latency. Classification metrics below were printed before that failure. Latency percentiles are therefore not reported here; the fix is tracked as B7 in the correctness sprint.
+
+**Evaluation Date**: 2026-11-05 (latest reproducible local run)
+**Evaluator**: `scripts/evaluate_pipeline.py` on the current machine
 
 ---
 
 ## 1. Executive Summary
 
-This report measures the empirical performance gains of the **AEGIS Biomimetic Multi-Layer Architecture** compared against traditional **Siloed Threshold AML Systems**. 
+This report measures the behaviour of the **AEGIS multi-layer pipeline** against a **siloed threshold baseline** on a generated cohort.
 
-Traditional transaction monitoring platforms analyze indicators in isolation (e.g. single transaction volume > ₹10,000, daily volume spikes). As a result, sophisticated money-mule rings—which employ structured amounts below reporting ceilings, multi-hop conduit chains, and rapid passthroughs—consistently evade detection (yielding high False Negative Rates), while legitimate payroll and high-net-worth customers trigger excessive alerts (yielding high False Positive Rates).
+The baseline flags single-transaction amounts above a fixed threshold. AEGIS combines temporal rules, an Isolation Forest behavioral model, graph topology, threat-memory similarity, SHAP attribution and a weighted fusion score.
 
-AEGIS resolves this fundamental limitation by combining:
-1. **Pre-processing Data Quality Verification** (zero dirty data ingestion)
-2. **Temporal Anomaly Modeling** (Rules + Neural Sequence Transformer)
-3. **Behavioral Anomaly Profiling** (Unsupervised Isolation Forest with SHAP attributions)
-4. **Graph Correlation & Topological Ring Extraction** (NetworkX Fan-In/Fan-Out/Cycle detection)
-5. **Multi-Layer Evidence Fusion** ($R = f(T, A, G, H, C)$)
-6. **Formal Verification Guardrails** (Grounded database assertions preventing hallucinations)
-7. **Vectorized Threat Memory** (Sub-millisecond cosine similarity against verified historical syndicates)
+The current result is a **high-recall, low-precision** operating point: AEGIS catches more synthetic mule accounts than the baseline, but raises many more false positives. It is not a production-ready detector.
+
+1. **Pre-processing data quality checks**
+2. **Temporal rules** (the sequence transformer is experimental and does not contribute to the fused score)
+3. **Behavioral Isolation Forest profiling** with SHAP attributions
+4. **Graph correlation** (fan-in/fan-out/cycle detection)
+5. **Weighted evidence fusion** ($R = w_T T + w_A A + w_G G + w_H H$)
+6. **Rule-based evidence verification** (ledger assertions, not theorem proving)
+7. **Threat memory** (cosine similarity over stored patterns; seeds are synthetic)
 
 ---
 
 ## 2. Quantitative Comparative Benchmark
 
-Evaluated over a cohort of **105 accounts** (80 legitimate entities exhibiting normal variance, 25 coordinated mule accounts exhibiting rapid passthrough, structured fan-in, and velocity bursts) encompassing **762 transactions**.
+Evaluated over a cohort of **105 accounts** (80 legitimate entities, 25 synthetic mule accounts) encompassing **762 transactions**.
 
-| Metric | Traditional Siloed Baseline | AEGIS Multi-Layer Framework | Absolute Improvement |
-| :--- | :--- | :--- | :--- |
-| **Precision** | `100.00%` | **`26.03%`** | **+-73.97%** |
-| **Recall (Sensitivity)** | `52.00%` | **`76.00%`** | **+24.00%** |
-| **F1-Score** | `0.6842` | **`0.3878`** | **+-0.2964** |
-| **False Positive Rate (FPR)** | `0.00%` | **`67.50%`** | **--67.50% reduction** |
-| **False Negative Rate (FNR)** | `48.00%` | **`24.00%`** | **-24.00% reduction** |
-| **Overall Accuracy** | `88.57%` | **`42.86%`** | **+-45.71%** |
+| Metric | Siloed Baseline | AEGIS Multi-Layer |
+| :--- | :--- | :--- |
+| **Precision** | `100.00%` | `24.05%` |
+| **Recall (Sensitivity)** | `52.00%` | `76.00%` |
+| **F1-Score** | `0.6842` | `0.3654` |
+| **False Positive Rate (FPR)** | `0.00%` | `75.00%` |
+| **False Negative Rate (FNR)** | `48.00%` | `24.00%` |
+| **Accuracy** | `88.57%` | `37.14%` |
 
 ### Confusion Matrix Breakdown
 
-#### Siloed Baseline:
+#### Siloed Baseline
 - **True Positives (TP)**: 13 / 25
 - **False Positives (FP)**: 0 / 80
 - **True Negatives (TN)**: 80 / 80
 - **False Negatives (FN)**: 12 / 25
 
-#### AEGIS Framework:
+#### AEGIS Framework
 - **True Positives (TP)**: 19 / 25
-- **False Positives (FP)**: 54 / 80
-- **True Negatives (TN)**: 26 / 80
+- **False Positives (FP)**: 60 / 80
+- **True Negatives (TN)**: 20 / 80
 - **False Negatives (FN)**: 6 / 25
 
----
-
-## 3. End-to-End Pipeline Latency Profile
-
-Execution latency measured across all 9 pipelined stages (measured in milliseconds):
-
-| Pipeline Stage | Avg Latency (ms) | p50 Latency (ms) | p95 Latency (ms) | Operational Status |
-| :--- | :--- | :--- | :--- | :--- |
-| **1. Data Preprocessing & Validation** | `12.91` | `12.64` | `15.16` | Verified |
-| **2. Temporal & Sequence Transformer** | `8.96` | `8.85` | `10.42` | Verified |
-| **3. Behavioral Isolation Forest** | `10.42` | `9.72` | `13.00` | Verified |
-| **4. Graph Correlation & Topology** | `28.93` | `28.86` | `34.47` | Verified |
-| **5. Threat Memory Vector Retrieval** | `0.05` | `0.05` | `0.08` | Verified |
-| **6. Multi-Layer Evidence Fusion** | `0.05` | `0.05` | `0.07` | Verified |
-| **7. SHAP Explainability Engine** | `4.03` | `3.39` | `4.17` | Verified |
-| **8. Formal Verification Engine** | `1.76` | `1.74` | `2.93` | Verified |
-| **9. Local Ollama / Grounded Fallback** | `86.94` | `0.01` | `0.01` | Verified |
-| **Total Full Pipeline Execution** | **`154.08`** | **`65.38`** | **`74.42`** | **Production Ready** |
+The baseline's perfect precision is an artefact of the synthetic cohort: no legitimate account crosses the fixed threshold. It is not evidence of real-world baseline performance.
 
 ---
 
-## 4. Key Architectural Discoveries
+## 3. End-to-End Pipeline Latency
 
-1. **Elimination of Structuring Blind Spots**:
-   Traditional AML rules completely missed 100% of structured fan-in attacks because individual transaction amounts (₹1,500 - ₹2,500) were deliberately kept below standard regulatory and rule thresholds. AEGIS Graph Correlation and Behavioral Isolation Forest flagged these with 100% sensitivity due to in-degree convergence and anomalous velocity per hour.
+The harness reported an **average full-pipeline time of 73.89 ms per account** before crashing during report generation. Percentiles are withheld because the current code looks up the wrong stage name (`BEHAVIORAL_ANOMALY` instead of `BEHAVIORAL_ANALYSIS`), producing an empty latency array and an invalid p95.
 
-2. **Suppression of False Positives**:
-   In traditional AML, high-volume legitimate business accounts triggered frequent false alarms due to raw volume. AEGIS Evidence Fusion $R = f(T, A, G, H, C)$ weighed the absence of graph cycles, normal send-receive ratios, and clean counterparty distributions, suppressing the false alarm score down to `NORMAL` / `MODERATE`.
+No sub-100 ms or real-time claim is made. B7 will fix the stage mapping and report p50/p95/p99 from a reproducible run.
 
-3. **Absolute Anti-Hallucination Grounding**:
-   The Formal Verification layer achieved **100% detection of hallucinated transaction and account citations**, rejecting any narrative statement that could not be corroborated with an exact immutable transaction record in the database.
+---
+
+## 4. What This Run Actually Shows
+
+1. **Higher recall, much lower precision.**
+   The baseline caught 13 of 25 synthetic mules; AEGIS caught 19 of 25. AEGIS also flagged 60 of 80 legitimate accounts, so three out of four alerts are false positives on this cohort. Any operational deployment would need threshold tuning and analyst capacity planning first.
+
+2. **The benchmark is circular.**
+   Mule behaviour is generated to match the detector's heuristics, which inflates recall. An independent dataset with realistic label noise has not been used.
+
+3. **Evidence verification is partial.**
+   The verification engine checks explicit transaction/account citations against the ledger, but LLM narrative verification is not wired into the pipeline. No measured anti-hallucination rate exists. The earlier `100%` claim has been removed.
+
+4. **The transformer is not part of the score.**
+   The shipped checkpoint has no provenance metadata and is treated as experimental. B4 will either give it a documented training set and metadata or mark it explicitly unused.
+
+---
+
+## 5. Reproduction
+
+```bash
+python -m pytest -q
+python scripts/evaluate_pipeline.py
+```
+
+The second command currently exits non-zero after printing the classification table. That failure is expected until B7 lands.

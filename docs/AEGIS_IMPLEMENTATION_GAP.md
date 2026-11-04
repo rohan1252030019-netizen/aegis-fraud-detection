@@ -1,5 +1,7 @@
 # AEGIS Implementation Gap Matrix
 
+> **Historical snapshot (pre-implementation).** Statuses below describe the empty baseline before the pipeline existed; they are not current. See [`CLAIMS_REGISTER.md`](CLAIMS_REGISTER.md) for current Implemented / Partial / Planned status.
+
 ## Architecture Baseline
 - **Document 1**: AEGIS Patent Information (Multi-Layer Biomimetic Detection, Temporal Anomaly, Behavioral Anomaly, Graph Correlation, Evidence Fusion, Formal Verification, Threat Memory, Explainability, Local Intelligence)
 - **Document 2**: VIT FF No. 180 — Project Registration & Progress Review (Transformer sequence model, Isolation Forest, Graph correlation, Rule-based formal verification, Ollama local open-source LLM, Threat-memory retrieval, SHAP-based explainability, evaluation of FPR/FNR and turnaround time)

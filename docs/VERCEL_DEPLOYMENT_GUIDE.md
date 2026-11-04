@@ -2,12 +2,12 @@
 
 ## 1. System Architecture Overview
 
-AEGIS is a production-grade Financial Crime & Anti-Money Laundering (AML) platform composed of two main subsystems:
+AEGIS is a research and evaluation Financial Crime & Anti-Money Laundering (AML) platform composed of two main subsystems:
 
 | Layer | Technology | Recommended Hosting | Why? |
 | :--- | :--- | :--- | :--- |
 | **Frontend** (`apps/web`) | **Next.js 14**, React, TailwindCSS, Lucide, Recharts | **Vercel** | Vercel is the creator and optimal host for Next.js. Supports global Edge CDN, automatic SSG/SSR, and instant builds. |
-| **Backend** (`apps/api` + `ml`) | **FastAPI**, PyTorch ML models, NetworkX graph engine, Scikit-learn, PostgreSQL | **Render / Railway / Cloud Run** | Vercel's serverless functions have a 50 MB uncompressed limit and 15–30s timeouts. Heavy ML libraries (PyTorch, PyTorch Geometric, Isolation Forest) and persistent database pools require a containerized backend service. |
+| **Backend** (`apps/api` + `ml`) | **FastAPI**, PyTorch ML models, NetworkX graph engine, Scikit-learn, SQLite (PostgreSQL planned) | **Render / Railway / Cloud Run** | Vercel's serverless functions have a 50 MB uncompressed limit and 15–30s timeouts. Heavy ML libraries (PyTorch, PyTorch Geometric, Isolation Forest) and persistent database pools require a containerized backend service. |
 
 ---
 
@@ -74,6 +74,6 @@ To connect your Vercel frontend with the live backend, host `apps/api` on a free
 2. Connect your GitHub repo.
 3. Choose **Docker** environment (Dockerfile path: `docker/api/Dockerfile`).
 4. Set Environment Variables:
-   - `DATABASE_URL`: Your PostgreSQL connection string (can create a free Postgres instance on Render or Supabase)
    - `SECRET_KEY`: `your_random_32_character_secret_key`
+   - The current backend uses SQLite; `DATABASE_URL` PostgreSQL support is planned but not implemented. Do not configure a Postgres URL and expect it to work yet.
 5. Copy your Render URL (e.g., `https://aegis-api.onrender.com`) and set it as `NEXT_PUBLIC_API_URL` in your Vercel project settings!

@@ -13,7 +13,7 @@
 **AEGIS** is a biomimetic financial intelligence platform engineered to detect coordinated money laundering, smurfing rings, and automated money mule networks. Unlike traditional banking systems that rely solely on static SQL rules or single machine-learning black boxes, AEGIS replicates the multi-tiered defense of a biological immune system:
 1. **Innate Defense**: Instantaneous temporal velocity and regulatory threshold checks.
 2. **Adaptive Defense**: Sequence Transformer models, unsupervised Isolation Forest anomaly detection, and NetworkX topological graph correlation.
-3. **Formal Immune Memory**: Historical threat memory vector search, mathematical Z3 formal theorem verification, and on-premise local LLM intelligence briefings.
+3. **Immune Memory (research)**: Historical pattern similarity search, rule-based ledger verification, and an optional on-premise local LLM advisory briefing.
 
 ---
 
@@ -54,13 +54,13 @@
    * *Green Bar (Low Risk)*: Benign everyday accounts ($\sim 95\%+$ of the population).
    * *Yellow Bar (Moderate)*: Accounts exhibiting minor variance from baseline.
    * *Orange Bar (Elevated)*: Accounts nearing velocity limits or with newly linked unverified devices.
-   * *Red Bar (Critical/High)*: Active mule candidates with confirmed multi-layer evidence.
+   * *Red Bar (Critical/High)*: Active high-risk candidates with multi-layer evidence; analyst confirmation is still required.
 3. **Biomimetic Defense System Status Card**:
    * Visual indicators showing operational health of:
      * *Innate Immunity*: Operational (Rules & Velocity bounds).
      * *Adaptive Immunity*: Operational (Transformers & Isolation Forest).
      * *Network Topology*: Operational (Graph cycle and fan-in correlation).
-     * *Formal Grounding*: Active (Immutable Z3 invariant proofs).
+     * *Evidence Verification*: Active (rule-based ledger checks; not a theorem prover).
 
 #### D. Recent High-Priority Alerts Feed
 * Displays the 5 latest critical alerts with direct links, entity identifiers (`ACC00048599`), timestamps, and severity tags (`CRITICAL`, `HIGH`).
@@ -135,7 +135,7 @@
 * **Search Input**: Instant lookup by Account Number.
 * **Columns**:
   * *Account ID*: Account identifier (e.g., `ACC00048599`).
-  * *Risk Level & Score*: Formally calibrated score out of 100.
+  * *Risk Level & Score*: Risk score out of 100 (heuristic, not calibrated).
   * *Status*: Account state (`FLAGGED`, `UNDER_REVIEW`, `FROZEN`, `ACTIVE`).
   * *Total Transactions*: Cumulative transaction count.
   * *Total Sent / Received*: Complete ledger volume formatted in standard currency.
@@ -159,25 +159,25 @@
 ---
 
 ### SCREEN 6: Case Management & 12-Stage Investigation Engine (`/cases`)
-*The crown jewel of AEGIS — an end-to-end autonomous investigation workbench with formal verification proofs and local AI compliance briefings.*
+*The crown jewel of AEGIS — an end-to-end investigation workbench with rule-based evidence verification and an optional local AI advisory briefing.*
 
 #### A. Left Column: Active Cases Roster
 * Displays open investigation cases (e.g., `CASE-20260914-8599`).
 * Shows assigned investigator, priority (`CRITICAL`, `HIGH`), and current status (`OPEN`, `INVESTIGATING`, `RESOLVED`).
 
 #### B. Primary Action: "Run Full AEGIS Investigation"
-* Clicking this button executes the entire **12-Stage Detection & Grounding Pipeline**:
+* Clicking this button executes the entire **12-Stage Detection & Verification Pipeline**:
   1. *Data Ingestion*
   2. *Preprocessing & Data Quality Validation*
   3. *Temporal Velocity & Structuring Rules*
-  4. *Transformer Sequence Inference* (PyTorch self-attention)
+  4. *Transformer Sequence Inference* (experimental; not used in the fused score)
   5. *Behavioral Outlier Detection* (Isolation Forest)
   6. *Graph Correlation & Cycle Analysis* (NetworkX)
-  7. *Multi-Layer Evidence Fusion* (Calibrated Bayesian fusion)
-  8. *SHAP Feature Attribution* (TreeExplainer)
-  9. *Formal Logic Verification* (Z3 invariant theorem proving)
-  10. *Threat Memory Retrieval* (Vector cosine similarity)
-  11. *Local Investigation Intelligence* (On-premise Ollama / Llama 3)
+  7. *SHAP Feature Attribution* (TreeExplainer)
+  8. *Rule-Based Evidence Verification* (ledger assertions)
+  9. *Threat Memory Retrieval* (cosine similarity; synthetic seeds)
+  10. *Multi-Layer Evidence Fusion* (weighted risk synthesis)
+  11. *Local Investigation Intelligence* (on-premise Ollama, or deterministic fallback)
   12. *Final Compliance Dossier Compilation*
 
 #### C. Live Pipeline Stepper
@@ -186,26 +186,22 @@
 
 #### D. Completed Compliance Dossier Components
 1. **Target Account & Composite Score Card**:
-   * Shows account number, risk level pill (`CRITICAL`), classification, and composite risk score out of 100 (`92.4 / 100`).
+   * Shows account number, risk level pill (`CRITICAL`), classification, and composite risk score out of 100.
+   * A high score is a **high-risk candidate**, not an analyst-confirmed mule.
 2. **Pipeline Execution Trace**:
-   * Displays all 12 stages with exact duration in milliseconds (e.g., `Temporal: 110ms`, `Transformer: 220ms`, `SHAP: 240ms`).
-3. **Formal Verification (Z3 Grounding) Card**:
-   * *Status*: `VERIFIED_SOUND` (5/5 Passed).
-   * Proves mathematically that fraud theorems hold true with zero counterexamples:
-     * *RapidDisbursementTheorem*: Inflow rapidly extracted within 300 seconds.
-     * *StructuringThresholdBarrier*: Transfers clustered under statutory limit.
-     * *CircularTopologyGrounding*: Fund loop conservation verified within 2% margin.
-     * *DormancyVelocitySpike*: Dormant >90 days prior to sudden volume explosion.
-     * *MultiHopFanOutConservation*: Dispersal entropy verified.
+   * Displays all 12 stages with measured duration in milliseconds.
+3. **Evidence Verification Card**:
+   * *Status*: `VERIFIED`, `NEEDS_REVIEW` or `REJECTED` from rule-based ledger checks.
+   * Checks include entity existence, cited transaction existence, participant match and non-null evidence payloads. These are assertions over ledger rows, not mathematical proofs.
 4. **SHAP Explainability Card**:
-   * Model: `XGBoost + SHAP TreeExplainer`.
-   * Displays the exact mathematical risk drivers (e.g., `+0.38 fan_in_velocity_60m`, `+0.29 structuring_proximity_ratio`).
+   * Model: `Isolation Forest + SHAP TreeExplainer`.
+   * Displays feature attributions such as `fan_in_velocity` and `structuring_proximity_ratio`.
 5. **Threat Memory Corroboration**:
-   * Vector cosine matching against historical fraud syndicates (e.g., *93% similarity with August 2025 Cryptocurrency Funnel Ring*).
+   * Cosine matching against stored patterns. Seed patterns are synthetic and labelled as such; similarity is not evidence of a real syndicate link.
 6. **Local LLM Investigation Brief**:
-   * Plain-English executive compliance summary generated locally by Llama 3 without sending customer data to external cloud APIs.
+   * Advisory plain-English summary generated locally by Ollama, or a deterministic template when Ollama is unavailable. Narrative claims are not yet verified before display.
 7. **Compliance Resolution Action Bar**:
-   * Compliance officers can click **"Confirm Mule (True Positive)"** to file a SAR, or **"Mark False Positive"**, which immediately updates the Threat Memory database for active learning.
+   * Compliance officers can click **"Confirm Mule (Analyst-Confirmed True Positive)"** to record a disposition, or **"Mark False Positive"**. The decision is analyst-authored; the system does not auto-confirm a mule.
 
 ---
 
@@ -251,11 +247,11 @@
 | Layer | Technologies Used | Purpose |
 |---|---|---|
 | **Frontend UI** | Next.js 14 (App Router), TailwindCSS, TypeScript, Lucide Icons, Recharts, D3.js | Interactive compliance dashboards, real-time monitors, and dynamic force-directed graphs. |
-| **Backend API** | FastAPI (Python 3.13), Pydantic v2, SQLAlchemy 2.0 (Async), SQLite / PostgreSQL | High-concurrency REST endpoints, async job runners, and streaming upload parsers. |
-| **Detection ML** | PyTorch (Sequence Transformer), Scikit-Learn (Isolation Forest), NetworkX | Temporal sequence attention, unsupervised behavioral profiling, and graph topology analysis. |
-| **Trust & Verification**| SHAP (TreeExplainer), Formal First-Order Logic (Z3 Invariants) | Feature attribution and mathematical proofs preventing AI hallucinations. |
-| **Memory & AI** | Cosine Vector Matching, Ollama (Llama 3 8B Local Daemon) | Historical pattern retrieval and local on-premise narrative generation. |
-| **Live Hosting** | Vercel Serverless Edge (`https://aegis-edi.vercel.app`) | Global low-latency edge deployment with offline simulated fallback capability. |
+| **Backend API** | FastAPI (Python 3.13), Pydantic v2, SQLAlchemy 2.0 (Async), SQLite (PostgreSQL support is planned, not implemented) | REST endpoints, in-process async job runners, and upload parsers. |
+| **Detection ML** | PyTorch (experimental sequence transformer), Scikit-Learn (Isolation Forest), NetworkX | Temporal rules, unsupervised behavioral profiling, and graph topology analysis. |
+| **Trust & Verification**| SHAP (TreeExplainer), rule-based ledger assertions | Feature attribution and explicit citation checks. There is no Z3 theorem prover and no mathematical proof of non-hallucination. |
+| **Memory & AI** | Cosine similarity over local JSON, optional Ollama (Llama 3) | Stored pattern retrieval and local advisory narrative generation. |
+| **Live Hosting** | Vercel static/serverless demo (`https://aegis-edi.vercel.app`) | Demo deployment. Mock fallback is currently implicit and will be restricted to an explicit demo mode (B3). |
 
 ---
 *AEGIS Documentation — Prepared for EDI Project Evaluation, Dept. of CSE (AI & ML), VIT Pune.*
