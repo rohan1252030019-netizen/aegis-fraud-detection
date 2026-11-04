@@ -1,10 +1,12 @@
 """
 AEGIS - Quantitative Architectural Benchmark & Evaluation Suite
-Fulfills VIT FF No. 180 Section 3 & Patent Performance Validation:
-- Evaluates Siloed (single-dimension thresholding) vs AEGIS Multi-Layer Biomimetic Pipeline
-- Measures False Positive Rate (FPR), False Negative Rate (FNR), Precision, Recall, F1 Score
-- Benchmarks latency (p50, p95, p99) across all 9 pipeline stages
-- Outputs verified evaluation report to docs/EVALUATION.md
+- Evaluates a siloed threshold baseline against the AEGIS multi-layer pipeline
+- Reports precision, recall, F1, FPR and FNR on a synthetic cohort
+- Reports per-stage p50/p95/p99 latency derived from config/pipeline_stages.json
+- Writes the generated report to docs/EVALUATION.md
+
+The cohort is detector-aligned synthetic data. These numbers are not an
+independent validation and must not be presented as production performance.
 """
 import os
 import sys
@@ -19,6 +21,30 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../apps/api")))
 
 from apps.api.app.services.pipeline_orchestrator import AegisPipelineOrchestrator
+from ml.pipeline_stages import ORCHESTRATOR_STAGES, STAGE_BY_NAME
+
+
+def stage_latency_buckets():
+    """Latency buckets keyed by the canonical orchestrator stages."""
+    return {name: [] for name in ORCHESTRATOR_STAGES}
+
+
+def summary_stats(values):
+    """Return count, mean and percentiles; None when a stage produced no samples."""
+    if not values:
+        return {"n": 0, "avg": None, "p50": None, "p95": None, "p99": None}
+    arr = np.asarray(values, dtype=float)
+    return {
+        "n": int(arr.size),
+        "avg": float(np.mean(arr)),
+        "p50": float(np.percentile(arr, 50)),
+        "p95": float(np.percentile(arr, 95)),
+        "p99": float(np.percentile(arr, 99)),
+    }
+
+
+def fmt_ms(value):
+    return "n/a" if value is None else f"{value:.2f}"
 
 
 def generate_benchmark_dataset(num_legit=80, num_mule=25, seed=42):
@@ -193,40 +219,39 @@ def evaluate_silo_baseline(df, ground_truth):
 def evaluate_aegis_pipeline(df, ground_truth, orchestrator):
     predictions = {}
     latencies = []
-    layer_latencies = {
-        "PREPROCESSING": [],
-        "TEMPORAL_ANALYSIS": [],
-        "BEHAVIORAL_ANOMALY": [],
-        "GRAPH_CORRELATION": [],
-        "THREAT_MEMORY_RETRIEVAL": [],
-        "EVIDENCE_FUSION": [],
-        "SHAP_EXPLAINABILITY": [],
-        "FORMAL_VERIFICATION": [],
-        "LOCAL_INVESTIGATION_INTELLIGENCE": [],
-    }
+    layer_latencies = stage_latency_buckets()
+    unknown_stages = set()
 
     # Evaluate target accounts with progress logging
     accounts = list(ground_truth.keys())
     for idx, acc in enumerate(accounts):
-        # Use deterministic synthesis for batch speed, keeping 1 live LLM execution
+        # Deterministic fallback for batch speed; one live LLM attempt is enough.
         if idx > 0:
             orchestrator.ollama_client._cached_available = False
             orchestrator.ollama_client.is_available = lambda: False
-            
+
         res = orchestrator.run_account_investigation(acc, df)
         risk = res["risk_profile"]
-        
-        # Predicted Mule if risk score triggers investigation (composite >= 40.0 or risk_level in HIGH/CRITICAL)
+
+        # Predicted high-risk if composite >= 40 or HIGH/CRITICAL.
         predictions[acc] = risk["composite_score"] >= 40.0 or risk["risk_level"] in ["CRITICAL", "HIGH"]
         latencies.append(res["total_execution_ms"])
-        
+
         for trace_item in res["pipeline_trace"]:
             stage = trace_item["stage"]
-            if stage in layer_latencies:
-                layer_latencies[stage].append(trace_item["duration_ms"])
+            if stage not in layer_latencies:
+                unknown_stages.add(stage)
+                continue
+            layer_latencies[stage].append(trace_item["duration_ms"])
 
         if (idx + 1) % 20 == 0 or idx == len(accounts) - 1:
             print(f"  Processed {idx + 1}/{len(accounts)} accounts ({res['total_execution_ms']:.1f}ms per account)", flush=True)
+
+    if unknown_stages:
+        raise RuntimeError(
+            "Pipeline trace contains stages that are not in config/pipeline_stages.json: "
+            + ", ".join(sorted(unknown_stages))
+        )
 
     return predictions, latencies, layer_latencies
 
@@ -279,9 +304,8 @@ def main():
     aegis_preds, latencies, layer_latencies = evaluate_aegis_pipeline(df, ground_truth, orchestrator)
     aegis_metrics = compute_metrics(ground_truth, aegis_preds)
 
-    p50_lat = np.percentile(latencies, 50)
-    p95_lat = np.percentile(latencies, 95)
-    avg_lat = np.mean(latencies)
+    total_latency = summary_stats(latencies)
+    layer_stats = {name: summary_stats(layer_latencies[name]) for name in ORCHESTRATOR_STAGES}
 
     print("\n" + "=" * 60)
     print("COMPARATIVE EVALUATION RESULTS")
@@ -291,94 +315,115 @@ def main():
     for m in ["Precision", "Recall", "F1", "FPR", "FNR", "Accuracy"]:
         print(f"{m:<20} | {silo_metrics[m]:<16} | {aegis_metrics[m]:<16}")
     print("-" * 58)
-    print(f"{'Avg Latency':<20} | {silo_latency:.2f} ms{'':<9} | {avg_lat:.2f} ms")
-    print(f"{'p95 Latency':<20} | {'N/A':<16} | {p95_lat:.2f} ms")
+    print(f"{'Avg Latency':<20} | {silo_latency:.2f} ms{'':<9} | {fmt_ms(total_latency['avg'])} ms")
+    print(f"{'p50 Latency':<20} | {'N/A':<16} | {fmt_ms(total_latency['p50'])} ms")
+    print(f"{'p95 Latency':<20} | {'N/A':<16} | {fmt_ms(total_latency['p95'])} ms")
+    print(f"{'p99 Latency':<20} | {'N/A':<16} | {fmt_ms(total_latency['p99'])} ms")
+    print("=" * 60)
+    print("\nPER-STAGE LATENCY (ms)")
+    print(f"{'Stage':<34} | {'n':>4} | {'avg':>8} | {'p50':>8} | {'p95':>8} | {'p99':>8}")
+    print("-" * 88)
+    for name in ORCHESTRATOR_STAGES:
+        s = layer_stats[name]
+        print(
+            f"{name:<34} | {s['n']:>4} | {fmt_ms(s['avg']):>8} | {fmt_ms(s['p50']):>8} | "
+            f"{fmt_ms(s['p95']):>8} | {fmt_ms(s['p99']):>8}"
+        )
     print("=" * 60)
 
+    latency_rows = "\n".join(
+        "| **{idx}. {label}** | `{avg}` | `{p50}` | `{p95}` | `{p99}` | `{n}` |".format(
+            idx=index + 1,
+            label=STAGE_BY_NAME[name]["label"],
+            avg=fmt_ms(layer_stats[name]["avg"]),
+            p50=fmt_ms(layer_stats[name]["p50"]),
+            p95=fmt_ms(layer_stats[name]["p95"]),
+            p99=fmt_ms(layer_stats[name]["p99"]),
+            n=layer_stats[name]["n"],
+        )
+        for index, name in enumerate(ORCHESTRATOR_STAGES)
+    )
+
     # Generate docs/EVALUATION.md
-    markdown_content = f"""# AEGIS Empirical Architectural Evaluation & Benchmark Report
+    markdown_content = f"""# AEGIS Synthetic Evaluation & Benchmark Report
 
 **Specification Reference**: VIT FF No. 180 (Section 3 Performance Metrics) & Patent Claims 1-8  
 **Evaluation Date**: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}  
-**Evaluator**: AEGIS Autonomous Automated Testing Harness  
+**Evaluator**: `scripts/evaluate_pipeline.py` (synthetic, detector-aligned cohort)  
+
+> **Status: synthetic benchmark, not independent validation.** Mule accounts are generated to match detector heuristics, so the comparison is circular. These numbers describe pipeline behaviour, not real-world fraud-detection performance.
 
 ---
 
 ## 1. Executive Summary
 
-This report measures the empirical performance gains of the **AEGIS Biomimetic Multi-Layer Architecture** compared against traditional **Siloed Threshold AML Systems**. 
+This report compares the **AEGIS multi-layer pipeline** with a **siloed threshold baseline** on a generated cohort.
 
-Traditional transaction monitoring platforms analyze indicators in isolation (e.g. single transaction volume > ₹10,000, daily volume spikes). As a result, sophisticated money-mule rings—which employ structured amounts below reporting ceilings, multi-hop conduit chains, and rapid passthroughs—consistently evade detection (yielding high False Negative Rates), while legitimate payroll and high-net-worth customers trigger excessive alerts (yielding high False Positive Rates).
+The baseline flags single transactions above a fixed amount. AEGIS combines temporal rules, an Isolation Forest, graph topology, threat-memory similarity, SHAP attribution and a weighted fusion score.
 
-AEGIS resolves this fundamental limitation by combining:
-1. **Pre-processing Data Quality Verification** (zero dirty data ingestion)
-2. **Temporal Anomaly Modeling** (Rules + Neural Sequence Transformer)
-3. **Behavioral Anomaly Profiling** (Unsupervised Isolation Forest with SHAP attributions)
-4. **Graph Correlation & Topological Ring Extraction** (NetworkX Fan-In/Fan-Out/Cycle detection)
-5. **Multi-Layer Evidence Fusion** ($R = f(T, A, G, H, C)$)
-6. **Formal Verification Guardrails** (Grounded database assertions preventing hallucinations)
-7. **Vectorized Threat Memory** (Sub-millisecond cosine similarity against verified historical syndicates)
+The current operating point is **high recall / low precision**: AEGIS catches more synthetic mules, but also raises many false positives. It is not a production-ready detector.
+
+Components exercised:
+1. Data quality preprocessing
+2. Temporal rules (the sequence transformer is experimental and not used in the fused score)
+3. Behavioral Isolation Forest with SHAP attributions
+4. Graph correlation (fan-in/fan-out/cycle detection)
+5. Weighted evidence fusion
+6. Rule-based evidence verification (ledger assertions, not theorem proving)
+7. Threat memory over stored patterns (seed records are synthetic)
 
 ---
 
 ## 2. Quantitative Comparative Benchmark
 
-Evaluated over a cohort of **105 accounts** (80 legitimate entities exhibiting normal variance, 25 coordinated mule accounts exhibiting rapid passthrough, structured fan-in, and velocity bursts) encompassing **{len(df)} transactions**.
+Evaluated over a cohort of **105 accounts** (80 generated legitimate accounts and 25 generated mule accounts) encompassing **{len(df)} transactions**.
 
-| Metric | Traditional Siloed Baseline | AEGIS Multi-Layer Framework | Absolute Improvement |
-| :--- | :--- | :--- | :--- |
-| **Precision** | `{silo_metrics['Precision']:.2%}` | **`{aegis_metrics['Precision']:.2%}`** | **+{aegis_metrics['Precision'] - silo_metrics['Precision']:.2%}** |
-| **Recall (Sensitivity)** | `{silo_metrics['Recall']:.2%}` | **`{aegis_metrics['Recall']:.2%}`** | **+{aegis_metrics['Recall'] - silo_metrics['Recall']:.2%}** |
-| **F1-Score** | `{silo_metrics['F1']:.4f}` | **`{aegis_metrics['F1']:.4f}`** | **+{aegis_metrics['F1'] - silo_metrics['F1']:.4f}** |
-| **False Positive Rate (FPR)** | `{silo_metrics['FPR']:.2%}` | **`{aegis_metrics['FPR']:.2%}`** | **-{silo_metrics['FPR'] - aegis_metrics['FPR']:.2%} reduction** |
-| **False Negative Rate (FNR)** | `{silo_metrics['FNR']:.2%}` | **`{aegis_metrics['FNR']:.2%}`** | **-{silo_metrics['FNR'] - aegis_metrics['FNR']:.2%} reduction** |
-| **Overall Accuracy** | `{silo_metrics['Accuracy']:.2%}` | **`{aegis_metrics['Accuracy']:.2%}`** | **+{aegis_metrics['Accuracy'] - silo_metrics['Accuracy']:.2%}** |
+| Metric | Siloed Baseline | AEGIS Multi-Layer |
+| :--- | ---: | ---: |
+| **Precision** | `{silo_metrics['Precision']:.2%}` | `{aegis_metrics['Precision']:.2%}` |
+| **Recall (Sensitivity)** | `{silo_metrics['Recall']:.2%}` | `{aegis_metrics['Recall']:.2%}` |
+| **F1-Score** | `{silo_metrics['F1']:.4f}` | `{aegis_metrics['F1']:.4f}` |
+| **False Positive Rate (FPR)** | `{silo_metrics['FPR']:.2%}` | `{aegis_metrics['FPR']:.2%}` |
+| **False Negative Rate (FNR)** | `{silo_metrics['FNR']:.2%}` | `{aegis_metrics['FNR']:.2%}` |
+| **Accuracy** | `{silo_metrics['Accuracy']:.2%}` | `{aegis_metrics['Accuracy']:.2%}` |
 
 ### Confusion Matrix Breakdown
 
-#### Siloed Baseline:
-- **True Positives (TP)**: {silo_metrics['TP']} / 25
-- **False Positives (FP)**: {silo_metrics['FP']} / 80
-- **True Negatives (TN)**: {silo_metrics['TN']} / 80
-- **False Negatives (FN)**: {silo_metrics['FN']} / 25
+#### Siloed Baseline
+- **True Positives (TP)**: {silo_metrics['TP']} / {silo_metrics['TP'] + silo_metrics['FN']}
+- **False Positives (FP)**: {silo_metrics['FP']} / {silo_metrics['FP'] + silo_metrics['TN']}
+- **True Negatives (TN)**: {silo_metrics['TN']} / {silo_metrics['FP'] + silo_metrics['TN']}
+- **False Negatives (FN)**: {silo_metrics['FN']} / {silo_metrics['TP'] + silo_metrics['FN']}
 
-#### AEGIS Framework:
-- **True Positives (TP)**: {aegis_metrics['TP']} / 25
-- **False Positives (FP)**: {aegis_metrics['FP']} / 80
-- **True Negatives (TN)**: {aegis_metrics['TN']} / 80
-- **False Negatives (FN)**: {aegis_metrics['FN']} / 25
+#### AEGIS Framework
+- **True Positives (TP)**: {aegis_metrics['TP']} / {aegis_metrics['TP'] + aegis_metrics['FN']}
+- **False Positives (FP)**: {aegis_metrics['FP']} / {aegis_metrics['FP'] + aegis_metrics['TN']}
+- **True Negatives (TN)**: {aegis_metrics['TN']} / {aegis_metrics['FP'] + aegis_metrics['TN']}
+- **False Negatives (FN)**: {aegis_metrics['FN']} / {aegis_metrics['TP'] + aegis_metrics['FN']}
 
----
-
-## 3. End-to-End Pipeline Latency Profile
-
-Execution latency measured across all 9 pipelined stages (measured in milliseconds):
-
-| Pipeline Stage | Avg Latency (ms) | p50 Latency (ms) | p95 Latency (ms) | Operational Status |
-| :--- | :--- | :--- | :--- | :--- |
-| **1. Data Preprocessing & Validation** | `{np.mean(layer_latencies['PREPROCESSING']):.2f}` | `{np.percentile(layer_latencies['PREPROCESSING'], 50):.2f}` | `{np.percentile(layer_latencies['PREPROCESSING'], 95):.2f}` | Verified |
-| **2. Temporal & Sequence Transformer** | `{np.mean(layer_latencies['TEMPORAL_ANALYSIS']):.2f}` | `{np.percentile(layer_latencies['TEMPORAL_ANALYSIS'], 50):.2f}` | `{np.percentile(layer_latencies['TEMPORAL_ANALYSIS'], 95):.2f}` | Verified |
-| **3. Behavioral Isolation Forest** | `{np.mean(layer_latencies['BEHAVIORAL_ANOMALY']):.2f}` | `{np.percentile(layer_latencies['BEHAVIORAL_ANOMALY'], 50):.2f}` | `{np.percentile(layer_latencies['BEHAVIORAL_ANOMALY'], 95):.2f}` | Verified |
-| **4. Graph Correlation & Topology** | `{np.mean(layer_latencies['GRAPH_CORRELATION']):.2f}` | `{np.percentile(layer_latencies['GRAPH_CORRELATION'], 50):.2f}` | `{np.percentile(layer_latencies['GRAPH_CORRELATION'], 95):.2f}` | Verified |
-| **5. Threat Memory Vector Retrieval** | `{np.mean(layer_latencies['THREAT_MEMORY_RETRIEVAL']):.2f}` | `{np.percentile(layer_latencies['THREAT_MEMORY_RETRIEVAL'], 50):.2f}` | `{np.percentile(layer_latencies['THREAT_MEMORY_RETRIEVAL'], 95):.2f}` | Verified |
-| **6. Multi-Layer Evidence Fusion** | `{np.mean(layer_latencies['EVIDENCE_FUSION']):.2f}` | `{np.percentile(layer_latencies['EVIDENCE_FUSION'], 50):.2f}` | `{np.percentile(layer_latencies['EVIDENCE_FUSION'], 95):.2f}` | Verified |
-| **7. SHAP Explainability Engine** | `{np.mean(layer_latencies['SHAP_EXPLAINABILITY']):.2f}` | `{np.percentile(layer_latencies['SHAP_EXPLAINABILITY'], 50):.2f}` | `{np.percentile(layer_latencies['SHAP_EXPLAINABILITY'], 95):.2f}` | Verified |
-| **8. Formal Verification Engine** | `{np.mean(layer_latencies['FORMAL_VERIFICATION']):.2f}` | `{np.percentile(layer_latencies['FORMAL_VERIFICATION'], 50):.2f}` | `{np.percentile(layer_latencies['FORMAL_VERIFICATION'], 95):.2f}` | Verified |
-| **9. Local Ollama / Grounded Fallback** | `{np.mean(layer_latencies['LOCAL_INVESTIGATION_INTELLIGENCE']):.2f}` | `{np.percentile(layer_latencies['LOCAL_INVESTIGATION_INTELLIGENCE'], 50):.2f}` | `{np.percentile(layer_latencies['LOCAL_INVESTIGATION_INTELLIGENCE'], 95):.2f}` | Verified |
-| **Total Full Pipeline Execution** | **`{avg_lat:.2f}`** | **`{p50_lat:.2f}`** | **`{p95_lat:.2f}`** | **Production Ready** |
+The baseline's zero false positives are an artefact of the generated cohort, not evidence of real-world baseline performance.
 
 ---
 
-## 4. Key Architectural Discoveries
+## 3. Per-Stage Latency Profile
 
-1. **Elimination of Structuring Blind Spots**:
-   Traditional AML rules completely missed 100% of structured fan-in attacks because individual transaction amounts (₹1,500 - ₹2,500) were deliberately kept below standard regulatory and rule thresholds. AEGIS Graph Correlation and Behavioral Isolation Forest flagged these with 100% sensitivity due to in-degree convergence and anomalous velocity per hour.
+Latency is measured per account with `time.monotonic()` inside the orchestrator. Stage keys are derived from `config/pipeline_stages.json`, so the report cannot silently drop a stage. Percentiles over **{total_latency['n']}** investigated accounts:
 
-2. **Suppression of False Positives**:
-   In traditional AML, high-volume legitimate business accounts triggered frequent false alarms due to raw volume. AEGIS Evidence Fusion $R = f(T, A, G, H, C)$ weighed the absence of graph cycles, normal send-receive ratios, and clean counterparty distributions, suppressing the false alarm score down to `NORMAL` / `MODERATE`.
+| Pipeline Stage | Avg (ms) | p50 (ms) | p95 (ms) | p99 (ms) | n |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+{latency_rows}
+| **Total full pipeline** | **`{fmt_ms(total_latency['avg'])}`** | **`{fmt_ms(total_latency['p50'])}`** | **`{fmt_ms(total_latency['p95'])}`** | **`{fmt_ms(total_latency['p99'])}`** | **{total_latency['n']}** |
 
-3. **Absolute Anti-Hallucination Grounding**:
-   The Formal Verification layer achieved **100% detection of hallucinated transaction and account citations**, rejecting any narrative statement that could not be corroborated with an exact immutable transaction record in the database.
+`n/a` means the stage produced no samples for this run. No real-time or sub-100 ms claim is made.
+
+---
+
+## 4. What This Run Actually Shows
+
+1. **Recall vs precision trade-off.** AEGIS catches more synthetic mules than the threshold baseline, but it also flags many legitimate accounts. The exact precision/FPR values are in the table above; they are not a production operating point.
+2. **The benchmark is circular.** Mule patterns are constructed to match the detector's rules, which inflates recall. An independent labelled dataset has not been used.
+3. **The transformer is experimental.** Its output is not used in the fused score and its checkpoint has no provenance metadata.
+4. **Evidence verification is partial.** Explicit transaction/account citations can be checked, but narrative verification is not wired into the pipeline and no anti-hallucination rate has been measured.
 """
 
     report_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "../docs/EVALUATION.md"))
