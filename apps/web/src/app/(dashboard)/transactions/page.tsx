@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useCallback } from "react";
-import { api, getErrorMessage } from "@/lib/api";
+import { api, getErrorMessage, isDemoMode } from "@/lib/api";
 import { MOCK_TRANSACTIONS } from "@/lib/mockData";
 import { RiskBadge } from "@/components/ui/RiskBadge";
 import { formatCurrency } from "@/lib/utils";
@@ -47,14 +47,16 @@ interface TransactionItem {
 }
 
 export default function TransactionsPage() {
-  const [transactions, setTransactions] = useState<TransactionItem[]>(MOCK_TRANSACTIONS as any);
+  const [transactions, setTransactions] = useState<TransactionItem[]>(
+    isDemoMode() ? (MOCK_TRANSACTIONS as any) : []
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [accountFilter, setAccountFilter] = useState("");
   const [flaggedOnly, setFlaggedOnly] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
-  const [total, setTotal] = useState(MOCK_TRANSACTIONS.length);
+  const [total, setTotal] = useState(isDemoMode() ? MOCK_TRANSACTIONS.length : 0);
   const pageSize = 20;
 
   const loadTransactions = useCallback(async () => {
@@ -71,14 +73,22 @@ export default function TransactionsPage() {
       if (res.data?.items) {
         setTransactions(res.data.items);
         setTotal(res.data.total || res.data.items.length);
-      } else {
+      } else if (isDemoMode()) {
         setTransactions(MOCK_TRANSACTIONS as any);
         setTotal(MOCK_TRANSACTIONS.length);
+      } else {
+        setTransactions([]);
+        setTotal(0);
       }
     } catch (err) {
-      console.warn("Using offline simulated transactions:", err);
-      setTransactions(MOCK_TRANSACTIONS as any);
-      setTotal(MOCK_TRANSACTIONS.length);
+      if (isDemoMode()) {
+        setTransactions(MOCK_TRANSACTIONS as any);
+        setTotal(MOCK_TRANSACTIONS.length);
+      } else {
+        setError(getErrorMessage(err));
+        setTransactions([]);
+        setTotal(0);
+      }
     } finally {
       setLoading(false);
     }

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
-import { api, getErrorMessage } from "@/lib/api";
+import { api, getErrorMessage, isDemoMode } from "@/lib/api";
 import { MOCK_ACCOUNTS } from "@/lib/mockData";
 import { RiskBadge } from "@/components/ui/RiskBadge";
 import { formatCurrency } from "@/lib/utils";
@@ -48,13 +48,15 @@ interface AccountItem {
 }
 
 export default function AccountsPage() {
-  const [accounts, setAccounts] = useState<AccountItem[]>(MOCK_ACCOUNTS as any);
+  const [accounts, setAccounts] = useState<AccountItem[]>(
+    isDemoMode() ? (MOCK_ACCOUNTS as any) : []
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [riskFilter, setRiskFilter] = useState("ALL");
   const [page, setPage] = useState(1);
-  const [total, setTotal] = useState(MOCK_ACCOUNTS.length);
+  const [total, setTotal] = useState(isDemoMode() ? MOCK_ACCOUNTS.length : 0);
   const pageSize = 20;
 
   const loadAccounts = useCallback(async () => {
@@ -71,14 +73,22 @@ export default function AccountsPage() {
       if (res.data?.items) {
         setAccounts(res.data.items);
         setTotal(res.data.total || res.data.items.length);
-      } else {
+      } else if (isDemoMode()) {
         setAccounts(MOCK_ACCOUNTS as any);
         setTotal(MOCK_ACCOUNTS.length);
+      } else {
+        setAccounts([]);
+        setTotal(0);
       }
     } catch (err) {
-      console.warn("Using offline simulated accounts:", err);
-      setAccounts(MOCK_ACCOUNTS as any);
-      setTotal(MOCK_ACCOUNTS.length);
+      if (isDemoMode()) {
+        setAccounts(MOCK_ACCOUNTS as any);
+        setTotal(MOCK_ACCOUNTS.length);
+      } else {
+        setError(getErrorMessage(err));
+        setAccounts([]);
+        setTotal(0);
+      }
     } finally {
       setLoading(false);
     }

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useRef } from "react";
-import { api, getErrorMessage } from "@/lib/api";
+import { api, getErrorMessage, isDemoMode } from "@/lib/api";
 import { PIPELINE_STAGES } from "@/lib/pipelineStages";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
@@ -285,7 +285,8 @@ export default function DataImportPage() {
       return;
     }
 
-    // 2. Pre-Validation: Try live API first, fallback to robust client-side validation
+    // 2. Pre-Validation: live API first. The client-side parser is an explicit
+    // demo/offline pre-check, never a silent stand-in for backend validation.
     setValidating(true);
     const formData = new FormData();
     formData.append("file", selectedFile);
@@ -296,16 +297,20 @@ export default function DataImportPage() {
       });
       if (res.data) {
         setValidationResult(res.data);
-      } else {
+      } else if (isDemoMode()) {
         const clientVal = await validateFileClientSide(selectedFile);
         setValidationResult(clientVal);
+      } else {
+        setError("The AEGIS API returned an empty validation response. Retry the upload once the backend is healthy.");
       }
     } catch (err: any) {
       if (err.response?.data?.detail) {
         setError(getErrorMessage(err));
-      } else {
+      } else if (isDemoMode()) {
         const clientVal = await validateFileClientSide(selectedFile);
         setValidationResult(clientVal);
+      } else {
+        setError(getErrorMessage(err));
       }
     } finally {
       setValidating(false);
@@ -375,7 +380,11 @@ export default function DataImportPage() {
         if (uploadErr.response?.data?.detail) {
           throw uploadErr;
         }
-        console.warn("Using offline simulated pipeline execution:", uploadErr);
+        if (!isDemoMode()) {
+          // No silent synthetic ingestion outside demo mode.
+          throw uploadErr;
+        }
+        console.warn("DEMO MODE: backend unavailable, returning synthetic ingestion result.");
         res = {
           data: {
             status: "success",
@@ -404,9 +413,13 @@ export default function DataImportPage() {
 
       clearInterval(progressTimer);
       setProgress(100);
-      setStatus(
+      const summaryText =
         res.data?.summary ||
-          `Successfully processed "${file.name}". Ingestion and multi-layer analysis executed.`
+        `Successfully processed "${file.name}". Ingestion and multi-layer analysis executed.`;
+      setStatus(
+        isDemoMode()
+          ? `DEMO MODE (synthetic, nothing was ingested): ${summaryText}`
+          : summaryText
       );
       if (res.data?.metrics) {
         setResultMetrics(res.data.metrics);

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { api, getErrorMessage } from "@/lib/api";
+import { api, getErrorMessage, isDemoMode } from "@/lib/api";
 import { MOCK_OVERVIEW_METRICS, MOCK_ALERTS } from "@/lib/mockData";
 import {
   Users,
@@ -63,9 +63,21 @@ const velocityData = [
   { time: "23:59", transactions: 2150, flagged: 18 },
 ];
 
+const EMPTY_METRICS: OverviewMetrics = {
+  total_accounts: 0,
+  high_risk_accounts: 0,
+  active_alerts: 0,
+  open_cases: 0,
+};
+
 export default function DashboardPage() {
-  const [metrics, setMetrics] = useState<OverviewMetrics>(MOCK_OVERVIEW_METRICS);
-  const [recentAlerts, setRecentAlerts] = useState<RecentAlert[]>(MOCK_ALERTS.slice(0, 5));
+  const demo = isDemoMode();
+  const [metrics, setMetrics] = useState<OverviewMetrics>(
+    demo ? MOCK_OVERVIEW_METRICS : EMPTY_METRICS
+  );
+  const [recentAlerts, setRecentAlerts] = useState<RecentAlert[]>(
+    demo ? MOCK_ALERTS.slice(0, 5) : []
+  );
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
@@ -80,19 +92,29 @@ export default function DashboardPage() {
 
       if (overviewRes.status === "fulfilled" && overviewRes.value?.data) {
         setMetrics(overviewRes.value.data);
-      } else {
+      } else if (demo) {
         setMetrics(MOCK_OVERVIEW_METRICS);
+      } else {
+        setMetrics(EMPTY_METRICS);
+        setError(getErrorMessage(overviewRes.status === "rejected" ? overviewRes.reason : "Overview unavailable"));
       }
 
       if (alertsRes.status === "fulfilled" && alertsRes.value?.data?.items) {
         setRecentAlerts(alertsRes.value.data.items);
-      } else {
+      } else if (demo) {
         setRecentAlerts(MOCK_ALERTS.slice(0, 5));
+      } else {
+        setRecentAlerts([]);
       }
     } catch (err) {
-      console.warn("Using offline simulated metrics:", err);
-      setMetrics(MOCK_OVERVIEW_METRICS);
-      setRecentAlerts(MOCK_ALERTS.slice(0, 5));
+      if (demo) {
+        setMetrics(MOCK_OVERVIEW_METRICS);
+        setRecentAlerts(MOCK_ALERTS.slice(0, 5));
+      } else {
+        setMetrics(EMPTY_METRICS);
+        setRecentAlerts([]);
+        setError(getErrorMessage(err));
+      }
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -110,10 +132,10 @@ export default function DashboardPage() {
 
   const [riskViewMode, setRiskViewMode] = useState<"cohorts" | "all">("cohorts");
 
-  const totalAcc = metrics.total_accounts || 1959;
-  const criticalCount = metrics.high_risk_accounts || 14;
-  const elevatedCount = 18;
-  const moderateCount = 24;
+  const totalAcc = metrics.total_accounts || (demo ? 1959 : 0);
+  const criticalCount = metrics.high_risk_accounts || (demo ? 14 : 0);
+  const elevatedCount = demo ? 18 : 0;
+  const moderateCount = demo ? 24 : 0;
   const lowRiskCount = Math.max(0, totalAcc - criticalCount - elevatedCount - moderateCount);
   const flaggedTotal = criticalCount + elevatedCount + moderateCount;
 
@@ -271,7 +293,7 @@ export default function DashboardPage() {
           <CardContent>
             <div className="h-64 w-full pt-4">
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={velocityData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
+                <AreaChart data={demo ? velocityData : []} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
                   <defs>
                     <linearGradient id="txGradient" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.25} />

@@ -13,6 +13,16 @@ import {
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
+/**
+ * Synthetic telemetry is only served when demo mode is explicitly enabled at
+ * build time. Without it, API failures surface as errors with a retry path.
+ */
+export const DEMO_MODE = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
+
+export function isDemoMode(): boolean {
+  return DEMO_MODE;
+}
+
 export const api = axios.create({
   baseURL: `${BASE_URL}/api/v1`,
   headers: { "Content-Type": "application/json" },
@@ -173,37 +183,52 @@ function getMockResponse(url: string, method: string): any {
   return null;
 }
 
-// Global response interceptor: intercepts Network Errors, Mixed Content blocks, 
-// and connection failures when live backend is offline or unconfigured on Vercel
+// Global response interceptor.
+// Demo mode: serve synthetic telemetry (never presented as production data).
+// Normal mode: fail loudly with a clear message and a retry event.
 api.interceptors.response.use(
   (response: AxiosResponse) => response,
   (error: any) => {
+    const url = error.config?.url || "";
+    const status = error.response?.status;
     const isNetworkError =
       !error.response ||
       error.message === "Network Error" ||
       error.code === "ERR_NETWORK" ||
       error.code === "ECONNABORTED" ||
       error.code === "ECONNREFUSED" ||
-      error.response?.status === 404 ||
-      error.response?.status >= 500;
+      status === 404 ||
+      status >= 500;
 
-    if (isNetworkError) {
-      const url = error.config?.url || "";
+    if (DEMO_MODE && isNetworkError) {
       const method = (error.config?.method || "get").toLowerCase();
       const mockData = getMockResponse(url, method);
 
       if (mockData !== null && mockData !== undefined) {
         console.warn(
-          `[AEGIS Engine] Live backend unreachable at ${url}. Seamlessly serving simulated compliance telemetry.`
+          `[AEGIS Engine] DEMO MODE: backend unavailable at ${url}. Serving synthetic telemetry.`
         );
         return Promise.resolve({
           data: mockData,
           status: 200,
-          statusText: "OK (Simulated Offline Mode)",
+          statusText: "OK (Synthetic Demo Mode)",
           headers: {},
           config: error.config,
         });
       }
+    }
+
+    const message = status
+      ? `AEGIS API returned ${status} for ${url || "this request"}. Check the backend logs and retry.`
+      : `Live AEGIS API is unreachable at ${url || BASE_URL}. Start the backend or set NEXT_PUBLIC_DEMO_MODE=true for synthetic demo data.`;
+
+    if (error && typeof error === "object") {
+      error.message = message;
+    }
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("aegis:api-error", { detail: { url, message, status } })
+      );
     }
 
     return Promise.reject(error);

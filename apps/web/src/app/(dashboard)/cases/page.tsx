@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useRef } from "react";
-import { api, getErrorMessage } from "@/lib/api";
+import { api, getErrorMessage, isDemoMode } from "@/lib/api";
 import { MOCK_CASES, MOCK_INVESTIGATION_RESULT } from "@/lib/mockData";
 import { PIPELINE_STAGES } from "@/lib/pipelineStages";
 import {
@@ -77,11 +77,16 @@ interface InvestigationJob {
 const DEFAULT_STAGES = PIPELINE_STAGES.map(({ stage, label }) => ({ stage, label }));
 
 export default function CasesPage() {
-  const [cases, setCases] = useState<CaseItem[]>(MOCK_CASES as any);
-  const [selectedCase, setSelectedCase] = useState<CaseItem | null>(MOCK_CASES[0] as any);
+  const demo = isDemoMode();
+  const [cases, setCases] = useState<CaseItem[]>(demo ? (MOCK_CASES as any) : []);
+  const [selectedCase, setSelectedCase] = useState<CaseItem | null>(
+    demo ? (MOCK_CASES[0] as any) : null
+  );
   const [investigating, setInvestigating] = useState(false);
   const [activeJob, setActiveJob] = useState<InvestigationJob | null>(null);
-  const [investigationData, setInvestigationData] = useState<any>(MOCK_INVESTIGATION_RESULT);
+  const [investigationData, setInvestigationData] = useState<any>(
+    demo ? MOCK_INVESTIGATION_RESULT : null
+  );
   const [isCancelling, setIsCancelling] = useState(false);
   const [liveElapsedSeconds, setLiveElapsedSeconds] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -116,14 +121,22 @@ export default function CasesPage() {
       if (res.data?.items && res.data.items.length > 0) {
         setCases(res.data.items);
         setSelectedCase(res.data.items[0]);
-      } else {
+      } else if (isDemoMode()) {
         setCases(MOCK_CASES as any);
         setSelectedCase(MOCK_CASES[0] as any);
+      } else {
+        setCases([]);
+        setSelectedCase(null);
       }
     } catch (err) {
-      console.warn("Using offline simulated cases:", err);
-      setCases(MOCK_CASES as any);
-      setSelectedCase(MOCK_CASES[0] as any);
+      if (isDemoMode()) {
+        setCases(MOCK_CASES as any);
+        setSelectedCase(MOCK_CASES[0] as any);
+      } else {
+        setError(getErrorMessage(err));
+        setCases([]);
+        setSelectedCase(null);
+      }
     } finally {
       setLoading(false);
     }
@@ -208,8 +221,17 @@ export default function CasesPage() {
     }
   }
 
+  function blockDemoExport(): boolean {
+    if (!isDemoMode()) return false;
+    setShowExportModal(false);
+    setError(
+      "Regulatory dossier export is disabled in demo mode because the data is synthetic. Disable NEXT_PUBLIC_DEMO_MODE and run a live investigation to export."
+    );
+    return true;
+  }
+
   function downloadMuleReportText() {
-    if (!investigationData) return;
+    if (blockDemoExport() || !investigationData) return;
     const reportText = `================================================================================
 AEGIS MULE ACCOUNT INVESTIGATION DOSSIER & REGULATORY SAR REPORT
 Generated At: ${new Date().toISOString()}
@@ -290,7 +312,7 @@ Audit Grounding: Rule-based ledger checks across 12 pipeline stages; analyst rev
   }
 
   function downloadMuleReportJson() {
-    if (!investigationData) return;
+    if (blockDemoExport() || !investigationData) return;
     const exportData = {
       report_type: "AEGIS_MULE_ACCOUNT_REGULATORY_DOSSIER",
       generated_at: new Date().toISOString(),
@@ -311,7 +333,7 @@ Audit Grounding: Rule-based ledger checks across 12 pipeline stages; analyst rev
   }
 
   function downloadMuleReportCsv() {
-    if (!investigationData) return;
+    if (blockDemoExport() || !investigationData) return;
     const rows: string[][] = [
       ["AEGIS INVESTIGATION DOSSIER - CSV AUDIT EXPORT"],
       ["Generated At", new Date().toISOString()],
@@ -373,7 +395,7 @@ Audit Grounding: Rule-based ledger checks across 12 pipeline stages; analyst rev
   }
 
   function downloadMuleReportHtml() {
-    if (!investigationData) return;
+    if (blockDemoExport() || !investigationData) return;
     const htmlContent = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -487,7 +509,7 @@ Audit Grounding: Rule-based ledger checks across 12 pipeline stages; analyst rev
   }
 
   function downloadMuleReportMarkdown() {
-    if (!investigationData) return;
+    if (blockDemoExport() || !investigationData) return;
     const mdContent = `# AEGIS Mule Account Regulatory Dossier & SAR Report
 
 **Target Account ID:** \`${investigationData.account_id}\`  
@@ -563,7 +585,7 @@ ${(investigationData.threat_memory_matches || [])
   }
 
   function printReportPdf() {
-    if (!investigationData) return;
+    if (blockDemoExport() || !investigationData) return;
     const printWindow = window.open("", "_blank");
     if (!printWindow) {
       window.print();
@@ -1013,31 +1035,36 @@ ${(investigationData.threat_memory_matches || [])
                 <div className="flex items-center flex-wrap gap-2">
                   <button
                     onClick={() => setShowExportModal(true)}
-                    className="flex items-center gap-1.5 px-3 py-1 bg-blue-600 hover:bg-blue-500 text-white rounded border border-blue-400/40 text-xs font-semibold transition-colors shadow-sm"
+                    disabled={demo}
+                    title={demo ? "Exports are disabled for synthetic demo dossiers" : "Export report"}
+                    className="flex items-center gap-1.5 px-3 py-1 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded border border-blue-400/40 text-xs font-semibold transition-colors shadow-sm"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    <span>Export Report (6 Formats)</span>
+                    <span>{demo ? "Export Disabled (Demo)" : "Export Report (6 Formats)"}</span>
                   </button>
                   <button
                     onClick={printReportPdf}
-                    className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded border border-slate-700 text-xs font-medium transition-colors"
-                    title="Print or Save as PDF"
+                    disabled={demo}
+                    className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 rounded border border-slate-700 text-xs font-medium transition-colors"
+                    title={demo ? "Exports disabled in demo mode" : "Print or Save as PDF"}
                   >
                     <Printer className="w-3.5 h-3.5 text-red-400" />
                     <span>PDF</span>
                   </button>
                   <button
                     onClick={downloadMuleReportCsv}
-                    className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded border border-slate-700 text-xs font-medium transition-colors"
-                    title="Download Excel / CSV"
+                    disabled={demo}
+                    className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 rounded border border-slate-700 text-xs font-medium transition-colors"
+                    title={demo ? "Exports disabled in demo mode" : "Download Excel / CSV"}
                   >
                     <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" />
                     <span>CSV</span>
                   </button>
                   <button
                     onClick={downloadMuleReportJson}
-                    className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded border border-slate-700 text-xs font-medium transition-colors"
-                    title="Export full machine-readable JSON dossier"
+                    disabled={demo}
+                    className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 rounded border border-slate-700 text-xs font-medium transition-colors"
+                    title={demo ? "Exports disabled in demo mode" : "Export full machine-readable JSON dossier"}
                   >
                     <FileText className="w-3.5 h-3.5 text-amber-400" />
                     <span>JSON</span>

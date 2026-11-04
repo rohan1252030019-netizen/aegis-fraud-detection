@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useMemo } from "react";
-import { api, getErrorMessage } from "@/lib/api";
+import { api, getErrorMessage, isDemoMode } from "@/lib/api";
 import { MOCK_ALERTS } from "@/lib/mockData";
 import { RiskBadge } from "@/components/ui/RiskBadge";
 import { PageHeader } from "@/components/ui/page-header";
@@ -46,7 +46,9 @@ interface AlertItem {
 }
 
 export default function AlertsPage() {
-  const [alerts, setAlerts] = useState<AlertItem[]>(MOCK_ALERTS as any);
+  const [alerts, setAlerts] = useState<AlertItem[]>(
+    isDemoMode() ? (MOCK_ALERTS as any) : []
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [severityFilter, setSeverityFilter] = useState("ALL");
@@ -64,12 +66,18 @@ export default function AlertsPage() {
       });
       if (res.data?.items) {
         setAlerts(res.data.items);
-      } else {
+      } else if (isDemoMode()) {
         setAlerts(MOCK_ALERTS as any);
+      } else {
+        setAlerts([]);
       }
     } catch (err) {
-      console.warn("Using offline simulated alerts:", err);
-      setAlerts(MOCK_ALERTS as any);
+      if (isDemoMode()) {
+        setAlerts(MOCK_ALERTS as any);
+      } else {
+        setError(getErrorMessage(err));
+        setAlerts([]);
+      }
     } finally {
       setLoading(false);
     }

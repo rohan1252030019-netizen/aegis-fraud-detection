@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useRef, useCallback, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { api, getErrorMessage } from "@/lib/api";
+import { api, getErrorMessage, isDemoMode } from "@/lib/api";
 import { MOCK_GRAPH_SUBGRAPH } from "@/lib/mockData";
 import { riskLevelToColor } from "@/lib/utils";
 import { PageHeader } from "@/components/ui/page-header";
@@ -42,7 +42,7 @@ interface GraphLink extends d3.SimulationLinkDatum<GraphNode> {
 
 function GraphContent() {
   const searchParams = useSearchParams();
-  const initialAccount = searchParams.get("account") || "ACC_1025";
+  const initialAccount = searchParams.get("account") || (isDemoMode() ? "ACC_1025" : "");
 
   const [accountId, setAccountId] = useState(initialAccount);
   const [currentCenter, setCurrentCenter] = useState(initialAccount);
@@ -67,19 +67,25 @@ function GraphContent() {
           nodes: res.data.nodes || [],
           edges: res.data.edges || [],
         });
-      } else {
+      } else if (isDemoMode()) {
         setGraphData({
           nodes: MOCK_GRAPH_SUBGRAPH.nodes as any,
           edges: MOCK_GRAPH_SUBGRAPH.edges as any,
         });
+      } else {
+        setGraphData(null);
       }
       setCurrentCenter(id);
     } catch (err) {
-      console.warn("Using offline simulated graph:", err);
-      setGraphData({
-        nodes: MOCK_GRAPH_SUBGRAPH.nodes as any,
-        edges: MOCK_GRAPH_SUBGRAPH.edges as any,
-      });
+      if (isDemoMode()) {
+        setGraphData({
+          nodes: MOCK_GRAPH_SUBGRAPH.nodes as any,
+          edges: MOCK_GRAPH_SUBGRAPH.edges as any,
+        });
+      } else {
+        setGraphData(null);
+        setError(getErrorMessage(err));
+      }
       setCurrentCenter(id);
     } finally {
       setLoading(false);
