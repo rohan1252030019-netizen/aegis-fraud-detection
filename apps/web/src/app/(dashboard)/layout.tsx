@@ -1,16 +1,30 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Navbar } from "@/components/layout/Navbar";
 import { ApiModeBanner } from "@/components/layout/ApiModeBanner";
+import { isDemoMode } from "@/lib/api";
 
 export default function DashboardLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [authorized, setAuthorized] = useState(false);
+
+  useEffect(() => {
+    if (isDemoMode() || localStorage.getItem("aegis_token")) {
+      setAuthorized(true);
+      return;
+    }
+    router.replace("/login");
+  }, [router]);
+
+  if (!authorized) return null;
 
   return (
     <div className="min-h-screen bg-background text-foreground flex">

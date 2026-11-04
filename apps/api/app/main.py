@@ -12,7 +12,7 @@ if root_dir not in sys.path:
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.core.config import settings
+from app.core.config import settings, validate_runtime_settings
 from app.api.v1 import api_router
 from app.db.database import engine
 from app.db.base import Base
@@ -27,6 +27,9 @@ async def lifespan(app: FastAPI):
 
 
 def create_app() -> FastAPI:
+    # Refuse to start a production deployment with development defaults.
+    validate_runtime_settings(settings)
+
     app = FastAPI(
         title="AEGIS API",
         description="A Biomimetic Multi-Layer Framework for Financial Fraud & Mule Detection",
@@ -39,10 +42,10 @@ def create_app() -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.ALLOWED_ORIGINS,
-        allow_origin_regex=r"^https:\/\/.*\.vercel\.app$",
+        allow_origin_regex=settings.ALLOWED_ORIGIN_REGEX or None,
         allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type"],
     )
 
     app.include_router(api_router, prefix=settings.API_V1_PREFIX)

@@ -7,10 +7,10 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${DB_USER:-aegis}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-aegis_dev_password}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD before starting AEGIS}
       POSTGRES_DB: ${DB_NAME:-aegis}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     networks:
@@ -21,7 +21,7 @@ services:
     container_name: aegis_redis
     restart: unless-stopped
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
     networks:
@@ -36,10 +36,15 @@ services:
     ports:
       - "8000:8000"
     environment:
-      DATABASE_URL: postgresql+asyncpg://${DB_USER:-aegis}:${DB_PASSWORD:-aegis_dev_password}@postgres:5432/${DB_NAME:-aegis}
+      # Production is the Docker default. Do not flip this for a bank deployment.
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+      DEBUG: ${DEBUG:-false}
+      DATABASE_URL: postgresql+asyncpg://${DB_USER:-aegis}:${DB_PASSWORD:?Set DB_PASSWORD before starting AEGIS}@postgres:5432/${DB_NAME:-aegis}
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      SECRET_KEY: ${SECRET_KEY:-aegis_super_secret_jwt_key_development_32chars_min_length_ok}
+      SECRET_KEY: ${SECRET_KEY:?Set a unique SECRET_KEY (32+ chars) before starting AEGIS}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000}
+      ALLOWED_ORIGIN_REGEX: ${ALLOWED_ORIGIN_REGEX:-}
     depends_on:
       - postgres
       - redis
@@ -50,12 +55,16 @@ services:
     build:
       context: ./apps/web
       dockerfile: ../../docker/web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+        NEXT_PUBLIC_DEMO_MODE: ${NEXT_PUBLIC_DEMO_MODE:-false}
     container_name: aegis_web
     restart: unless-stopped
     ports:
       - "3000:3000"
     environment:
-      NEXT_PUBLIC_API_URL: http://localhost:8000
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+      NEXT_PUBLIC_DEMO_MODE: ${NEXT_PUBLIC_DEMO_MODE:-false}
     depends_on:
       - api
     networks:

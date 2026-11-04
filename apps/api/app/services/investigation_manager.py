@@ -19,10 +19,11 @@ STAGE_DEFINITIONS = PIPELINE_STAGES
 
 
 class InvestigationJob:
-    def __init__(self, case_id: str, account_id: str):
+    def __init__(self, case_id: str, account_id: str, org_id: Any):
         self.job_id = str(uuid.uuid4())
         self.case_id = case_id
         self.account_id = account_id
+        self.org_id = org_id
         self.status = "PENDING"  # PENDING, RUNNING, COMPLETED, FAILED, CANCELLED
         self.current_stage = "DATA_INGESTION"
         self.current_stage_label = "Initializing investigation pipeline..."
@@ -126,7 +127,11 @@ class InvestigationJob:
             from sqlalchemy import select
             
             async with AsyncSessionLocal() as db:
-                txs_res = await db.execute(select(Transaction).limit(2000))
+                txs_res = await db.execute(
+                    select(Transaction)
+                    .where(Transaction.org_id == self.org_id)
+                    .limit(2000)
+                )
                 txs = txs_res.scalars().all()
                 df = pd.DataFrame([
                     {
@@ -237,8 +242,9 @@ class InvestigationJobManager:
         self,
         case_id: str,
         account_id: str,
+        org_id: Any,
     ) -> InvestigationJob:
-        job = InvestigationJob(case_id, account_id)
+        job = InvestigationJob(case_id, account_id, org_id)
         self._jobs[job.job_id] = job
         # Launch non-blocking background task
         task = asyncio.create_task(job.execute())

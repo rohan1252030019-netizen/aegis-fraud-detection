@@ -7,6 +7,8 @@ from typing import Any
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+DEFAULT_SECRET_KEY = "aegis_super_secret_jwt_key_development_32chars_min_length_ok"
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
@@ -33,12 +35,14 @@ class Settings(BaseSettings):
     REDIS_DB: int = 0
     REDIS_CELERY_DB: int = 1
 
-    SECRET_KEY: str = "aegis_super_secret_jwt_key_development_32chars_min_length_ok"
+    SECRET_KEY: str = DEFAULT_SECRET_KEY
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
 
     ALLOWED_ORIGINS: list[str] | str = ["http://localhost:3000", "http://127.0.0.1:3000"]
+    # Optional regex for additional allowed origins. Empty means no wildcard.
+    ALLOWED_ORIGIN_REGEX: str = ""
     MAX_UPLOAD_SIZE_MB: int = 250
     UPLOAD_DIR: str = "uploads"
 
@@ -63,6 +67,24 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.ENVIRONMENT == "production"
+
+
+def validate_runtime_settings(cfg: "Settings") -> None:
+    """Refuse to boot a production deployment with development defaults."""
+    if not cfg.is_production:
+        return
+
+    problems: list[str] = []
+    if cfg.SECRET_KEY == DEFAULT_SECRET_KEY or len(cfg.SECRET_KEY) < 32:
+        problems.append("SECRET_KEY must be a unique value of at least 32 characters")
+    if cfg.DEBUG:
+        problems.append("DEBUG must be false in production")
+    if not cfg.ALLOWED_ORIGINS:
+        problems.append("ALLOWED_ORIGINS must list the trusted UI origins")
+    if problems:
+        raise RuntimeError(
+            "Unsafe production configuration: " + "; ".join(problems)
+        )
 
 
 @lru_cache(maxsize=1)

@@ -1,64 +1,31 @@
 """AEGIS - Auth API router"""
 from __future__ import annotations
-import re
 import uuid
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import OAuth2PasswordRequestForm
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import (
-    verify_password, get_password_hash,
+    verify_password,
     create_access_token, create_refresh_token, decode_token
 )
 from app.core.dependencies import CurrentAuth
 from app.db.database import get_db
-from app.models.user import User, Organization
-from app.models.enums import UserRole
+from app.models.user import User
 
 router = APIRouter()
-
-
-class RegisterRequest(BaseModel):
-    email: EmailStr
-    password: str
-    full_name: str
-    organization_name: str
 
 
 class RefreshRequest(BaseModel):
     refresh_token: str
 
 
-@router.post("/register", status_code=201)
-async def register(body: RegisterRequest, db: AsyncSession = Depends(get_db)):
-    existing = await db.execute(select(User).where(User.email == body.email))
-    if existing.scalar_one_or_none():
-        raise HTTPException(status_code=409, detail="Email already registered")
-
-    slug = re.sub(r"[^a-z0-9]+", "-", body.organization_name.lower()).strip("-")
-    if not slug:
-        slug = f"org-{uuid.uuid4().hex[:6]}"
-
-    org = Organization(name=body.organization_name, slug=slug, is_active=True)
-    db.add(org)
-    await db.flush()
-
-    user = User(
-        org_id=org.id,
-        email=body.email,
-        hashed_password=get_password_hash(body.password),
-        full_name=body.full_name,
-        role=UserRole.ADMIN,
-        is_active=True,
-        is_verified=True,
-    )
-    db.add(user)
-    await db.commit()
-
-    return {"message": "Account created successfully", "user_id": str(user.id)}
+# NOTE: self-service registration is intentionally absent. Accounts are created
+# by scripts/create_user.py during air-gapped provisioning, so an anonymous
+# caller can never mint an ADMIN user.
 
 
 @router.post("/login")

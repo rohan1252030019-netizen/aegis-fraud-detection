@@ -5,6 +5,7 @@ from ml.llm.client import OllamaIntelligenceClient
 from ml.threat_memory.store import ThreatMemoryStore
 from ml.behavioral.detector import BehavioralAnomalyDetector
 from ml.temporal.transformer import TemporalTransformerEngine
+from app.core.dependencies import AdminAuth, CurrentAuth
 
 router = APIRouter()
 model_registry = ModelRegistry()
@@ -15,7 +16,7 @@ transformer_engine = TemporalTransformerEngine()
 
 
 @router.get("/system/pipeline-health")
-async def get_pipeline_health():
+async def get_pipeline_health(auth: CurrentAuth):
     """
     Returns true operational status of all pipeline stages, local ML models,
     vector storage, and local Ollama daemon.
@@ -73,6 +74,6 @@ async def get_pipeline_health():
 
 
 @router.get("/models")
-async def list_registered_models():
+async def list_registered_models(auth: AdminAuth):
     """Returns registered model versions, training dataset hashes, and parameters."""
     return model_registry.get_all()

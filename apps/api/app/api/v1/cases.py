@@ -7,7 +7,12 @@ from fastapi import APIRouter, Depends, Query, HTTPException, Body
 from pydantic import BaseModel
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.core.dependencies import CurrentAuth
+from app.core.dependencies import (
+    CurrentAuth,
+    DossierAuth,
+    WriteAuth,
+    require_org,
+)
 from app.db.database import get_db
 from app.models.audit import Case, Alert
 from app.models.transaction import Account, Transaction
@@ -30,6 +35,33 @@ class WhatIfPayload(BaseModel):
     ablations: list[str]  # e.g., ["TEMPORAL", "BEHAVIORAL", "GRAPH", "THREAT_MEMORY"]
 
 
+async def _load_case_for_org(db: AsyncSession, case_id: str, org_id) -> Case:
+    """Load a case only inside the caller's tenant. 404 avoids tenant enumeration."""
+    try:
+        val_uuid = uuid.UUID(case_id)
+        q = select(Case).where((Case.case_number == case_id) | (Case.id == val_uuid))
+    except (ValueError, AttributeError):
+        q = select(Case).where(Case.case_number == case_id)
+    q = q.where(Case.org_id == org_id)
+    case = (await db.execute(q)).scalar_one_or_none()
+    if not case:
+        raise HTTPException(404, f"Case {case_id} not found")
+    return case
+
+
+async def _require_account_in_tenant(db: AsyncSession, account_id: str, org_id) -> None:
+    """Refuse to investigate an account whose transactions belong to another tenant."""
+    ownership = (await db.execute(
+        select(Transaction.id).where(
+            Transaction.org_id == org_id,
+            (Transaction.sender_account_id == account_id)
+            | (Transaction.receiver_account_id == account_id),
+        ).limit(1)
+    )).first()
+    if ownership is None:
+        raise HTTPException(404, f"Account {account_id} not found")
+
+
 @router.get("/cases")
 async def list_cases(
     auth: CurrentAuth,
@@ -38,9 +70,7 @@ async def list_cases(
     page_size: int = Query(50, ge=1, le=200),
     status: str | None = None,
 ):
-    q = select(Case)
-    if auth.org_id:
-        q = q.where(Case.org_id == auth.org_id)
+    q = select(Case).where(Case.org_id == require_org(auth))
     if status:
         q = q.where(Case.status == status)
 
@@ -69,14 +99,7 @@ async def list_cases(
 
 @router.get("/cases/{case_id}")
 async def get_case(case_id: str, auth: CurrentAuth, db: AsyncSession = Depends(get_db)):
-    try:
-        val_uuid = uuid.UUID(case_id)
-        q = select(Case).where((Case.case_number == case_id) | (Case.id == val_uuid))
-    except (ValueError, AttributeError):
-        q = select(Case).where(Case.case_number == case_id)
-    case = (await db.execute(q)).scalar_one_or_none()
-    if not case:
-        raise HTTPException(404, f"Case {case_id} not found")
+    case = await _load_case_for_org(db, case_id, require_org(auth))
 
     return {
         "id": str(case.id),
@@ -94,28 +117,41 @@ async def get_case(case_id: str, auth: CurrentAuth, db: AsyncSession = Depends(g
 async def start_investigation_job(
     case_id: str,
     account_id: str,
-    auth: CurrentAuth,
+    auth: WriteAuth,
+    db: AsyncSession = Depends(get_db),
 ):
     """
     Initiates an asynchronous AEGIS multi-layer investigation job.
     Returns immediately with job_id and initial stage states for real-time progress tracking.
     """
-    job = investigation_manager.create_and_start_job(case_id, account_id)
+    org_id = require_org(auth)
+    await _load_case_for_org(db, case_id, org_id)
+    await _require_account_in_tenant(db, account_id, org_id)
+    job = investigation_manager.create_and_start_job(case_id, account_id, org_id)
     return job.to_dict()
 
 
 @router.get("/cases/investigations/{job_id}")
-async def get_investigation_job(job_id: str, auth: CurrentAuth):
+async def get_investigation_job(
+    job_id: str,
+    auth: DossierAuth,
+):
     """Returns the real-time stage progress, timings, and result of an investigation job."""
     job = investigation_manager.get_job(job_id)
-    if not job:
+    if not job or job.org_id != require_org(auth):
         raise HTTPException(404, f"Investigation job {job_id} not found")
     return job.to_dict()
 
 
 @router.post("/cases/investigations/{job_id}/cancel")
-async def cancel_investigation_job(job_id: str, auth: CurrentAuth):
+async def cancel_investigation_job(
+    job_id: str,
+    auth: WriteAuth,
+):
     """Safely cancels an in-flight investigation job."""
+    job = investigation_manager.get_job(job_id)
+    if not job or job.org_id != require_org(auth):
+        raise HTTPException(404, f"Investigation job {job_id} not found")
     success = investigation_manager.cancel_job(job_id)
     if not success:
         raise HTTPException(404, f"Investigation job {job_id} not found")
@@ -126,13 +162,21 @@ async def cancel_investigation_job(job_id: str, auth: CurrentAuth):
 async def run_investigation(
     case_id: str,
     account_id: str,
-    auth: CurrentAuth,
+    auth: WriteAuth,
     db: AsyncSession = Depends(get_db),
 ):
     """
     Executes the full end-to-end AEGIS pipeline synchronously (fallback).
     """
-    txs_res = await db.execute(select(Transaction).limit(2000))
+    org_id = require_org(auth)
+    await _load_case_for_org(db, case_id, org_id)
+    await _require_account_in_tenant(db, account_id, org_id)
+
+    txs_res = await db.execute(
+        select(Transaction)
+        .where(Transaction.org_id == org_id)
+        .limit(2000)
+    )
     txs = txs_res.scalars().all()
 
     df = pd.DataFrame([
@@ -157,21 +201,15 @@ async def run_investigation(
 async def submit_case_feedback(
     case_id: str,
     payload: FeedbackPayload,
-    auth: CurrentAuth,
+    auth: WriteAuth,
     db: AsyncSession = Depends(get_db),
 ):
     """
     Records human investigator feedback (TRUE_POSITIVE, FALSE_POSITIVE, NEEDS_REVIEW)
     and updates the persistent Threat Memory store for active learning.
     """
-    try:
-        val_uuid = uuid.UUID(case_id)
-        q = select(Case).where((Case.case_number == case_id) | (Case.id == val_uuid))
-    except (ValueError, AttributeError):
-        q = select(Case).where(Case.case_number == case_id)
-    case = (await db.execute(q)).scalar_one_or_none()
-    if not case:
-        raise HTTPException(404, f"Case {case_id} not found")
+    org_id = require_org(auth)
+    case = await _load_case_for_org(db, case_id, org_id)
 
     case.final_decision = payload.decision
     case.status = "RESOLVED" if payload.decision in ["TRUE_POSITIVE", "FALSE_POSITIVE"] else "ESCALATED"
@@ -203,13 +241,21 @@ async def run_what_if_analysis(
     case_id: str,
     account_id: str,
     payload: WhatIfPayload,
-    auth: CurrentAuth,
+    auth: WriteAuth,
     db: AsyncSession = Depends(get_db),
 ):
     """
     Simulates: 'What happens to the risk score if specific evidence layers are ablated?'
     """
-    txs_res = await db.execute(select(Transaction).limit(1000))
+    org_id = require_org(auth)
+    await _load_case_for_org(db, case_id, org_id)
+    await _require_account_in_tenant(db, account_id, org_id)
+
+    txs_res = await db.execute(
+        select(Transaction)
+        .where(Transaction.org_id == org_id)
+        .limit(1000)
+    )
     txs = txs_res.scalars().all()
     df = pd.DataFrame([
         {
@@ -263,9 +309,14 @@ async def get_risk_timeline(
     """
     Chronological progression of risk scores, transactions, and alert events.
     """
+    org_id = require_org(auth)
+    await _load_case_for_org(db, case_id, org_id)
+
     txs_res = await db.execute(
         select(Transaction).where(
-            (Transaction.sender_account_id == account_id) | (Transaction.receiver_account_id == account_id)
+            Transaction.org_id == org_id,
+            (Transaction.sender_account_id == account_id)
+            | (Transaction.receiver_account_id == account_id),
         ).order_by(Transaction.timestamp.asc()).limit(30)
     )
     txs = txs_res.scalars().all()

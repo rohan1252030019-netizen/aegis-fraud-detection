@@ -46,6 +46,9 @@ aegis.db
 uploads/*
 !uploads/.gitkeep
 
+# Runtime model registry (regenerated from model manifests)
+ml/models/model_registry.json
+
 # Environment variables & secrets
 .env
 *.env.local

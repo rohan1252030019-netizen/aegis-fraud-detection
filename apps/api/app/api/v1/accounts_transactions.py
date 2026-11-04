@@ -4,7 +4,11 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Query, HTTPException, UploadFile, File
 from sqlalchemy import select, func, or_, update
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.core.dependencies import CurrentAuth, get_current_auth
+from app.core.dependencies import (
+    CurrentAuth,
+    WriteAuth,
+    require_org,
+)
 from app.db.database import get_db
 from app.models.transaction import Account, Transaction
 
@@ -22,8 +26,7 @@ async def list_accounts(
     search: Optional[str] = None,
 ):
     q = select(Account)
-    if auth.org_id:
-        q = q.where(Account.org_id == auth.org_id)
+    q = q.where(Account.org_id == require_org(auth))
     if risk_level:
         q = q.where(Account.risk_level == risk_level)
     if classification:
@@ -59,8 +62,7 @@ async def list_accounts(
 @router.get("/accounts/{account_id}")
 async def get_account(account_id: str, auth: CurrentAuth, db: AsyncSession = Depends(get_db)):
     q = select(Account).where(Account.account_id == account_id)
-    if auth.org_id:
-        q = q.where(Account.org_id == auth.org_id)
+    q = q.where(Account.org_id == require_org(auth))
     acc = (await db.execute(q)).scalar_one_or_none()
     if not acc:
         raise HTTPException(status_code=404, detail="Account not found")
@@ -92,8 +94,7 @@ async def list_transactions(
     is_flagged: Optional[bool] = None,
 ):
     q = select(Transaction)
-    if auth.org_id:
-        q = q.where(Transaction.org_id == auth.org_id)
+    q = q.where(Transaction.org_id == require_org(auth))
     if account_id:
         q = q.where(
             or_(
@@ -140,7 +141,7 @@ from ml.preprocessing.schema_adapter import (
 
 
 @router.get("/upload/sample", response_class=PlainTextResponse)
-async def get_sample_csv():
+async def get_sample_csv(auth: CurrentAuth):
     """Returns a production-grade synthetic AEGIS canonical transaction CSV dataset."""
     sample_csv = (
         "transaction_id,sender_account_id,receiver_account_id,amount,currency,timestamp,transaction_type,beneficiary_id,merchant_id,device_id,ip_address,location,channel,account_balance\n"
@@ -160,8 +161,8 @@ async def get_sample_csv():
 
 @router.post("/upload/validate")
 async def pre_validate_dataset(
+    auth: WriteAuth,
     file: UploadFile = File(...),
-    auth: CurrentAuth = None,
 ):
     """
     Lightweight, streaming schema inspector. Validates file size (250MB limit) and
@@ -258,8 +259,8 @@ async def pre_validate_dataset(
 
 @router.post("/upload")
 async def upload_transactions(
+    auth: WriteAuth,
     file: UploadFile = File(...),
-    auth: CurrentAuth = None,
     db: AsyncSession = Depends(get_db),
 ):
     filename = file.filename or "upload.csv"
@@ -278,7 +279,6 @@ async def upload_transactions(
     from datetime import datetime, timezone
     from ml.preprocessing.pipeline import DataQualityPipeline
     from apps.api.app.services.pipeline_orchestrator import pipeline_orchestrator
-    from app.models.user import Organization
     from app.models.audit import Case, Alert, IngestionJob
 
     chunk_size = 1024 * 1024  # 1MB chunks
@@ -349,17 +349,8 @@ async def upload_transactions(
             },
         )
 
-    # Resolve org_id
-    org_id = auth.org_id
-    if not org_id:
-        org_row = (await db.execute(select(Organization))).scalars().first()
-        if org_row:
-            org_id = org_row.id
-        else:
-            new_org = Organization(name="Default Financial Org", slug="default-org")
-            db.add(new_org)
-            await db.flush()
-            org_id = new_org.id
+    # Resolve org_id. A tenant-less account cannot ingest data.
+    org_id = require_org(auth)
 
     # Record Ingestion Job
     job = IngestionJob(
@@ -380,7 +371,12 @@ async def upload_transactions(
     # Persist batch of transactions to the database
     persist_batch = clean_df.head(2000)
     tx_ids = [str(t) for t in persist_batch["transaction_id"]]
-    existing_tx_ids = set((await db.execute(select(Transaction.transaction_id).where(Transaction.transaction_id.in_(tx_ids)))).scalars().all())
+    existing_tx_ids = set((await db.execute(
+        select(Transaction.transaction_id).where(
+            Transaction.org_id == org_id,
+            Transaction.transaction_id.in_(tx_ids),
+        )
+    )).scalars().all())
 
     new_txs = []
     for _, row in persist_batch.iterrows():
@@ -403,7 +399,12 @@ async def upload_transactions(
         db.add_all(new_txs)
 
     top_accounts = list(accounts_set)[:100]
-    existing_accs = {acc.account_id: acc for acc in (await db.execute(select(Account).where(Account.account_id.in_(top_accounts)))).scalars().all()}
+    existing_accs = {acc.account_id: acc for acc in (await db.execute(
+        select(Account).where(
+            Account.org_id == org_id,
+            Account.account_id.in_(top_accounts),
+        )
+    )).scalars().all()}
 
     for acc_id in top_accounts:
         sends = clean_df[clean_df["sender_account_id"] == acc_id]
