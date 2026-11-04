@@ -158,7 +158,7 @@ def create_document():
         "Money laundering syndicates deploy mule accounts to funnel illicit funds through automated micro-transfers (smurfing) and rapid cash-out conduits. Traditional banking systems rely on static thresholds or isolated machine-learning classifiers that produce high false-positive rates and zero explainability."
     )
     add_p(
-        "AEGIS implements a biomimetic multi-layer defense framework modeled on the human immune system: Innate Immunity (rapid temporal velocity rules), Adaptive Immunity (sequence Transformer deep learning, unsupervised Isolation Forests, and NetworkX topological graph analysis), and Formal Immune Memory (vector-based historical threat retrieval, mathematical Z3 invariant proofs, and on-premise local LLM intelligence briefs)."
+        "AEGIS implements a biomimetic multi-layer defense framework modeled on the human immune system: Innate Immunity (rapid temporal velocity rules), Adaptive Immunity (sequence Transformer deep learning, unsupervised Isolation Forests, and NetworkX topological graph analysis), and Adaptive Memory (vector-based historical threat retrieval, rule-based evidence verification, and on-premise local LLM intelligence briefs)."
     )
 
     # Section 2: Dashboard
@@ -203,7 +203,7 @@ def create_document():
         "2. Risk Distribution by Tier (Bar Chart): Visualizes account population across 4 calibrated tiers: Low Risk (Green, benign users), Moderate (Yellow, slight deviation), Elevated (Orange, nearing velocity barriers), and Critical/High (Red, verified mule candidates)."
     )
     add_p(
-        "3. Biomimetic Defense System Status Card: Displays active health checks for Innate Immunity (Rules), Adaptive Immunity (Transformers), Network Topology (Graph), and Formal Grounding (Z3 Proofs)."
+        "3. Biomimetic Defense System Status Card: Displays active health checks for Innate Immunity (Rules), Adaptive Immunity (Transformers), Network Topology (Graph), and Evidence Verification (rule-based ledger checks)."
     )
     add_p(
         "4. Sync Engine Button: Located in the top header. Clicking this forces a live synchronization with the detection engine to refresh metrics."
@@ -265,19 +265,19 @@ def create_document():
         "6. Graph Correlation & Cycle Analysis: NetworkX cycle and conduit detection.\n"
         "7. Multi-Layer Evidence Fusion: Synthesizes scores into calibrated 0-100 composite risk.\n"
         "8. SHAP Feature Attribution: TreeExplainer computing exact risk driver contributions.\n"
-        "9. Formal Logic Verification: Mathematical Z3 invariant theorem grounding.\n"
+        "9. Evidence Verification: Rule-based checks that cited transactions and amounts exist in the ledger.\n"
         "10. Threat Memory Retrieval: Vector cosine similarity matching against known syndicates.\n"
         "11. Local Investigation Intelligence: Local Ollama / Llama 3 generating narrative briefs.\n"
         "12. Final Compliance Dossier Compilation: Assembles regulatory SAR artifact."
     )
     add_p(stages)
 
-    heading_2("B. Dossier Components & Formal Grounding")
+    heading_2("B. Dossier Components & Evidence Grounding")
     add_p(
         "• Risk Profile Card: Displays composite risk score (e.g. 92.4/100), classification ('Coordinated Smurfing & Mule Aggregator'), and confidence (94%)."
     )
     add_p(
-        "• Formal Verification Proofs (Z3): Proves mathematically that AML invariants hold true with zero counterexamples: RapidDisbursement (funds drained <300s), StructuringThresholdBarrier, and CircularTopology."
+        "• Evidence Verification (rule-based): Checks that cited transaction IDs, amounts and timestamps exist in the ledger. This is an assertion checker, not a theorem prover; AEGIS ships no Z3 or formal-proof engine."
     )
     add_p(
         "• SHAP Drivers: Tells investigators why the account was flagged (+0.38 fan_in_velocity, +0.29 structuring_proximity)."
@@ -316,7 +316,7 @@ def create_document():
         "Workflow 1: Ingesting a Dataset\n1. Go to /data-import -> Drag transaction CSV -> Verify 'Ready for Ingestion' badge -> Click 'Run AEGIS Detection Pipeline' -> View validation report."
     )
     add_p(
-        "Workflow 2: Investigating an Account\n1. Go to /cases -> Select a case (e.g. CASE-20260914-8599) -> Click 'Run Full AEGIS Investigation' -> Watch 12 stages run -> Review Z3 theorems & SHAP drivers -> Click 'Confirm Mule' to record regulatory decision."
+        "Workflow 2: Investigating an Account\n1. Go to /cases -> Select a case (e.g. CASE-20260914-8599) -> Click 'Run Full AEGIS Investigation' -> Watch 12 stages run -> Review evidence verification & SHAP drivers -> Click 'Confirm Mule' to record regulatory decision."
     )
 
     # Save
