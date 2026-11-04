@@ -15,9 +15,11 @@
       3.2,
       0.45
     ],
-    "topology_description": "One master accumulator dispersing across 8 mule accounts in under 2 hours.",
-    "analyst_notes": "Confirmed money mule recruitment syndicate.",
-    "created_at": "2026-09-23T13:00:36.820567+00:00"
+    "topology_description": "SYNTHETIC SEED: One master accumulator dispersing across 8 mule accounts in under 2 hours.",
+    "analyst_notes": "SYNTHETIC SEED: Confirmed money mule recruitment syndicate.",
+    "created_at": "2026-09-23T13:00:36.820567+00:00",
+    "origin": "SYNTHETIC_SEED",
+    "source_case": ""
   },
   {
     "pattern_id": "TP_MULE_PASSTHROUGH_002",
@@ -35,9 +37,11 @@
       2.1,
       0.2
     ],
-    "topology_description": "Immediate passthrough of wire transfers to peer-to-peer payout wallets.",
-    "analyst_notes": "Classic funnel account.",
-    "created_at": "2026-09-23T13:00:36.820593+00:00"
+    "topology_description": "SYNTHETIC SEED: Immediate passthrough of wire transfers to peer-to-peer payout wallets.",
+    "analyst_notes": "SYNTHETIC SEED: Classic funnel account.",
+    "created_at": "2026-09-23T13:00:36.820593+00:00",
+    "origin": "SYNTHETIC_SEED",
+    "source_case": ""
   },
   {
     "pattern_id": "TP_LEGIT_PAYROLL_FP_003",
@@ -55,8 +59,10 @@
       1.8,
       0.05
     ],
-    "topology_description": "Corporate payroll disbursement on 1st of month.",
-    "analyst_notes": "Legitimate business salary disbursements. Verified payroll company.",
-    "created_at": "2026-09-23T13:00:36.820600+00:00"
+    "topology_description": "SYNTHETIC SEED: Corporate payroll disbursement on 1st of month.",
+    "analyst_notes": "SYNTHETIC SEED: Legitimate business salary disbursements. Verified payroll company.",
+    "created_at": "2026-09-23T13:00:36.820600+00:00",
+    "origin": "SYNTHETIC_SEED",
+    "source_case": ""
   }
 ]

@@ -278,7 +278,7 @@ async def upload_transactions(
     from decimal import Decimal
     from datetime import datetime, timezone
     from ml.preprocessing.pipeline import DataQualityPipeline
-    from apps.api.app.services.pipeline_orchestrator import pipeline_orchestrator
+    from app.services.pipeline_orchestrator import pipeline_orchestrator
     from app.models.audit import Case, Alert, IngestionJob
 
     chunk_size = 1024 * 1024  # 1MB chunks
@@ -435,10 +435,6 @@ async def upload_transactions(
     networks_count = 0
     alerts_count = 0
     cases_count = 0
-
-    # Ensure deterministic offline fallback for swift ingestion throughput
-    pipeline_orchestrator.ollama_client._cached_available = False
-    pipeline_orchestrator.ollama_client.is_available = lambda: False
 
     for acc_id in list(accounts_set)[:25]:
         try:

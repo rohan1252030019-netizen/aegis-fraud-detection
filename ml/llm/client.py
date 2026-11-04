@@ -22,10 +22,14 @@ class OllamaIntelligenceClient:
     def __init__(self, base_url: Optional[str] = None, model: Optional[str] = None):
         self.base_url = (base_url or settings.OLLAMA_BASE_URL).rstrip("/")
         self.model = model or settings.LLM_MODEL or "llama3"
+        self.provider = (settings.LLM_PROVIDER or "none").strip().lower()
         self._last_check = 0.0
         self._cached_available = False
 
     def is_available(self) -> bool:
+        # LLM_PROVIDER=none disables the client without monkeypatching it.
+        if self.provider in {"", "none", "disabled", "off"}:
+            return False
         import time
         now = time.monotonic()
         if now - self._last_check < 30.0:

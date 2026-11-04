@@ -1,6 +1,7 @@
 """AEGIS - Investigation Cases & Decision Management API"""
 from __future__ import annotations
 from datetime import datetime, timezone
+import re
 import uuid
 import pandas as pd
 from fastapi import APIRouter, Depends, Query, HTTPException, Body
@@ -16,19 +17,25 @@ from app.core.dependencies import (
 from app.db.database import get_db
 from app.models.audit import Case, Alert
 from app.models.transaction import Account, Transaction
-from app.services.pipeline_orchestrator import AegisPipelineOrchestrator
+from app.services.pipeline_orchestrator import pipeline_orchestrator
 from app.services.investigation_manager import investigation_manager
-from ml.threat_memory.store import ThreatMemoryStore, ThreatPatternRecord
+from ml.behavioral.detector import BEHAVIORAL_FEATURES
+from ml.threat_memory.store import ThreatPatternRecord
 
 router = APIRouter()
-orchestrator = AegisPipelineOrchestrator()
-threat_store = ThreatMemoryStore()
+# One process-wide orchestrator (and therefore one threat store, detector,
+# transformer and LLM client). No endpoint or script may build its own copy.
+orchestrator = pipeline_orchestrator
+threat_store = orchestrator.threat_memory
+
+_ACCOUNT_RE = re.compile(r"(ACC_[A-Za-z0-9_]+)")
 
 
 class FeedbackPayload(BaseModel):
     decision: str  # "TRUE_POSITIVE", "FALSE_POSITIVE", "NEEDS_REVIEW"
     notes: str = ""
     analyst_name: str = "Senior AML Investigator"
+    account_id: str | None = None
 
 
 class WhatIfPayload(BaseModel):
@@ -60,6 +67,76 @@ async def _require_account_in_tenant(db: AsyncSession, account_id: str, org_id) 
     )).first()
     if ownership is None:
         raise HTTPException(404, f"Account {account_id} not found")
+
+
+def _resolve_case_account(case: Case, explicit: str | None) -> str | None:
+    """Find the account a case is about, without inventing an identifier."""
+    if explicit:
+        return explicit
+    for text in (case.title, case.description):
+        if not text:
+            continue
+        match = _ACCOUNT_RE.search(text)
+        if match:
+            return match.group(1)
+    return None
+
+
+async def _load_account_frame(db: AsyncSession, org_id, account_id: str) -> pd.DataFrame:
+    """Load the tenant-owned transactions that define this account's behaviour."""
+    rows = (await db.execute(
+        select(Transaction).where(
+            Transaction.org_id == org_id,
+            (Transaction.sender_account_id == account_id)
+            | (Transaction.receiver_account_id == account_id),
+        )
+    )).scalars().all()
+    return pd.DataFrame([
+        {
+            "transaction_id": t.transaction_id,
+            "sender_account_id": t.sender_account_id,
+            "receiver_account_id": t.receiver_account_id,
+            "amount": float(t.amount),
+            "currency": t.currency,
+            "transaction_type": t.transaction_type,
+            "timestamp": t.timestamp.isoformat() if t.timestamp else "",
+        }
+        for t in rows
+    ])
+
+
+def build_feedback_record(
+    case: Case,
+    account_id: str,
+    df: pd.DataFrame,
+    decision: str,
+    notes: str,
+    analyst_name: str,
+) -> ThreatPatternRecord:
+    """Build a threat-memory record from the account's real extracted features.
+
+    The signature is never a constant: it is whatever the behavioural detector
+    computes from this tenant's transactions, so similarity matching stays
+    meaningful after analyst feedback.
+    """
+    feature_map = orchestrator.behavioral_detector.extract_features(account_id, df)
+    signature = [float(feature_map.get(name, 0.0)) for name in BEHAVIORAL_FEATURES]
+    risk = {"TRUE_POSITIVE": 90.0, "FALSE_POSITIVE": 20.0}.get(decision, 55.0)
+
+    return ThreatPatternRecord(
+        pattern_id=f"TP_CASE_{case.case_number}_{uuid.uuid4().hex[:8]}",
+        pattern_type="INVESTIGATOR_VALIDATED",
+        account_id=account_id,
+        risk_score=risk,
+        confirmed_status=decision,
+        feature_signature=signature,
+        topology_description=(
+            f"Analyst validated outcome for {case.case_number}: {notes or 'no notes'}"
+        ),
+        analyst_notes=f"{analyst_name}: {notes}".strip(": "),
+        origin="INVESTIGATOR_FEEDBACK",
+        source_case=case.case_number,
+    )
 
 
 @router.get("/cases")
@@ -211,27 +288,45 @@ async def submit_case_feedback(
     org_id = require_org(auth)
     case = await _load_case_for_org(db, case_id, org_id)
 
+    account_id = _resolve_case_account(case, payload.account_id)
+    if not account_id:
+        raise HTTPException(
+            422,
+            "Cannot derive a feature signature: the case has no account_id "
+            "and no ACC_ identifier in its title or description.",
+        )
+    await _require_account_in_tenant(db, account_id, org_id)
+    df = await _load_account_frame(db, org_id, account_id)
+    if df.empty:
+        raise HTTPException(
+            422,
+            f"No tenant-owned transactions exist for {account_id}; "
+            "refusing to store a fabricated feature signature.",
+        )
+
     case.final_decision = payload.decision
     case.status = "RESOLVED" if payload.decision in ["TRUE_POSITIVE", "FALSE_POSITIVE"] else "ESCALATED"
     await db.commit()
 
-    # Record into Threat Memory store
-    threat_store.add_threat_pattern(ThreatPatternRecord(
-        pattern_id=f"TP_CASE_{case.case_number}",
-        pattern_type="INVESTIGATOR_VALIDATED",
-        account_id=case.title.split()[-1] if "ACC_" in case.title else "ACC_1025",
-        risk_score=90.0 if payload.decision == "TRUE_POSITIVE" else 20.0,
-        confirmed_status=payload.decision,
-        feature_signature=[20.0, 5000.0, 1000.0, 1.0, 5.0, 10.0, 2.0, 0.3],
-        topology_description=f"Analyst validated outcome for {case.case_number}: {payload.notes}",
-        analyst_notes=payload.notes,
-    ))
+    # Record into the shared Threat Memory store using this account's real features.
+    record = build_feedback_record(
+        case=case,
+        account_id=account_id,
+        df=df,
+        decision=payload.decision,
+        notes=payload.notes,
+        analyst_name=payload.analyst_name,
+    )
+    threat_store.add_threat_pattern(record)
 
     return {
         "case_id": case_id,
+        "account_id": account_id,
         "decision": payload.decision,
         "status": case.status,
         "threat_memory_updated": True,
+        "pattern_id": record.pattern_id,
+        "feature_signature": record.feature_signature,
         "message": "Analyst feedback persisted to Threat Memory successfully.",
     }
 

@@ -20,7 +20,7 @@ import pandas as pd
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../apps/api")))
 
-from apps.api.app.services.pipeline_orchestrator import AegisPipelineOrchestrator
+from app.services.pipeline_orchestrator import AegisPipelineOrchestrator
 from ml.pipeline_stages import ORCHESTRATOR_STAGES, STAGE_BY_NAME
 
 
@@ -225,11 +225,6 @@ def evaluate_aegis_pipeline(df, ground_truth, orchestrator):
     # Evaluate target accounts with progress logging
     accounts = list(ground_truth.keys())
     for idx, acc in enumerate(accounts):
-        # Deterministic fallback for batch speed; one live LLM attempt is enough.
-        if idx > 0:
-            orchestrator.ollama_client._cached_available = False
-            orchestrator.ollama_client.is_available = lambda: False
-
         res = orchestrator.run_account_investigation(acc, df)
         risk = res["risk_profile"]
 
