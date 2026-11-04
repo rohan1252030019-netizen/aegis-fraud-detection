@@ -101,7 +101,7 @@ export default function TransactionsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Transaction Ledger"
-        description="Immutable real-time audit ledger of monitored financial transfers with automated anomaly detection flags."
+        description="Audit log of monitored financial transfers with automated anomaly detection flags."
         badge={
           <span className="text-xs px-2 py-0.5 rounded-full font-mono bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
             {total} Entries

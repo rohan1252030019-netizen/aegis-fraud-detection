@@ -86,7 +86,8 @@ class EvidenceFusionEngine:
         # 3. Classify Account Risk & Typology
         if composite >= 80.0:
             risk_level = "CRITICAL"
-            classification = "CONFIRMED_MULE" if signals_triggered >= 2 else "POTENTIAL_MULE"
+            # Never auto-confirm a mule: confirmation requires analyst action.
+            classification = "HIGH_RISK_CANDIDATE" if signals_triggered >= 2 else "POTENTIAL_MULE"
         elif composite >= 60.0:
             risk_level = "HIGH"
             classification = "POTENTIAL_MULE"

@@ -33,7 +33,7 @@ const NAV_ITEMS: NavItem[] = [
   {
     id: "nav-dashboard",
     title: "Security & Fraud Dashboard",
-    description: "Real-time KPI metrics, behavioral anomaly scores, risk trends",
+    description: "KPI metrics, behavioral anomaly scores, risk trends",
     href: "/dashboard",
     icon: LayoutDashboard,
     category: "Navigation",
@@ -57,7 +57,7 @@ const NAV_ITEMS: NavItem[] = [
   {
     id: "nav-transactions",
     title: "Transaction Ledger",
-    description: "Full auditable transaction records and real-time anomaly scores",
+    description: "Full auditable transaction records and anomaly scores",
     href: "/transactions",
     icon: ArrowLeftRight,
     category: "Navigation",

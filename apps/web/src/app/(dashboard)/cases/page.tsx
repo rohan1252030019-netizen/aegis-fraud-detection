@@ -199,7 +199,7 @@ export default function CasesPage() {
     try {
       await api.post(`/cases/${caseId}/feedback`, {
         decision: decision,
-        notes: `Investigator recorded ${decision} after reviewing formal verification assertions, SHAP drivers, and threat memory.`,
+        notes: `Investigator recorded ${decision} after reviewing rule-based evidence checks, SHAP drivers, and threat memory.`,
       });
       setFeedbackSuccess(`Case decision recorded: ${decision}. Threat Memory vector database updated.`);
       loadCases();
@@ -232,18 +232,18 @@ Provider: ${investigationData.investigation_brief?.provider || "Local Secure LLM
 
 ${investigationData.investigation_brief?.narrative || "No narrative available."}
 
-3. MATHEMATICAL FORMAL VERIFICATION (Z3 Theorem Prover)
+3. RULE-BASED EVIDENCE VERIFICATION
 --------------------------------------------------------------------------------
-Overall Status: ${investigationData.formal_verification?.overall_status || "VERIFIED_SOUND"}
-Theorems Passed: ${investigationData.formal_verification?.passed_checks || 5}
-Theorems Failed: ${investigationData.formal_verification?.failed_checks || 0}
-Summary: ${investigationData.formal_verification?.summary || "All 5 mule invariants proven sound."}
+Overall Status: ${investigationData.formal_verification?.overall_status || "VERIFIED"}
+Checks Passed: ${investigationData.formal_verification?.passed_checks || 5}
+Checks Failed: ${investigationData.formal_verification?.failed_checks || 0}
+Summary: ${investigationData.formal_verification?.summary || "Rule-based ledger checks passed for the cited evidence."}
 
-Verified Invariant Proofs:
+Verification Checks:
 ${(investigationData.formal_verification?.checks || [])
   .map(
     (c: any, i: number) =>
-      `  [Theorem ${i + 1}] ${c.check_name}: ${c.status}\n    Details: ${c.details}`
+      `  [Check ${i + 1}] ${c.check_name}: ${c.status}\n    Details: ${c.details}`
   )
   .join("\n")}
 
@@ -274,7 +274,7 @@ ${(investigationData.threat_memory_matches || [])
 INVESTIGATION RESOLUTION & AUDIT LOG
 Current Status: ${selectedCase?.status || "OPEN"}
 Final Compliance Action: ${selectedCase?.final_decision || "Pending Compliance Action"}
-Audit Grounding: Formally grounded across 12 detection and verification layers.
+Audit Grounding: Rule-based ledger checks across 12 pipeline stages; analyst review still required.
 ================================================================================
 `;
 
@@ -323,7 +323,7 @@ Audit Grounding: Formally grounded across 12 detection and verification layers.
       ["Confidence", `${Math.round((investigationData.risk_profile?.confidence || 0) * 100)}%`],
       ["Total Execution Time (ms)", String(investigationData.total_execution_ms || 0)],
       [],
-      ["SECTION 1: MATHEMATICAL FORMAL VERIFICATION (Z3 THEOREM PROVER)"],
+      ["SECTION 1: RULE-BASED EVIDENCE VERIFICATION"],
       ["Check Name", "Status", "Invariant Details"],
       ...(investigationData.formal_verification?.checks || []).map((c: any) => [
         `"${c.check_name}"`,
@@ -402,7 +402,7 @@ Audit Grounding: Formally grounded across 12 detection and verification layers.
     <div class="header">
       <div>
         <h1>AEGIS Anti-Money Laundering Dossier</h1>
-        <p style="margin:0; color:#94a3b8; font-size:13px;">Suspicious Activity Report (SAR) • Formally Grounded by Z3 Invariant Proofs</p>
+        <p style="margin:0; color:#94a3b8; font-size:13px;">Suspicious Activity Report (SAR) • Evidence checked against ledger records</p>
         <p style="margin:6px 0 0 0; font-size:12px; color:#64748b;">Target Account: <strong style="color:#ffffff;">${investigationData.account_id}</strong> | Case: ${selectedCase?.case_number || "CASE-001"}</p>
       </div>
       <div class="score-box">
@@ -418,11 +418,11 @@ Audit Grounding: Formally grounded across 12 detection and verification layers.
       ${investigationData.investigation_brief?.narrative || "No narrative available."}
     </div>
 
-    <h2>2. Mathematical Formal Verification (Z3 Proofs)</h2>
-    <p style="font-size:13px; color:#94a3b8;">Status: <span class="badge badge-sound">${investigationData.formal_verification?.overall_status || "VERIFIED_SOUND"}</span> (${investigationData.formal_verification?.passed_checks || 5}/5 Theorems Passed)</p>
+    <h2>2. Rule-Based Evidence Verification</h2>
+    <p style="font-size:13px; color:#94a3b8;">Status: <span class="badge badge-sound">${investigationData.formal_verification?.overall_status || "VERIFIED"}</span> (${investigationData.formal_verification?.passed_checks || 5} checks passed)</p>
     <table>
       <thead>
-        <tr><th>Theorem</th><th>Result</th><th>Invariant Grounding Details</th></tr>
+        <tr><th>Verification Check</th><th>Result</th><th>Ledger Check Details</th></tr>
       </thead>
       <tbody>
         ${(investigationData.formal_verification?.checks || []).map((c: any) => `
@@ -469,7 +469,7 @@ Audit Grounding: Formally grounded across 12 detection and verification layers.
     </table>
 
     <div class="footer">
-      Generated automatically by AEGIS Autonomous Anti-Financial Crime Engine • Cryptographic Non-Repudiable Audit Record
+      Generated automatically by AEGIS Autonomous Anti-Financial Crime Engine • Audit record generated by AEGIS (not cryptographically signed)
     </div>
   </div>
 </body>
@@ -508,12 +508,12 @@ ${investigationData.investigation_brief?.narrative || "No narrative available."}
 
 ---
 
-## 2. Mathematical Formal Verification (Z3 Proof Invariants)
-- **Overall Status:** \`${investigationData.formal_verification?.overall_status || "VERIFIED_SOUND"}\`
-- **Theorems Passed:** ${investigationData.formal_verification?.passed_checks || 5} / 5
-- **Summary:** ${investigationData.formal_verification?.summary || "All 5 mule invariants proven sound."}
+## 2. Rule-Based Evidence Verification
+- **Overall Status:** \`${investigationData.formal_verification?.overall_status || "VERIFIED"}\`
+- **Checks Passed:** ${investigationData.formal_verification?.passed_checks || 5} / 5
+- **Summary:** ${investigationData.formal_verification?.summary || "Rule-based ledger checks passed for the cited evidence."}
 
-| Theorem Check | Verification Status | Invariant Proof Details |
+| Verification Check | Status | Ledger Details |
 |---|---|---|
 ${(investigationData.formal_verification?.checks || [])
   .map((c: any) => `| \`${c.check_name}\` | **${c.status}** | ${c.details} |`)
@@ -548,7 +548,7 @@ ${(investigationData.threat_memory_matches || [])
 ## 5. Audit Trace & Compliance Action
 - **Case Status:** \`${selectedCase?.status || "OPEN"}\`
 - **Resolution Recorded:** \`${selectedCase?.final_decision || "Pending Compliance Action"}\`
-- **Cryptographic Grounding:** Non-repudiable audit trace verified across 12 detection layers.
+- **Audit Trace:** Generated from 12 pipeline stages; not cryptographically signed.
 `;
 
     const blob = new Blob([mdContent], { type: "text/markdown;charset=utf-8;" });
@@ -596,7 +596,7 @@ ${(investigationData.threat_memory_matches || [])
   <div class="header">
     <div>
       <div class="title">AEGIS ANTI-MONEY LAUNDERING (AML) DOSSIER</div>
-      <div class="subtitle">Suspicious Activity Report (SAR) • Formally Verified Invariant Proofs</div>
+      <div class="subtitle">Suspicious Activity Report (SAR) • Evidence Checked Against Ledger Records</div>
       <div style="margin-top: 6px; font-size: 11px;">
         <strong>Target Account:</strong> ${investigationData.account_id} &nbsp;|&nbsp;
         <strong>Case:</strong> ${selectedCase?.case_number || "AEGIS-CASE-001"} &nbsp;|&nbsp;
@@ -615,13 +615,13 @@ ${(investigationData.threat_memory_matches || [])
     ${investigationData.investigation_brief?.narrative || "No narrative available."}
   </div>
 
-  <h2>2. Mathematical Formal Verification (Z3 Proof Invariants)</h2>
+  <h2>2. Rule-Based Evidence Verification</h2>
   <p style="margin: 4px 0; font-size: 11px;">
-    <strong>Verification Status:</strong> <span class="badge badge-pass">${investigationData.formal_verification?.overall_status || "VERIFIED_SOUND"}</span>
-    (${investigationData.formal_verification?.passed_checks || 5} of 5 Formal Theorems Proven)
+    <strong>Verification Status:</strong> <span class="badge badge-pass">${investigationData.formal_verification?.overall_status || "VERIFIED"}</span>
+    (${investigationData.formal_verification?.passed_checks || 5} of 5 Verification Checks Passed)
   </p>
   <table>
-    <thead><tr><th>Theorem Check</th><th>Verification</th><th>Grounding Details</th></tr></thead>
+    <thead><tr><th>Verification Check</th><th>Status</th><th>Ledger Details</th></tr></thead>
     <tbody>
       ${(investigationData.formal_verification?.checks || []).map((c: any) => `
         <tr>
@@ -663,7 +663,7 @@ ${(investigationData.threat_memory_matches || [])
   </table>
 
   <div class="footer">
-    AEGIS Non-Repudiable Cryptographic Audit Record • Exported for Regulatory Submission (FIU / FinCEN)
+    AEGIS draft export for compliance review • Not a filed regulatory submission
   </div>
   <script>
     window.onload = function() { window.print(); }
@@ -695,7 +695,7 @@ ${(investigationData.threat_memory_matches || [])
         <div>
           <h1 className="text-2xl font-bold text-white tracking-tight">Case Management & Investigation</h1>
           <p className="text-sm text-slate-400 mt-1">
-            Auditable compliance dossiers, formal verification checks, SHAP feature attribution, and Threat Memory.
+            Auditable compliance dossiers, rule-based evidence checks, SHAP feature attribution, and Threat Memory.
           </p>
         </div>
         {selectedCase && (
@@ -1007,7 +1007,7 @@ ${(investigationData.threat_memory_matches || [])
                     <strong className="font-mono text-emerald-200">
                       {(investigationData.total_execution_ms / 1000).toFixed(2)}s
                     </strong>{" "}
-                    ({investigationData.total_execution_ms}ms) • 12 Multi-Layer Stages Formally Grounded
+                    ({investigationData.total_execution_ms}ms) • 12 Pipeline Stages • Rule-Based Evidence Checks
                   </span>
                 </div>
                 <div className="flex items-center flex-wrap gap-2">
@@ -1117,14 +1117,14 @@ ${(investigationData.threat_memory_matches || [])
                 </div>
               </div>
 
-              {/* Formal Verification & SHAP Breakdown */}
+              {/* Evidence Verification & SHAP Breakdown */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* Formal Verification */}
+                {/* Evidence Verification */}
                 <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-3">
                   <div className="flex items-center justify-between">
                     <h3 className="text-sm font-semibold text-white flex items-center gap-2">
                       <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                      Formal Verification
+                      Evidence Verification
                     </h3>
                     <span className="text-xs font-bold text-emerald-400">
                       {investigationData.formal_verification?.overall_status} (
@@ -1255,7 +1255,7 @@ ${(investigationData.threat_memory_matches || [])
                     onClick={() => selectedCase && submitDecision(selectedCase.case_number, "TRUE_POSITIVE")}
                     className="px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded-md text-xs font-semibold transition-colors"
                   >
-                    Confirm Mule (True Positive)
+                    Confirm Mule (Analyst-Confirmed True Positive)
                   </button>
                   <button
                     onClick={() => selectedCase && submitDecision(selectedCase.case_number, "FALSE_POSITIVE")}
@@ -1274,7 +1274,7 @@ ${(investigationData.threat_memory_matches || [])
                 <h3 className="text-base font-semibold text-white">Investigation Ready</h3>
                 <p className="text-xs text-slate-400 max-w-sm mx-auto mt-1">
                   Click &ldquo;Run Full AEGIS Investigation&rdquo; above to execute the complete multi-layer pipeline:
-                  Transformer sequence analysis, Isolation Forest, Graph correlation, SHAP explainability, Formal Verification, and Local Intelligence Brief.
+                  Transformer sequence analysis, Isolation Forest, Graph correlation, SHAP explainability, Evidence Verification, and Local Intelligence Brief.
                 </p>
               </div>
             </div>
@@ -1327,10 +1327,10 @@ ${(investigationData.threat_memory_matches || [])
                 </div>
                 <div>
                   <h4 className="text-sm font-semibold text-white group-hover:text-red-400 transition-colors">
-                    Official Regulatory SAR PDF
+                    Draft SAR-Style PDF
                   </h4>
                   <p className="text-xs text-slate-400 mt-1">
-                    Styled AML dossier with bank header, Z3 verification proofs, SHAP tables, and compliance sign-off.
+                    Styled AML dossier with bank header, rule-based evidence checks, SHAP tables, and a draft compliance section.
                   </p>
                 </div>
                 <div className="text-xs font-medium text-red-400 flex items-center gap-1 group-hover:underline">
@@ -1360,7 +1360,7 @@ ${(investigationData.threat_memory_matches || [])
                     Excel Audit Spreadsheet
                   </h4>
                   <p className="text-xs text-slate-400 mt-1">
-                    Structured CSV spreadsheet with formal verification theorems, SHAP values, and 12-stage traces.
+                    Structured CSV with evidence verification checks, SHAP values, and the 12-stage trace.
                   </p>
                 </div>
                 <div className="text-xs font-medium text-emerald-400 flex items-center gap-1 group-hover:underline">
@@ -1480,7 +1480,7 @@ ${(investigationData.threat_memory_matches || [])
                     Machine-Readable JSON Dossier
                   </h4>
                   <p className="text-xs text-slate-400 mt-1">
-                    Standardized JSON payload for automated FIU-IND, FinCEN API integration, and SIEM pipelines.
+                    Standardized JSON payload for downstream case management or SIEM ingestion. No direct FIU/FinCEN API integration is implemented.
                   </p>
                 </div>
                 <div className="text-xs font-medium text-amber-400 flex items-center gap-1 group-hover:underline">
@@ -1493,7 +1493,7 @@ ${(investigationData.threat_memory_matches || [])
             {/* Modal Footer */}
             <div className="p-4 bg-slate-950/70 border-t border-slate-800 flex items-center justify-between">
               <span className="text-xs text-slate-500">
-                Cryptographic audit artifact generated by AEGIS Autonomous Anti-Financial Crime Engine
+                Audit artifact generated by AEGIS (not cryptographically signed)
               </span>
               <button
                 onClick={() => setShowExportModal(false)}

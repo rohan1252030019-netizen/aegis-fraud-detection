@@ -174,7 +174,7 @@ export default function DashboardPage() {
       {/* Top Header */}
       <PageHeader
         title="Security & Fraud Overview"
-        description="Real-time multi-layer detection overview, account behavioral health, and anomaly velocity."
+        description="Multi-layer detection overview, account behavioral health, and anomaly velocity."
       >
         <div className="flex items-center gap-2">
           <Button
@@ -236,7 +236,7 @@ export default function DashboardPage() {
           value={metrics.active_alerts.toLocaleString()}
           icon={AlertTriangle}
           loading={loading}
-          trend={{ value: "Real-time stream", neutral: true }}
+          trend={{ value: "Current snapshot", neutral: true }}
           description="Unresolved incidents"
           badge="Triggered"
           badgeVariant="warning"
@@ -461,7 +461,7 @@ export default function DashboardPage() {
             </div>
             <div className="mt-2 text-[11px] text-muted-foreground/80 border-t border-border/40 pt-2 flex items-center justify-between">
               <span>{riskViewMode === "cohorts" ? "56 Flagged Entities" : "1,959 Total Entities"}</span>
-              <span className="font-mono text-rose-400 font-semibold">14 Active Mule Rings</span>
+              <span className="font-mono text-rose-400 font-semibold">14 High-Risk Candidates</span>
             </div>
           </CardContent>
         </Card>
@@ -509,7 +509,7 @@ export default function DashboardPage() {
                 <ShieldCheck className="w-4 h-4 text-emerald-400" />
                 <div>
                   <p className="text-xs font-medium text-foreground">Layer 3: Behavioral ML Scorer</p>
-                  <p className="text-[10px] text-muted-foreground">Isolation Forest + GNN ensemble</p>
+                  <p className="text-[10px] text-muted-foreground">Isolation Forest + graph rules</p>
                 </div>
               </div>
               <span className="text-[10px] font-mono text-emerald-400 font-medium">ONLINE</span>

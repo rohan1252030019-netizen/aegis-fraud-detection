@@ -2,6 +2,7 @@
 
 import React, { useState, useRef } from "react";
 import { api, getErrorMessage } from "@/lib/api";
+import { PIPELINE_STAGES } from "@/lib/pipelineStages";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -1095,24 +1096,13 @@ export default function DataImportPage() {
               AEGIS Detection Pipeline Flow
             </h4>
             <div className="grid grid-cols-2 gap-1.5 font-mono text-[10px]">
-              {[
-                "1. Data Validation",
-                "2. Preprocessing",
-                "3. Temporal Detection",
-                "4. Behavioral Detection",
-                "5. Graph Correlation",
-                "6. Evidence Fusion",
-                "7. Explainability",
-                "8. Formal Verification",
-                "9. Threat Memory",
-                "10. Investigation Intel",
-              ].map((stage) => (
+              {PIPELINE_STAGES.map((stage, index) => (
                 <div
-                  key={stage}
+                  key={stage.stage}
                   className="px-2 py-1 rounded bg-muted/20 border border-border/30 text-muted-foreground/90 flex items-center gap-1.5"
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-cyan-400/80 shrink-0" />
-                  <span>{stage}</span>
+                  <span>{`${index + 1}. ${stage.label}`}</span>
                 </div>
               ))}
             </div>

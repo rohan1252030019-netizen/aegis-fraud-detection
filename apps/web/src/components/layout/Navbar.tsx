@@ -61,9 +61,9 @@ export function Navbar({ onOpenMobileMenu }: NavbarProps) {
 
   const routeTitles: Record<string, string> = {
     "/dashboard": "Security & Fraud Overview",
-    "/alerts": "Real-time Security Alerts",
+    "/alerts": "Security Alerts",
     "/accounts": "Monitored Accounts & Mules",
-    "/transactions": "Real-time Transaction Ledger",
+    "/transactions": "Transaction Ledger",
     "/graph": "Network Topology & Correlation",
     "/data-import": "Data Ingestion",
   };
