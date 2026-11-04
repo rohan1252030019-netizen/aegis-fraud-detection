@@ -46,10 +46,11 @@ def test_buckets_match_canonical_orchestrator_stages():
 def test_summary_stats_reports_all_percentiles():
     stats = summary_stats([1.0, 2.0, 3.0, 4.0, 100.0])
     assert stats["n"] == 5
+    assert stats["mean"] == 22.0
     assert stats["p50"] == 3.0
     assert stats["p95"] == pytest.approx(80.8)
     assert stats["p99"] == pytest.approx(96.16)
-    assert summary_stats([]) == {"n": 0, "avg": None, "p50": None, "p95": None, "p99": None}
+    assert summary_stats([]) == {"n": 0, "mean": None, "p50": None, "p95": None, "p99": None}
 
 
 def test_known_legacy_stage_name_fails_loudly():
@@ -60,6 +61,8 @@ def test_known_legacy_stage_name_fails_loudly():
 
 def test_canonical_trace_fills_every_bucket():
     orchestrator = FakeOrchestrator(ORCHESTRATOR_STAGES)
-    _, _, buckets = evaluate_aegis_pipeline(pd.DataFrame(), {"ACC_1": True}, orchestrator)
+    _, _, _, buckets = evaluate_aegis_pipeline(
+        pd.DataFrame(), {"ACC_1": True}, orchestrator
+    )
     assert set(buckets) == set(ORCHESTRATOR_STAGES)
     assert all(len(values) == 1 for values in buckets.values()), buckets

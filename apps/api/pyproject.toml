@@ -37,6 +37,9 @@ pgvector = "^0.3.0"
 pytest = "^8.3.0"
 pytest-asyncio = "^0.24.0"
 pytest-cov = "^6.0.0"
+# Optional supervised baseline used by scripts/evaluate_pipeline.py. The
+# evaluation degrades to a documented "not run" line when it is absent.
+xgboost = "^3.0.0"
 
 [build-system]
 requires = ["poetry-core"]
