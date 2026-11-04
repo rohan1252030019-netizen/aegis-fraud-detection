@@ -38,6 +38,7 @@ from ml.explainability.engine import SHAPExplainabilityEngine
 from ml.verification.engine import FormalVerificationEngine
 from ml.threat_memory.store import ThreatMemoryStore
 from ml.llm.client import OllamaIntelligenceClient
+from ml.pipeline_stages import validate_stage_order
 
 
 class AegisPipelineOrchestrator:
@@ -339,6 +340,7 @@ class AegisPipelineOrchestrator:
         _notify("OLLAMA_INVESTIGATION", "COMPLETED", llm_meta)
 
         dur_total = round((time.monotonic() - start_total) * 1000, 2)
+        validate_stage_order([stage["stage"] for stage in trace])
 
         return {
             "account_id": account_id,

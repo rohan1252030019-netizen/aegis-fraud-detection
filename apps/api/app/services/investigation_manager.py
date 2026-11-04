@@ -11,22 +11,11 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional
 import pandas as pd
 from app.services.pipeline_orchestrator import pipeline_orchestrator
+from ml.pipeline_stages import PIPELINE_STAGES, validate_stage_order
 
 
-STAGE_DEFINITIONS = [
-    {"stage": "DATA_INGESTION", "label": "Data Ingestion", "desc": "Ingesting case and account transactions"},
-    {"stage": "PREPROCESSING", "label": "Preprocessing", "desc": "Transaction validation and normalization"},
-    {"stage": "TEMPORAL_ANALYSIS", "label": "Temporal Analysis", "desc": "Velocity and burst flow analysis"},
-    {"stage": "TRANSFORMER_INFERENCE", "label": "Transformer Analysis", "desc": "Neural sequence model inference"},
-    {"stage": "BEHAVIORAL_ANALYSIS", "label": "Behavioral Analysis", "desc": "Isolation Forest anomaly profiling"},
-    {"stage": "GRAPH_CORRELATION", "label": "Graph Correlation", "desc": "Network topology and cycle detection"},
-    {"stage": "EVIDENCE_FUSION", "label": "Evidence Fusion", "desc": "Multi-layer risk synthesis"},
-    {"stage": "SHAP_EXPLANATION", "label": "SHAP Explainability", "desc": "Feature contribution attribution"},
-    {"stage": "FORMAL_VERIFICATION", "label": "Formal Verification", "desc": "Evidence-grounded invariant checks"},
-    {"stage": "THREAT_MEMORY", "label": "Threat Memory", "desc": "Historical pattern similarity matching"},
-    {"stage": "OLLAMA_INVESTIGATION", "label": "Investigation Intelligence", "desc": "Local intelligence brief generation"},
-    {"stage": "FINAL_DOSSIER", "label": "Final Dossier", "desc": "Packaging auditable compliance dossier"},
-]
+# Canonical stage definitions live in config/pipeline_stages.json.
+STAGE_DEFINITIONS = PIPELINE_STAGES
 
 
 class InvestigationJob:
@@ -213,6 +202,7 @@ class InvestigationJob:
                 "error": None,
             }
             final_trace.append(dossier_meta)
+            validate_stage_order([stage["stage"] for stage in final_trace])
             self._complete_stage("FINAL_DOSSIER", dur_dossier, input_count=1, output_count=1)
 
             result["pipeline_trace"] = final_trace

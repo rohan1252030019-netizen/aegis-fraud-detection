@@ -1,7 +1,39 @@
 /**
- * AEGIS - High-Fidelity Verified Telemetry for Offline / Demo Preview
- * Used seamlessly when the live FastAPI backend is unreachable or during Vercel edge preview.
+ * AEGIS - Synthetic telemetry for explicit demo / offline preview.
+ * Never presented as production data. See NEXT_PUBLIC_DEMO_MODE (B3).
  */
+import { PIPELINE_STAGES } from "./pipelineStages";
+
+const MOCK_STAGE_DURATIONS_MS: Record<string, number> = {
+  DATA_INGESTION: 45,
+  PREPROCESSING: 62,
+  TEMPORAL_ANALYSIS: 110,
+  TRANSFORMER_INFERENCE: 220,
+  BEHAVIORAL_ANALYSIS: 95,
+  GRAPH_CORRELATION: 180,
+  SHAP_EXPLANATION: 240,
+  FORMAL_VERIFICATION: 130,
+  THREAT_MEMORY: 155,
+  EVIDENCE_FUSION: 70,
+  OLLAMA_INVESTIGATION: 410,
+  FINAL_DOSSIER: 123,
+};
+
+const MOCK_STAGE_IO: Record<string, { input: number; output: number }> = {
+  DATA_INGESTION: { input: 762, output: 762 },
+  PREPROCESSING: { input: 762, output: 762 },
+  TEMPORAL_ANALYSIS: { input: 142, output: 38 },
+  TRANSFORMER_INFERENCE: { input: 38, output: 38 },
+  BEHAVIORAL_ANALYSIS: { input: 38, output: 14 },
+  GRAPH_CORRELATION: { input: 14, output: 5 },
+  SHAP_EXPLANATION: { input: 8, output: 8 },
+  FORMAL_VERIFICATION: { input: 5, output: 5 },
+  THREAT_MEMORY: { input: 1, output: 2 },
+  EVIDENCE_FUSION: { input: 5, output: 1 },
+  OLLAMA_INVESTIGATION: { input: 1, output: 1 },
+  FINAL_DOSSIER: { input: 1, output: 1 },
+};
+
 
 export const MOCK_OVERVIEW_METRICS = {
   total_accounts: 1959,
@@ -234,20 +266,14 @@ export const MOCK_INVESTIGATION_RESULT = {
     confidence: 0.94,
     composite_score: 92.4,
   },
-  pipeline_trace: [
-    { stage: "DATA_INGESTION", label: "Data Ingestion", status: "COMPLETED", duration_ms: 45, input_count: 663373, output_count: 663373 },
-    { stage: "PREPROCESSING", label: "Preprocessing & Data Quality", status: "COMPLETED", duration_ms: 62, input_count: 663373, output_count: 663373 },
-    { stage: "TEMPORAL_ANALYSIS", label: "Temporal Velocity & Structuring Rules", status: "COMPLETED", duration_ms: 110, input_count: 142, output_count: 38 },
-    { stage: "TRANSFORMER_INFERENCE", label: "Transformer Sequence Inference", status: "COMPLETED", duration_ms: 220, input_count: 38, output_count: 38 },
-    { stage: "BEHAVIORAL_ANALYSIS", label: "Behavioral Outlier Detection (Isolation Forest)", status: "COMPLETED", duration_ms: 95, input_count: 38, output_count: 14 },
-    { stage: "GRAPH_CORRELATION", label: "Graph Correlation & Cycle Analysis", status: "COMPLETED", duration_ms: 180, input_count: 14, output_count: 5 },
-    { stage: "EVIDENCE_FUSION", label: "Multi-Layer Evidence Fusion", status: "COMPLETED", duration_ms: 70, input_count: 5, output_count: 1 },
-    { stage: "SHAP_EXPLANATION", label: "SHAP Feature Attribution (TreeExplainer)", status: "COMPLETED", duration_ms: 240, input_count: 1, output_count: 1 },
-    { stage: "FORMAL_VERIFICATION", label: "Formal Logic Verification (Z3 Grounding)", status: "COMPLETED", duration_ms: 130, input_count: 1, output_count: 1 },
-    { stage: "THREAT_MEMORY", label: "Threat Memory Retrieval & Vector Search", status: "COMPLETED", duration_ms: 155, input_count: 1, output_count: 2 },
-    { stage: "OLLAMA_INVESTIGATION", label: "Local Investigation Intelligence (Ollama / Llama 3)", status: "COMPLETED", duration_ms: 410, input_count: 1, output_count: 1 },
-    { stage: "FINAL_DOSSIER", label: "Final Compliance Dossier Compilation", status: "COMPLETED", duration_ms: 123, input_count: 1, output_count: 1 },
-  ],
+  pipeline_trace: PIPELINE_STAGES.map((stage) => ({
+    stage: stage.stage,
+    label: stage.label,
+    status: "COMPLETED",
+    duration_ms: MOCK_STAGE_DURATIONS_MS[stage.stage] ?? 0,
+    input_count: MOCK_STAGE_IO[stage.stage]?.input ?? 0,
+    output_count: MOCK_STAGE_IO[stage.stage]?.output ?? 0,
+  })),
   formal_verification: {
     overall_status: "VERIFIED_SOUND",
     passed_checks: 5,

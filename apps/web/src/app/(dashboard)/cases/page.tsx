@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useRef } from "react";
 import { api, getErrorMessage } from "@/lib/api";
 import { MOCK_CASES, MOCK_INVESTIGATION_RESULT } from "@/lib/mockData";
+import { PIPELINE_STAGES } from "@/lib/pipelineStages";
 import {
   FolderKanban,
   ShieldCheck,
@@ -73,20 +74,7 @@ interface InvestigationJob {
   result: any;
 }
 
-const DEFAULT_STAGES = [
-  { stage: "DATA_INGESTION", label: "Data Ingestion" },
-  { stage: "PREPROCESSING", label: "Preprocessing & Data Quality" },
-  { stage: "TEMPORAL_ANALYSIS", label: "Temporal Velocity & Structuring Rules" },
-  { stage: "TRANSFORMER_INFERENCE", label: "Transformer Sequence Inference" },
-  { stage: "BEHAVIORAL_ANALYSIS", label: "Behavioral Outlier Detection (Isolation Forest)" },
-  { stage: "GRAPH_CORRELATION", label: "Graph Correlation & Cycle Analysis" },
-  { stage: "EVIDENCE_FUSION", label: "Multi-Layer Evidence Fusion" },
-  { stage: "SHAP_EXPLANATION", label: "SHAP Feature Attribution (TreeExplainer)" },
-  { stage: "FORMAL_VERIFICATION", label: "Formal Logic Verification (Z3 Grounding)" },
-  { stage: "THREAT_MEMORY", label: "Threat Memory Retrieval & Vector Search" },
-  { stage: "OLLAMA_INVESTIGATION", label: "Local Investigation Intelligence (Ollama / Llama 3)" },
-  { stage: "FINAL_DOSSIER", label: "Final Compliance Dossier Compilation" },
-];
+const DEFAULT_STAGES = PIPELINE_STAGES.map(({ stage, label }) => ({ stage, label }));
 
 export default function CasesPage() {
   const [cases, setCases] = useState<CaseItem[]>(MOCK_CASES as any);

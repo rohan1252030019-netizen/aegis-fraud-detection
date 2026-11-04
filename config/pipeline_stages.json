@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "description": "Canonical AEGIS investigation pipeline. This file is the single source of truth for stage names, labels and ordering. README, the API orchestrator, STAGE_DEFINITIONS and the web UI must agree with it.",
+  "stages": [
+    {
+      "stage": "DATA_INGESTION",
+      "label": "Data Ingestion",
+      "desc": "Load case and account transactions from the ledger",
+      "executed_by": "investigation_manager"
+    },
+    {
+      "stage": "PREPROCESSING",
+      "label": "Preprocessing & Data Quality",
+      "desc": "Validate, normalize and de-duplicate transactions",
+      "executed_by": "orchestrator"
+    },
+    {
+      "stage": "TEMPORAL_ANALYSIS",
+      "label": "Temporal Velocity & Structuring Rules",
+      "desc": "Velocity bursts, pass-through and structuring rules",
+      "executed_by": "orchestrator"
+    },
+    {
+      "stage": "TRANSFORMER_INFERENCE",
+      "label": "Transformer Sequence Inference",
+      "desc": "PyTorch sequence model (experimental; not used in the fused score)",
+      "executed_by": "orchestrator"
+    },
+    {
+      "stage": "BEHAVIORAL_ANALYSIS",
+      "label": "Behavioral Outlier Detection (Isolation Forest)",
+      "desc": "Unsupervised Isolation Forest profiling across behavioral features",
+      "executed_by": "orchestrator"
+    },
+    {
+      "stage": "GRAPH_CORRELATION",
+      "label": "Graph Correlation & Cycle Analysis",
+      "desc": "Fan-in/fan-out, pass-through and cycle detection",
+      "executed_by": "orchestrator"
+    },
+    {
+      "stage": "SHAP_EXPLANATION",
+      "label": "SHAP Feature Attribution (TreeExplainer)",
+      "desc": "Feature attribution for the behavioral Isolation Forest",
+      "executed_by": "orchestrator"
+    },
+    {
+      "stage": "FORMAL_VERIFICATION",
+      "label": "Rule-Based Evidence Verification",
+      "desc": "Ledger checks on evidence items and LLM claims",
+      "executed_by": "orchestrator"
+    },
+    {
+      "stage": "THREAT_MEMORY",
+      "label": "Threat Memory Retrieval & Vector Search",
+      "desc": "Cosine similarity against stored historical patterns",
+      "executed_by": "orchestrator"
+    },
+    {
+      "stage": "EVIDENCE_FUSION",
+      "label": "Multi-Layer Evidence Fusion",
+      "desc": "Weighted risk synthesis and confidence estimation",
+      "executed_by": "orchestrator"
+    },
+    {
+      "stage": "OLLAMA_INVESTIGATION",
+      "label": "Local Investigation Intelligence (Ollama)",
+      "desc": "On-premise narrative generation with deterministic fallback",
+      "executed_by": "orchestrator"
+    },
+    {
+      "stage": "FINAL_DOSSIER",
+      "label": "Final Compliance Dossier Compilation",
+      "desc": "Package the auditable investigation dossier",
+      "executed_by": "investigation_manager"
+    }
+  ]
+}
