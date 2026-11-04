@@ -1,24 +1,32 @@
 """
 AEGIS - Transformer-Based Temporal Sequence Model (PyTorch)
-Requirement: VIT FF No. 180 Section 2.2 / Patent Cl. 1
 Architecture:
 - Feature Embedding & Projection
 - Sinusoidal Temporal / Positional Encoding
 - Multi-Head Transformer Encoder
 - Sequence Aggregation & Anomaly Classification Head
 - Lightweight, CPU/GPU local execution
+
+Status: EXPERIMENTAL. The sequence model is excluded from the fused risk
+score until a verified checkpoint with grounded labels is supplied. A missing,
+corrupt or hash-mismatched checkpoint never falls back to random weights; the
+engine reports a degraded state instead.
 """
 from __future__ import annotations
+
+import hashlib
 import math
 import os
-import json
-import hashlib
+import tempfile
 from datetime import datetime, timezone
 from typing import Any, Optional
+
 import numpy as np
 import pandas as pd
 import torch
 import torch.nn as nn
+
+from ml.model_store import artifact_paths, atomic_write_json, build_manifest, verify_artifact
 
 
 class TemporalPositionalEncoding(nn.Module):
@@ -83,24 +91,44 @@ class TransformerSequenceModel(nn.Module):
 
 
 class TemporalTransformerEngine:
-    def __init__(self, model_dir: str = "ml/models"):
-        self.model_dir = model_dir
-        os.makedirs(model_dir, exist_ok=True)
-        self.model_path = os.path.join(model_dir, "temporal_transformer.pt")
-        self.meta_path = os.path.join(model_dir, "temporal_transformer_meta.json")
-        self.model = TransformerSequenceModel()
-        self.model.eval()
-        self.version = "1.0.0"
-        self._load_or_initialize()
+    is_experimental = True
 
-    def _load_or_initialize(self):
-        if os.path.exists(self.model_path):
-            try:
-                state_dict = torch.load(self.model_path, map_location="cpu")
-                self.model.load_state_dict(state_dict)
-                self.model.eval()
-            except Exception:
-                pass
+    def __init__(self, model_dir: str | None = None):
+        self.model_dir = str(artifact_paths(model_dir, "temporal_transformer.pt", "temporal_transformer_meta.json")[0].parent)
+        self.model_path, self.meta_path = artifact_paths(
+            self.model_dir, "temporal_transformer.pt", "temporal_transformer_meta.json"
+        )
+        self.model: Optional[TransformerSequenceModel] = None
+        self.version = "1.0.0"
+        self.model_status = "UNTRAINED"
+        self.is_degraded = True
+        self.degraded_reason = "No verified temporal transformer checkpoint loaded."
+        self.provenance: dict[str, Any] = {}
+        self._load_verified()
+
+    def _load_verified(self) -> None:
+        status = verify_artifact(self.model_path, self.meta_path)
+        self.provenance = status.to_dict()
+        if status.status != "VERIFIED":
+            self.model_status = status.status
+            self.is_degraded = True
+            self.degraded_reason = status.reason
+            self.model = None
+            return
+        try:
+            model = TransformerSequenceModel()
+            state_dict = torch.load(self.model_path, map_location="cpu", weights_only=True)
+            model.load_state_dict(state_dict)
+            model.eval()
+            self.model = model
+            self.model_status = "VERIFIED"
+            self.is_degraded = False
+            self.degraded_reason = ""
+        except Exception as exc:
+            self.model_status = "CORRUPT_ARTIFACT"
+            self.is_degraded = True
+            self.degraded_reason = f"Checkpoint failed to load ({type(exc).__name__})."
+            self.model = None
 
     def extract_sequence_features(self, account_id: str, df: pd.DataFrame, max_seq_len: int = 50) -> np.ndarray:
         """
@@ -154,7 +182,21 @@ class TemporalTransformerEngine:
         return np.array([features], dtype=np.float32)
 
     def predict_account(self, account_id: str, df: pd.DataFrame) -> dict[str, Any]:
-        """Runs temporal sequence inference via Transformer."""
+        """Runs temporal sequence inference only when a verified checkpoint exists."""
+        if self.model is None or self.is_degraded:
+            return {
+                "account_id": account_id,
+                "temporal_transformer_score": 0.0,
+                "model_version": self.version,
+                "model_type": "TransformerSequenceModel",
+                "sequence_length_evaluated": min(50, len(df)),
+                "is_anomalous": False,
+                "experimental": self.is_experimental,
+                "degraded": True,
+                "model_status": self.model_status,
+                "degraded_reason": self.degraded_reason,
+            }
+
         feats = self.extract_sequence_features(account_id, df)
         tensor_x = torch.from_numpy(feats)
         with torch.no_grad():
@@ -169,50 +211,92 @@ class TemporalTransformerEngine:
             "model_type": "TransformerSequenceModel",
             "sequence_length_evaluated": min(50, len(df)),
             "is_anomalous": score_100 >= 60.0,
+            "experimental": self.is_experimental,
+            "degraded": False,
+            "model_status": self.model_status,
         }
 
-    def train_baseline(self, df: pd.DataFrame, epochs: int = 5) -> dict[str, Any]:
-        """Lightweight training loop on observed sequences."""
-        accounts = list(set(df["sender_account_id"]).union(set(df["receiver_account_id"])))
+    def train_baseline(
+        self,
+        df: pd.DataFrame,
+        labels: Optional[dict[str, float]] = None,
+        epochs: int = 5,
+        dataset_name: str = "caller_provided",
+    ) -> dict[str, Any]:
+        """Train only with explicit, grounded labels.
+
+        The old heuristic label (``len(transactions) >= 15``) was circular:
+        it reproduced the detector's own rule. Without a label map this method
+        refuses to train.
+        """
+        if not labels:
+            return {
+                "status": "SKIPPED",
+                "reason": "Grounded labels are required; refusing heuristic labels.",
+            }
+
+        accounts = [
+            acc for acc in set(df["sender_account_id"]).union(set(df["receiver_account_id"]))
+            if acc in labels
+        ]
         if len(accounts) < 4:
-            return {"status": "SKIPPED", "reason": "Insufficient accounts to train"}
+            return {"status": "SKIPPED", "reason": "Insufficient labelled accounts to train"}
 
         X_list, y_list = [], []
         for acc in accounts:
             feats = self.extract_sequence_features(acc, df)
-            # Label heuristic: high volume passthrough accounts have label 1
-            acc_txs = df[(df["sender_account_id"] == acc) | (df["receiver_account_id"] == acc)]
-            label = 1.0 if len(acc_txs) >= 15 else 0.0
             X_list.append(feats[0])
-            y_list.append(label)
+            y_list.append(float(labels[acc]))
 
         X = torch.tensor(np.array(X_list), dtype=torch.float32)
         y = torch.tensor(y_list, dtype=torch.float32)
 
-        self.model.train()
-        optimizer = torch.optim.Adam(self.model.parameters(), lr=0.001)
+        model = TransformerSequenceModel()
+        model.train()
+        optimizer = torch.optim.Adam(model.parameters(), lr=0.001)
         criterion = nn.BCELoss()
 
         total_loss = 0.0
         for _ in range(epochs):
             optimizer.zero_grad()
-            preds = self.model(X)
+            preds = model(X)
             loss = criterion(preds, y)
             loss.backward()
             optimizer.step()
             total_loss = float(loss.item())
 
-        self.model.eval()
-        torch.save(self.model.state_dict(), self.model_path)
+        model.eval()
 
-        meta = {
-            "version": self.version,
-            "trained_at": datetime.now(timezone.utc).isoformat(),
-            "samples_trained": len(X_list),
-            "final_loss": round(total_loss, 4),
-            "hash": hashlib.sha256(X.numpy().tobytes()).hexdigest()[:16],
-        }
-        with open(self.meta_path, "w") as f:
-            json.dump(meta, f, indent=2)
+        fd, tmp_path = tempfile.mkstemp(dir=self.model_dir, suffix=".pt.tmp")
+        os.close(fd)
+        try:
+            torch.save(model.state_dict(), tmp_path)
+            os.replace(tmp_path, self.model_path)
+        finally:
+            if os.path.exists(tmp_path):
+                os.unlink(tmp_path)
 
-        return meta
+        manifest = build_manifest(
+            self.model_path,
+            model_name="Temporal Sequence Transformer",
+            version=self.version,
+            model_type="PyTorch-TransformerEncoder",
+            training={
+                "dataset_name": dataset_name,
+                "samples": len(X_list),
+                "final_loss": round(total_loss, 4),
+                "label_source": "explicit_labels",
+                "feature_matrix_sha256": hashlib.sha256(X.numpy().tobytes()).hexdigest(),
+                "trained_at": datetime.now(timezone.utc).isoformat(),
+            },
+            extra={"experimental": True, "used_in_fused_score": False},
+        )
+        atomic_write_json(self.meta_path, manifest)
+
+        self.model = model
+        self.model_status = "VERIFIED"
+        self.is_degraded = False
+        self.degraded_reason = ""
+        self.provenance = verify_artifact(self.model_path, self.meta_path).to_dict()
+
+        return manifest

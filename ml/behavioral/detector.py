@@ -1,20 +1,36 @@
 """
 AEGIS - Unsupervised Behavioral Anomaly Detection Engine
-Requirement: VIT FF No. 180 Section 2.1 / Patent Cl. 2
 Architecture:
 - Multi-dimensional behavioral feature extraction per account
 - Unsupervised Isolation Forest model (scikit-learn)
-- Independent behavioral anomaly scoring
+- Verified artifact loading with SHA-256 provenance
+- Explicit degraded mode when no verified artifact exists
 - Structured behavioral evidence emission
+
+The detector never trains on the batch it is scoring. Training is an explicit
+operation (scripts/train_models.py or a caller that owns a labelled corpus).
 """
 from __future__ import annotations
-from dataclasses import dataclass, field
+
 import os
+import tempfile
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
 import joblib
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import IsolationForest
+
 from ml.fusion.evidence import EvidenceItem, EvidenceSourceType, EvidenceSeverity
+from ml.model_store import (
+    MODEL_DIR,
+    artifact_paths,
+    atomic_write_json,
+    build_manifest,
+    verify_artifact,
+)
 
 
 BEHAVIORAL_FEATURES = [
@@ -39,13 +55,18 @@ class BehavioralEvidence:
     evidence_items: list[EvidenceItem] = field(default_factory=list)
     confidence: float = 0.90
     model_version: str = "1.0.0"
+    model_status: str = "UNTRAINED"
+    degraded: bool = True
+    degraded_reason: str = ""
+    provenance: dict[str, Any] = field(default_factory=dict)
 
 
 class BehavioralAnomalyDetector:
-    def __init__(self, model_dir: str = "ml/models"):
-        self.model_dir = model_dir
-        os.makedirs(model_dir, exist_ok=True)
-        self.model_path = os.path.join(model_dir, "isolation_forest.joblib")
+    def __init__(self, model_dir: str | None = None):
+        self.model_dir = str(Path(model_dir).resolve()) if model_dir else str(MODEL_DIR)
+        self.model_path, self.meta_path = artifact_paths(
+            self.model_dir, "isolation_forest.joblib", "isolation_forest_meta.json"
+        )
         self.version = "1.0.0"
         self.model = IsolationForest(
             n_estimators=100,
@@ -54,15 +75,33 @@ class BehavioralAnomalyDetector:
             n_jobs=-1,
         )
         self.is_trained = False
-        self._load_if_exists()
+        self.model_status = "UNTRAINED"
+        self.degraded = True
+        self.degraded_reason = "No verified Isolation Forest artifact loaded."
+        self.provenance: dict[str, Any] = {}
+        self._load_verified()
 
-    def _load_if_exists(self):
-        if os.path.exists(self.model_path):
-            try:
-                self.model = joblib.load(self.model_path)
-                self.is_trained = True
-            except Exception:
-                pass
+    def _load_verified(self) -> None:
+        status = verify_artifact(self.model_path, self.meta_path)
+        self.provenance = status.to_dict()
+        if status.status != "VERIFIED":
+            self.model_status = status.status
+            self.degraded = True
+            self.degraded_reason = status.reason
+            return
+        try:
+            loaded = joblib.load(self.model_path)
+            if not hasattr(loaded, "decision_function"):
+                raise TypeError("artifact is not an IsolationForest-like model")
+            self.model = loaded
+            self.is_trained = True
+            self.model_status = "VERIFIED"
+            self.degraded = False
+            self.degraded_reason = ""
+        except Exception as exc:
+            self.model_status = "CORRUPT_ARTIFACT"
+            self.degraded = True
+            self.degraded_reason = f"Artifact failed to load ({type(exc).__name__})."
 
     def extract_features(self, account_id: str, df: pd.DataFrame) -> dict[str, float]:
         if df.empty:
@@ -103,7 +142,8 @@ class BehavioralAnomalyDetector:
             "weekend_tx_ratio": round(weekend_count / max(1, total_tx), 3),
         }
 
-    def train(self, df: pd.DataFrame) -> dict[str, Any]:
+    def train(self, df: pd.DataFrame, dataset_name: str = "caller_provided") -> dict[str, Any]:
+        """Explicit training entry point. Never called during scoring."""
         accounts = list(set(df["sender_account_id"]).union(set(df["receiver_account_id"])))
         if len(accounts) < 10:
             return {"status": "SKIPPED", "reason": "Need at least 10 accounts to train Isolation Forest"}
@@ -116,7 +156,35 @@ class BehavioralAnomalyDetector:
         X = np.array(feat_list)
         self.model.fit(X)
         self.is_trained = True
-        joblib.dump(self.model, self.model_path)
+
+        fd, tmp_path = tempfile.mkstemp(dir=self.model_dir, suffix=".joblib.tmp")
+        os.close(fd)
+        try:
+            joblib.dump(self.model, tmp_path)
+            os.replace(tmp_path, self.model_path)
+        finally:
+            if os.path.exists(tmp_path):
+                os.unlink(tmp_path)
+
+        manifest = build_manifest(
+            self.model_path,
+            model_name="Unsupervised Behavioral Anomaly Detector",
+            version=self.version,
+            model_type="scikit-learn IsolationForest",
+            training={
+                "dataset_name": dataset_name,
+                "samples": len(accounts),
+                "features": BEHAVIORAL_FEATURES,
+                "feature_matrix_sha256": __import__("hashlib").sha256(X.tobytes()).hexdigest(),
+                "contamination": 0.15,
+                "n_estimators": 100,
+            },
+        )
+        atomic_write_json(self.meta_path, manifest)
+        self.model_status = "VERIFIED"
+        self.degraded = False
+        self.degraded_reason = ""
+        self.provenance = verify_artifact(self.model_path, self.meta_path).to_dict()
 
         return {
             "status": "TRAINED",
@@ -124,15 +192,13 @@ class BehavioralAnomalyDetector:
             "samples": len(accounts),
             "features": BEHAVIORAL_FEATURES,
             "version": self.version,
+            "artifact": str(self.model_path),
+            "metadata": str(self.meta_path),
         }
 
     def assess_account(self, account_id: str, df: pd.DataFrame) -> BehavioralEvidence:
         feat_dict = self.extract_features(account_id, df)
         vector = np.array([[feat_dict[f] for f in BEHAVIORAL_FEATURES]])
-
-        if not self.is_trained:
-            # Cold-start heuristic until dataset training runs
-            self.train(df)
 
         raw_score = 0.0
         if self.is_trained:
@@ -143,7 +209,7 @@ class BehavioralAnomalyDetector:
             score_100 = round(max(0.0, min(100.0, norm_anomaly * 100.0)), 1)
             raw_score = dec
         else:
-            # Heuristic calculation based on high velocity & extreme balance
+            # Explicit degraded heuristic. It is not a trained model score.
             score_100 = 65.0 if feat_dict["tx_count"] > 15 else 20.0
 
         is_anom = score_100 >= 60.0
@@ -158,10 +224,17 @@ class BehavioralAnomalyDetector:
                 expected_value="< 50.0",
                 severity=EvidenceSeverity.HIGH if score_100 >= 75.0 else EvidenceSeverity.MEDIUM,
                 score_contribution=score_100,
-                rule_or_model=f"IsolationForest_{self.version}",
+                rule_or_model=(
+                    f"IsolationForest_{self.version}"
+                    if self.is_trained
+                    else "HeuristicColdStart_degraded"
+                ),
                 description=(
                     f"Unsupervised Isolation Forest detected severe behavioral outlier profile "
                     f"with {feat_dict['unique_counterparties']} counterparties and {feat_dict['tx_velocity_per_day']} tx/day."
+                    if self.is_trained
+                    else f"Degraded heuristic flagged high transaction count "
+                         f"({feat_dict['tx_count']} transactions); no verified model was used."
                 ),
             ))
 
@@ -172,6 +245,10 @@ class BehavioralAnomalyDetector:
             raw_anomaly_score=raw_score,
             extracted_features=feat_dict,
             evidence_items=evidence_items,
-            confidence=0.91,
+            confidence=0.91 if self.is_trained else 0.40,
             model_version=self.version,
+            model_status=self.model_status,
+            degraded=not self.is_trained,
+            degraded_reason=self.degraded_reason,
+            provenance=self.provenance,
         )

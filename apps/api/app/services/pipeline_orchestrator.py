@@ -145,6 +145,9 @@ class AegisPipelineOrchestrator:
             "output_count": 1,
             "error": None,
             "transformer_score": t_score,
+            "experimental": trans_result.get("experimental", True),
+            "degraded": trans_result.get("degraded", True),
+            "model_status": trans_result.get("model_status", "UNTRAINED"),
         }
         trace.append(trans_meta)
         _notify("TRANSFORMER_INFERENCE", "COMPLETED", trans_meta)
@@ -168,6 +171,9 @@ class AegisPipelineOrchestrator:
             "error": None,
             "score": behav_evidence.behavioral_score,
             "is_outlier": behav_evidence.is_anomalous,
+            "model_status": behav_evidence.model_status,
+            "degraded": behav_evidence.degraded,
+            "degraded_reason": behav_evidence.degraded_reason,
         }
         trace.append(behav_meta)
         _notify("BEHAVIORAL_ANALYSIS", "COMPLETED", behav_meta)
@@ -373,12 +379,22 @@ class AegisPipelineOrchestrator:
             "temporal_evidence": {
                 "score": temp_evidence.temporal_score,
                 "transformer_score": temp_evidence.transformer_score,
+                "transformer_experimental": temp_evidence.transformer_experimental,
+                "transformer_status": temp_evidence.transformer_status,
                 "patterns": temp_evidence.detected_patterns,
             },
             "behavioral_evidence": {
                 "score": behav_evidence.behavioral_score,
                 "raw_score": behav_evidence.raw_anomaly_score,
                 "features": behav_evidence.extracted_features,
+                "model_status": behav_evidence.model_status,
+                "degraded": behav_evidence.degraded,
+                "degraded_reason": behav_evidence.degraded_reason,
+            },
+            "degraded_mode": bool(behav_evidence.degraded or trans_result.get("degraded", True)),
+            "model_provenance": {
+                "behavioral": behav_evidence.provenance,
+                "transformer": self.temporal_engine.transformer_engine.provenance,
             },
             "graph_evidence": {
                 "score": graph_evidence.network_risk_score,

@@ -61,9 +61,8 @@ class SHAPExplainabilityEngine:
         self.explainer: Optional[shap.TreeExplainer] = None
 
     def _ensure_explainer(self, df: pd.DataFrame):
-        if not self.detector.is_trained:
-            self.detector.train(df)
-
+        # Never train on the scoring batch. If no verified model is loaded,
+        # explain_account falls back to heuristic attributions below.
         if self.explainer is None and self.detector.is_trained:
             try:
                 self.explainer = shap.TreeExplainer(self.detector.model)
@@ -77,6 +76,7 @@ class SHAPExplainabilityEngine:
 
         contributions: list[FeatureContribution] = []
         base_val = 0.0
+        used_tree_explainer = False
 
         if self.explainer is not None:
             try:
@@ -105,6 +105,7 @@ class SHAPExplainabilityEngine:
                         direction=direction,
                         description=desc,
                     ))
+                used_tree_explainer = bool(contributions)
             except Exception:
                 pass
 
@@ -138,5 +139,9 @@ class SHAPExplainabilityEngine:
             contributions=contributions,
             top_risk_drivers=top_drivers,
             narrative=narrative,
-            model_used="IsolationForest_TreeExplainer",
+            model_used=(
+                "IsolationForest_TreeExplainer"
+                if used_tree_explainer
+                else "HEURISTIC_FALLBACK (no verified model)"
+            ),
         )

@@ -19,6 +19,8 @@ class TemporalEvidence:
     evidence_items: list[EvidenceItem] = field(default_factory=list)
     risk_level: str = "LOW"
     confidence: float = 0.90
+    transformer_experimental: bool = True
+    transformer_status: str = "UNTRAINED"
 
 
 class TemporalAnalysisEngine:
@@ -126,7 +128,10 @@ class TemporalAnalysisEngine:
         t_score: float,
     ) -> TemporalEvidence:
         ev_items = list(evidence_list)
-        if t_score >= 50.0:
+        transformer_experimental = bool(
+            getattr(self.transformer_engine, "is_experimental", True)
+        )
+        if t_score >= 50.0 and not transformer_experimental:
             ev_items.append(EvidenceItem(
                 source_type=EvidenceSourceType.TEMPORAL_TRANSFORMER,
                 source_record=account_id,
@@ -140,7 +145,10 @@ class TemporalAnalysisEngine:
                 description=f"Neural sequence encoder flagged temporal flow anomaly score of {t_score}/100.",
             ))
 
-        if rule_score == 0:
+        if transformer_experimental:
+            # Experimental model output is recorded but never blended into risk.
+            final_temporal_score = rule_score
+        elif rule_score == 0:
             final_temporal_score = min(20.0, round(t_score * 0.2, 1))
         else:
             final_temporal_score = min(100.0, round((rule_score * 0.65) + (t_score * 0.35), 1))
@@ -154,6 +162,8 @@ class TemporalAnalysisEngine:
             evidence_items=ev_items,
             risk_level=risk_level,
             confidence=0.92,
+            transformer_experimental=transformer_experimental,
+            transformer_status=getattr(self.transformer_engine, "model_status", "UNTRAINED"),
         )
 
     def analyze_account(self, account_id: str, df: pd.DataFrame) -> TemporalEvidence:

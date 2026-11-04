@@ -3,12 +3,15 @@ from fastapi import APIRouter
 from ml.registry import ModelRegistry
 from ml.llm.client import OllamaIntelligenceClient
 from ml.threat_memory.store import ThreatMemoryStore
-import os
+from ml.behavioral.detector import BehavioralAnomalyDetector
+from ml.temporal.transformer import TemporalTransformerEngine
 
 router = APIRouter()
 model_registry = ModelRegistry()
 ollama_client = OllamaIntelligenceClient()
 threat_store = ThreatMemoryStore()
+behavioral_detector = BehavioralAnomalyDetector()
+transformer_engine = TemporalTransformerEngine()
 
 
 @router.get("/system/pipeline-health")
@@ -19,20 +22,26 @@ async def get_pipeline_health():
     """
     ollama_online = ollama_client.is_available()
     models = model_registry.get_all()
+    degraded = bool(behavioral_detector.degraded or transformer_engine.is_degraded)
 
     return {
-        "status": "HEALTHY",
+        "status": "DEGRADED" if degraded else "HEALTHY",
         "system": "AEGIS Biomimetic Framework",
         "services": {
             "temporal_engine": {
-                "status": "OPERATIONAL",
+                "status": "OPERATIONAL_EXPERIMENTAL" if not transformer_engine.is_degraded else "DEGRADED",
                 "model": "TemporalSequenceTransformer",
                 "device": "cpu",
+                "experimental": True,
+                "model_status": transformer_engine.model_status,
+                "degraded_reason": transformer_engine.degraded_reason,
             },
             "behavioral_engine": {
-                "status": "OPERATIONAL",
+                "status": "OPERATIONAL" if not behavioral_detector.degraded else "DEGRADED",
                 "model": "IsolationForest",
                 "estimators": 100,
+                "model_status": behavioral_detector.model_status,
+                "degraded_reason": behavioral_detector.degraded_reason,
             },
             "graph_engine": {
                 "status": "OPERATIONAL",
