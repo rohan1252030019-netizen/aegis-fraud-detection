@@ -125,7 +125,7 @@ def test_report_is_generated_with_required_sections(tmp_path):
     )
     report = (tmp_path / "EVALUATION.md").read_text(encoding="utf-8")
     assert results["protocol"]["split_type"].startswith("three chronological")
-    assert "SYNTHETIC_DETECTOR_ALIGNED" in report
+    assert "SYNTHETIC_BEHAVIOUR_DEFINED_V3" in report
     assert "Three chronological windows" in report
     assert "PR-AUC" in report
     assert "precision@k" in report

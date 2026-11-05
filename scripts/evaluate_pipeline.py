@@ -60,6 +60,7 @@ from ml.evaluation.calibration import (  # noqa: E402
     top_k_predictions,
 )
 from ml.evaluation.metrics import (  # noqa: E402
+    alert_budget_metrics,
     alert_to_case_ratio,
     average_precision,
     binary_metrics,
@@ -69,17 +70,19 @@ from ml.evaluation.metrics import (  # noqa: E402
     paired_bootstrap_difference,
     paired_recall_difference,
     precision_at_k,
+    precision_at_recall,
     prevalence_adjusted_average_precision,
     prevalence_adjusted_precision,
     recall_at_fpr,
     recall_at_k,
+    recall_at_precision,
     tpr_fpr_at_threshold,
     wilson_interval,
 )
 from ml.pipeline_stages import ORCHESTRATOR_STAGES, STAGE_BY_NAME  # noqa: E402
 
 
-DATASET_LABEL = "SYNTHETIC_DETECTOR_ALIGNED_V2"
+DATASET_LABEL = "SYNTHETIC_BEHAVIOUR_DEFINED_V3"
 EVALUATION_VERSION = "2.1"
 DEFAULT_SEED = 20260201
 DEFAULT_ACCOUNTS = 900
@@ -251,10 +254,19 @@ def build_time_split(
     mules: int = DEFAULT_MULES,
     now: datetime | None = None,
     lookback_days: float = 7.0,
+    generator: str = "v3",
 ) -> dict[str, Any]:
-    """Build train/validation/test cohorts with disjoint accounts and time."""
+    """Build train/validation/test cohorts with disjoint accounts and time.
+
+    ``generator="v3"`` is the Phase 2.1d default. It holds the unseen-typology
+    archetype out of train and validation and injects it into test only.
+    ``generator="v2"`` keeps the earlier detector-aligned generator available for
+    reproducing historical artifacts and for backward-compatible tests.
+    """
     if mules >= accounts:
         raise ValueError("mules must be fewer than accounts")
+    if generator not in {"v2", "v3"}:
+        raise ValueError("generator must be 'v2' or 'v3'")
     now = now or datetime.now(timezone.utc)
     legit = accounts - mules
     splits = {
@@ -262,19 +274,42 @@ def build_time_split(
         "validation": now - timedelta(days=14),
         "test": now,
     }
-    namespaces = {"train": "TR2", "validation": "VA2", "test": "TE2"}
+    namespaces = {"train": "TR3", "validation": "VA3", "test": "TE3"}
+    if generator == "v2":
+        namespaces = {"train": "TR2", "validation": "VA2", "test": "TE2"}
     seeds = {"train": seed, "validation": seed + 1, "test": seed + 2}
     frames: dict[str, pd.DataFrame] = {}
     truths: dict[str, dict[str, bool]] = {}
+    archetypes: dict[str, dict[str, str]] = {}
+    unseen_accounts: dict[str, list[str]] = {}
+    unseen_archetype = ""
     for name, end_time in splits.items():
-        df, truth = generate_benchmark_dataset(
-            num_legit=legit,
-            num_mule=mules,
-            seed=seeds[name],
-            end_time=end_time,
-            namespace=namespaces[name],
-            lookback_days=lookback_days,
-        )
+        if generator == "v3":
+            from ml.evaluation.generator_v3 import generate_v3_dataset
+
+            df, truth, meta = generate_v3_dataset(
+                num_legit=legit,
+                num_mule=mules,
+                seed=seeds[name],
+                end_time=end_time,
+                namespace=namespaces[name],
+                lookback_days=lookback_days,
+                include_unseen=(name == "test"),
+            )
+            archetypes[name] = meta["archetypes"]
+            unseen_accounts[name] = list(meta["unseen_accounts"])
+            unseen_archetype = meta["unseen_archetype"]
+        else:
+            df, truth = generate_benchmark_dataset(
+                num_legit=legit,
+                num_mule=mules,
+                seed=seeds[name],
+                end_time=end_time,
+                namespace=namespaces[name],
+                lookback_days=lookback_days,
+            )
+            archetypes[name] = {}
+            unseen_accounts[name] = []
         frames[name] = df
         truths[name] = truth
 
@@ -286,6 +321,10 @@ def build_time_split(
         raise AssertionError("train/validation accounts overlap")
     if not set(truths["validation"]).isdisjoint(set(truths["test"])):
         raise AssertionError("validation/test accounts overlap")
+    if generator == "v3" and unseen_accounts["train"]:
+        raise AssertionError("unseen archetype leaked into the training window")
+    if generator == "v3" and unseen_accounts["validation"]:
+        raise AssertionError("unseen archetype leaked into the validation window")
 
     return {
         "frames": frames,
@@ -296,6 +335,10 @@ def build_time_split(
         "legit": legit,
         "seed": seed,
         "lookback_days": lookback_days,
+        "generator": generator,
+        "archetypes": archetypes,
+        "unseen_accounts": unseen_accounts,
+        "unseen_archetype": unseen_archetype,
     }
 
 
@@ -899,6 +942,23 @@ def evaluate_method(
         )
         for target in FIXED_FPR_TARGETS
     }
+    # Headline ranking summaries. These are descriptive test-set points; the
+    # operating queue remains the validation-selected top-k above.
+    metrics["precision_at_recall"] = {
+        f"{target:.0%}": precision_at_recall(test_truth, test_scores, target)
+        for target in (0.50, 0.80)
+    }
+    metrics["recall_at_precision"] = {
+        f"{target:.0%}": recall_at_precision(test_truth, test_scores, target)
+        for target in (0.90, 0.95, 0.99)
+    }
+    metrics["alert_budget_metrics"] = {
+        f"{budget:.0%}": alert_budget_metrics(test_truth, test_scores, budget)
+        for budget in PREVALENCES
+    }
+    metrics["test_base_rate"] = (
+        sum(1 for value in test_truth.values() if value) / max(1, len(test_truth))
+    )
 
     metrics["ci"] = bootstrap_intervals(
         test_truth,
@@ -959,6 +1019,14 @@ def _ci_pct(interval):
     return f"[{interval[0] * 100:.1f}%, {interval[1] * 100:.1f}%]"
 
 
+def _point_at(entry, kind: str) -> str:
+    """Format a PR point with its alert count and Wilson interval."""
+    if not entry or entry.get(kind) is None:
+        return "n/a"
+    interval = entry.get(f"{kind}_wilson_95")
+    return f"{_pct(entry[kind])} (n={entry.get('alerts', 0)}; {_ci_pct(interval)})"
+
+
 def render_markdown(results: dict[str, Any]) -> str:
     """Render docs/EVALUATION.md from a stored JSON artifact."""
     protocol = results["protocol"]
@@ -969,11 +1037,43 @@ def render_markdown(results: dict[str, Any]) -> str:
     best_single = results.get("best_single_signal", {})
 
     method_rows = "\n".join(
-        f"| **{name}** | {_num(m['selected_threshold'])} | {_pct(m['Precision'])} | "
-        f"{_pct(m['Recall'])} | {_num(m['F1'])} | {_num(m['AP'])} | {_pct(m['FPR'])} | "
-        f"{m['Alerts']} | {_num(m['precision_at_k'])} | "
-        f"{_num(m['precision_at_alert_budget'])} | {_pct(m.get('cutoff_tied_fraction_test'))} |"
+        f"| **{name}** | {_num(m['selected_threshold'])} | {_pct(m['Precision'])} "
+        f"({m['Alerts']} alerts; {_ci_pct(m.get('precision_wilson_95'))}) | "
+        f"{_pct(m['Recall'])} ({_ci_pct(m.get('recall_wilson_95'))}) | {_num(m['F1'])} | "
+        f"{_num(m['AP'])} | {_pct(m['FPR'])} | {m['Alerts']} | "
+        f"{_num(m['precision_at_k'])} | {_num(m['precision_at_alert_budget'])} | "
+        f"{_pct(m.get('cutoff_tied_fraction_test'))} |"
         for name, m in methods.items()
+    )
+
+    headline_rows = "\n".join(
+        f"| **{name}** | {_num(m['AP'])} {_ci(m['ci'].get('AP'))} | "
+        f"{_point_at(m['precision_at_recall'].get('50%'), 'precision')} | "
+        f"{_point_at(m['precision_at_recall'].get('80%'), 'precision')} | "
+        f"{_point_at(m['recall_at_precision'].get('90%'), 'recall')} | "
+        f"{_point_at(m['recall_at_precision'].get('95%'), 'recall')} | "
+        f"{_point_at(m['recall_at_precision'].get('99%'), 'recall')} |"
+        for name, m in methods.items()
+    )
+
+    budget_rows = "\n".join(
+        f"| **{name}** | "
+        + " | ".join(
+            f"{_pct(m['alert_budget_metrics'][f'{b:.0%}']['precision'])} "
+            f"({m['alert_budget_metrics'][f'{b:.0%}']['alerts']} alerts; "
+            f"{_ci_pct(m['alert_budget_metrics'][f'{b:.0%}']['precision_wilson_95'])}) / "
+            f"{_pct(m['alert_budget_metrics'][f'{b:.0%}']['recall'])}"
+            for b in PREVALENCES
+        )
+        + " |"
+        for name, m in methods.items()
+    )
+
+    heldout_rows = "\n".join(
+        f"| **{name}** | {_pct(row['seen_recall'])} ({row['seen_tp']}/{row['seen_total']}) | "
+        f"{_pct(row['unseen_recall'])} ({row['unseen_tp']}/{row['unseen_total']}) | "
+        f"{_num(row['seen_mean_score'])} | {_num(row['unseen_mean_score'])} |"
+        for name, row in results.get("heldout_typology", {}).get("methods", {}).items()
     )
 
     ci_rows = "\n".join(
@@ -1010,7 +1110,8 @@ def render_markdown(results: dict[str, Any]) -> str:
 
     sensitivity_rows = "\n".join(
         f"| `{row['threshold']:.6f}` | {row.get('source', {}).get('target_alert_rate') if row.get('source', {}).get('target_alert_rate') is not None else 'selected'} | "
-        f"{_pct(row['alert_rate'])} | {_pct(row['precision'])} | {_pct(row['recall'])} | "
+        f"{_pct(row['alert_rate'])} | {row['alerts']} | "
+        f"{_pct(row['precision'])} ({_ci_pct(row.get('precision_wilson_95'))}) | {_pct(row['recall'])} | "
         f"{_pct(row['fpr'])} | {_pct(row['ppv_at_prevalence'])} | {_num(row['alerts_per_1000'])} |"
         for row in primary["threshold_sensitivity"]
     )
@@ -1071,7 +1172,12 @@ def render_markdown(results: dict[str, Any]) -> str:
 **Seed**: `{protocol['seed']}`  
 **Specification reference**: VIT FF No. 180 (Section 3 Performance Metrics) and Patent Claims 1-8
 
-> **Status: synthetic benchmark, not independent validation.** Mule patterns are generated to match detector heuristics, so the comparison is circular. These numbers describe pipeline behaviour on generated data, not real-world fraud-detection performance. No production, regulatory or sub-100 ms claim is made. Legal/regulatory interpretation needs compliance/legal review.
+> **Status: synthetic benchmark, not independent validation.** V3 defines mule
+> archetypes by behaviour and holds one archetype out of train/validation, but the
+> cohort is still generated, not a bank sample. These numbers describe pipeline
+> behaviour on generated data, not real-world fraud-detection performance. No
+> production, regulatory or sub-100 ms claim is made. Legal/regulatory
+> interpretation needs compliance/legal review.
 
 ---
 
@@ -1080,6 +1186,8 @@ def render_markdown(results: dict[str, Any]) -> str:
 | Property | Value |
 | :--- | :--- |
 | Dataset label | `{protocol['dataset_label']}` |
+| Generator | `{protocol.get('generator', 'v2')}` |
+| Unseen-typology holdout | `{protocol.get('unseen_archetype') or 'not used'}` ({protocol.get('unseen_test_accounts', 0)} test accounts) |
 | Split type | Three chronological windows, disjoint account namespaces |
 | Train window | {protocol['train_start']} to {protocol['train_end']} |
 | Validation window | {protocol['validation_start']} to {protocol['validation_end']} |
@@ -1104,23 +1212,34 @@ also includes a train-window refit as a strict out-of-time diagnostic.
 
 {method_list}
 
-## 3. Test Results at the Cohort Prevalence ({protocol['test_base_rate']:.2%} mules)
+## 3. Headline Ranking Results (Test Scored Once)
 
-| Method | Threshold | Precision | Recall | F1 | PR-AUC | FPR | Alerts | precision@k | precision@budget | Tied at cutoff |
+PR-AUC is the headline. PR points are descriptive summaries of the test ranking,
+not operating points selected on test. Every precision figure carries its alert
+count and Wilson score interval. `P@R50` means precision when the ranking first
+reaches 50% recall; `R@P90` means the highest recall among prefixes whose
+precision is at least 90%.
+
+| Method | PR-AUC (95% CI) | P@R50 (alerts; Wilson) | P@R80 (alerts; Wilson) | R@P90 (alerts; Wilson) | R@P95 (alerts; Wilson) | R@P99 (alerts; Wilson) |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+{headline_rows}
+
+### Thresholded Alert Queue at the Validation-Selected Budget
+
+The queue is the top-k ranked by raw score, where k comes from the validation
+window only. "Tied at cutoff" is the fraction of test accounts sharing the cutoff
+score; a large tied block means the selection inside that block is arbitrary and
+only the score band, not the individual account, is evidence.
+
+| Method | Threshold | Precision (alerts; Wilson) | Recall (Wilson) | F1 | PR-AUC | FPR | Alerts | precision@k | precision@budget | Tied at cutoff |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 {method_rows}
 
-The alert queue is ranked by the raw score and cut at the validation-selected
-queue size. "Tied at cutoff" is the fraction of test accounts sharing the cutoff
-score; a large tied block means the selection inside that block is arbitrary and
-only the score band, not the individual account, is evidence. The operating
-point itself was chosen on validation only.
-
 The test cohort is {protocol['test_base_rate']:.1%} mules by construction, and the
-{protocol['alert_budget']:.0%} budget selects only {primary['selected_k_test']} of {protocol['accounts']}
-accounts. Precision at this queue size is therefore a small-sample number: read it
-with the Wilson interval and with the prevalence-adjusted rows below, not as a
-deployment precision estimate.
+{protocol['alert_budget']:.0%} budget selects only {primary['selected_k_test']} of
+{protocol['accounts']} accounts. Precision at this queue size is a small-sample
+number; read it with the Wilson interval and with the prevalence-matched rows
+below, not as a deployment precision estimate.
 
 ### 95% Bootstrap Confidence Intervals
 
@@ -1130,21 +1249,37 @@ Percentile bootstrap over test accounts ({protocol['bootstrap_iterations']} resa
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 {ci_rows}
 
-PR-AUC is reported at the cohort's own prevalence. The prevalence-adjusted
-columns below re-weight the measured TPR/FPR analytically; they are extrapolations
-and are labeled as such.
+## 4. Held-Out Typology (Unseen Archetype)
 
-## 4. Prevalence-Adjusted Results (25%, 5%, 1%)
+The generator holds one behavioural archetype out of train and validation and
+injects it only into test: **`{results.get('heldout_typology', {}).get('unseen_archetype', 'n/a')}`**.
+No model, threshold or calibrator saw this archetype before the test scoring.
+Recall is measured on each method's own frozen queue.
 
-For each prevalence the table shows: PPV, alerts per true case, alerts per 1,000
-accounts, and prevalence-adjusted PR-AUC. Recall does not depend on prevalence and
-is in Section 3.
+| Method | Seen-archetype recall | Unseen-archetype recall | Mean score, seen | Mean score, unseen |
+| :--- | ---: | ---: | ---: | ---: |
+{heldout_rows}
+
+## 5. Prevalence-Matched Alert Budgets and Prevalence-Adjusted PPV
+
+A prevalence-matched budget cuts the queue at the same fraction as the cohort
+prevalence. At a 5% budget on a 5%-prevalence cohort a random ranker would fill
+the queue with about one mule per twenty alerts. Values are
+`precision / recall`; precision is followed by its alert count and Wilson interval.
+
+| Method | 25% budget (P / R) | 5% budget (P / R) | 1% budget (P / R) |
+| :--- | ---: | ---: | ---: |
+{budget_rows}
+
+For each prevalence the table below shows: PPV, alerts per true case, alerts per
+1,000 accounts, and prevalence-adjusted PR-AUC. Recall does not depend on
+prevalence and is in Section 3.
 
 | Method | PPV@25% | Alerts/case@25% | Alerts/1k@25% | AP@25% | PPV@5% | Alerts/case@5% | Alerts/1k@5% | AP@5% | PPV@1% | Alerts/case@1% | Alerts/1k@1% | AP@1% |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 {prevalence_rows}
 
-## 5. Recall at Fixed FPR
+## 6. Recall at Fixed FPR
 
 Each threshold is selected on the validation window to meet the target FPR, then
 applied once to the test window. The test FPR is shown in parentheses.
@@ -1153,7 +1288,7 @@ applied once to the test window. The test FPR is shown in parentheses.
 | :--- | ---: | ---: | ---: | ---: |
 {fpr_rows}
 
-## 6. Paired Comparisons
+## 7. Paired Comparisons
 
 Paired bootstrap over the same test accounts ({protocol['paired_bootstrap_iterations']} resamples). AP differences use the full ranking. McNemar is the exact two-sided test on the two frozen alert queues. The primary method's queue already contains only {primary['selected_k_test']} accounts (the {protocol['alert_budget']:.0%} budget), so a recall comparison against a method that alerts far more accounts is not a like-for-like comparison; both views are shown.
 
@@ -1167,7 +1302,7 @@ Recall on the frozen decisions. "Own queue" compares each method's own validatio
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
 {recall_rows}
 
-## 7. Threshold Sensitivity (Primary AEGIS Fusion)
+## 8. Threshold Sensitivity (Primary AEGIS Fusion)
 
 Thresholds are validation quantiles at the stated alert rates, plus the
 validation-selected operating point. Metrics are measured on test only. Every
@@ -1176,17 +1311,19 @@ the deployed queue: the queue is cut at the validation-selected top-k and breaks
 ties deterministically. The selected row and the 1% row therefore share the same
 threshold but not the same alert count.
 
-| Threshold | Source alert rate | Test alert rate | Precision | Recall | FPR | PPV@1% | Alerts/1k |
-| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Threshold | Source alert rate | Test alert rate | Alerts | Precision (Wilson) | Recall | FPR | PPV@1% | Alerts/1k |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 {sensitivity_rows}
 
-## 8. Ablation (Diagnostic)
+## 9. Ablation (Diagnostic)
 
 The deployed formula is a fixed weighted sum with weights 0.25 temporal, 0.25
 behavioral, 0.30 graph, 0.10 historical and 0.10 contextual; the contextual
 score is currently always zero, so the deployed maximum is 90. The "minus"
 variants renormalise the remaining weights and are **diagnostics, not the
-deployed formula**.
+deployed formula**. They are not a basis for changing graph rules, its weight or
+its inclusion: any such decision must come from train/validation evidence on V3
+and public datasets, with patent approval for rule changes.
 
 | Variant | AP | Recall | FPR | PPV@1% | AP@1% |
 | :--- | ---: | ---: | ---: | ---: | ---: |
@@ -1199,7 +1336,7 @@ The primary fusion test AP is {_num(primary['AP'])}. The paired comparison table
 states whether the difference is distinguishable from zero. A tie on validation AP is
 reported explicitly so a single name is not presented as a unique winner.
 
-## 9. Per-Stage Latency Profile
+## 10. Per-Stage Latency Profile
 
 Latency is measured per account with `time.monotonic()` inside the orchestrator.
 Stage keys come from `config/pipeline_stages.json`; an unknown stage aborts the
@@ -1220,7 +1357,7 @@ Batch context timings (milliseconds, one build per window):
 
 `n/a` means the stage produced no samples in this run.
 
-## 10. Calibration Details
+## 11. Calibration Details
 
 | Method | Calibration | Selection | Validation Brier | Test Brier | Selected threshold | Validation alert rate |
 | :--- | :--- | :--- | ---: | ---: | ---: | ---: |
@@ -1234,7 +1371,7 @@ Batch context timings (milliseconds, one build per window):
         for name, m in methods.items()
     ) + f"""
 
-## 11. Machine and Reproduction
+## 12. Machine and Reproduction
 
 | Property | Value |
 | :--- | :--- |
@@ -1266,24 +1403,35 @@ report from the artifact with:
 python scripts/render_evaluation.py --artifact {results['artifact_path']}
 ```
 
-## 12. What Is Still Circular or Unresolved
+## 13. What Is Still Circular or Unresolved
 
 {circularity}
 
-## 13. What This Run Shows
+## 14. What This Run Shows
 
-1. **Measurement is now train/validation/test separated.** Baselines are fitted on
+1. **Measurement is train/validation/test separated.** Baselines are fitted on
    train, calibrators and thresholds on validation, and test is scored once.
-2. **Prevalence is reported honestly.** Cohort metrics and analytic 25%/5%/1%
-   PPV are shown side by side, with bootstrap intervals.
-3. **The graph engine is not assumed to help.** It is evaluated alone and in
-   ablations. Its weight is not tuned on the test window.
-4. **The supervised baseline is an upper bound.** XGBoost sees the generated
+2. **The generator no longer copies detector thresholds.** V3 defines archetypes
+   by behaviour and holds one archetype out of train and validation. Device ids
+   belong to the sending account, and the legitimate population includes
+   merchant, payroll, shared-device and fan-out structures.
+3. **The held-out archetype is the generalisation probe.** Seen versus unseen
+   recall is in Section 4. A method that only works on the archetypes it was
+   tuned for will show a gap there.
+4. **Prevalence is reported honestly.** PR-AUC with CI is the headline, followed
+   by precision at fixed recall, recall at fixed precision, prevalence-matched
+   alert budgets and analytic 25%/5%/1% PPV. Every precision figure carries its
+   alert count and Wilson interval.
+5. **The graph engine remains experimental.** Its rule score is evaluated alone
+   and in ablations, and its wording is marked experimental/unproven for
+   performance claims. No graph rule, threshold or weight was changed, and no
+   graph decision is taken from the test window.
+6. **The supervised baseline is an upper bound.** XGBoost sees the generated
    labels and is not a deployable comparator on unlabelled bank data.
-5. **The cohort is circular.** Mule patterns are constructed to match detector
-   rules. An independent labelled dataset has not been used, so no external
-   validity is claimed.
-6. **The transformer remains experimental.** Its checkpoint is unverified and its
+7. **The cohort is still synthetic.** V3 reduces generator circularity; it does
+   not create external validity. Public-dataset status is reported separately and
+   is "not run" until the local files exist.
+8. **The transformer remains experimental.** Its checkpoint is unverified and its
    output is not used in the fused score.
 """
 
@@ -1608,6 +1756,50 @@ def run_evaluation(
             seed=seed,
         )
 
+    # --- Held-out typology --------------------------------------------------
+    unseen_accounts = set(split.get("unseen_accounts", {}).get("test", []))
+    seen_mules = [
+        account
+        for account, is_mule in truths["test"].items()
+        if is_mule and account not in unseen_accounts
+    ]
+    unseen_mules = [account for account in truths["test"] if account in unseen_accounts]
+    heldout_methods: dict[str, Any] = {}
+    for method_name, method_metrics in methods.items():
+        predictions = method_metrics["test_predictions"]
+        scores = method_metrics["test_scores"]
+        seen_tp = sum(1 for account in seen_mules if predictions[account])
+        unseen_tp = sum(1 for account in unseen_mules if predictions[account])
+        heldout_methods[method_name] = {
+            "seen_total": len(seen_mules),
+            "seen_tp": seen_tp,
+            "seen_recall": round(seen_tp / len(seen_mules), 6) if seen_mules else None,
+            "unseen_total": len(unseen_mules),
+            "unseen_tp": unseen_tp,
+            "unseen_recall": round(unseen_tp / len(unseen_mules), 6)
+            if unseen_mules
+            else None,
+            "seen_mean_score": round(
+                float(np.mean([scores[account] for account in seen_mules])), 6
+            )
+            if seen_mules
+            else None,
+            "unseen_mean_score": round(
+                float(np.mean([scores[account] for account in unseen_mules])), 6
+            )
+            if unseen_mules
+            else None,
+        }
+    heldout_typology = {
+        "unseen_archetype": split.get("unseen_archetype") or None,
+        "unseen_accounts": sorted(unseen_accounts),
+        "note": (
+            "The held-out archetype appears only in the test window. These recalls "
+            "are descriptive test-set measurements on each method's frozen queue."
+        ),
+        "methods": heldout_methods,
+    }
+
     # --- Paired comparisons ------------------------------------------------
     print("[5/6] Paired bootstrap and McNemar comparisons...")
     primary_name = "AEGIS Fusion (deployed, calibrated)"
@@ -1721,6 +1913,9 @@ def run_evaluation(
     protocol = {
         "dataset_label": DATASET_LABEL,
         "evaluation_version": EVALUATION_VERSION,
+        "generator": split.get("generator", "v2"),
+        "unseen_archetype": split.get("unseen_archetype") or None,
+        "unseen_test_accounts": len(split.get("unseen_accounts", {}).get("test", [])),
         "split_type": "three chronological windows with disjoint account namespaces",
         "accounts": accounts,
         "mules": mules,
@@ -1748,14 +1943,15 @@ def run_evaluation(
     }
 
     circularity = [
-        "The generator emits mule patterns that match the detector's own rules (fan-in, fan-out, cycle, burst). This is a detector-aligned cohort, not an independent sample.",
+        "V3 archetypes are behaviour-defined and one archetype is held out, but the cohort is still synthetic. No independent labelled bank dataset has been used.",
+        "The held-out archetype was fixed by the generator before any model was fitted, yet only one archetype is unseen; other archetypes share generator conventions.",
         "The supervised XGBoost baseline is fitted on the generated labels and is an upper-bound reference, not a deployable comparator on unlabelled bank data.",
-        "The graph rules count unique counterparties. Legitimate retail spending at a small merchant set can therefore trigger fan-out; the graph root-cause note quantifies this and the ablation shows its effect. The graph weight was not tuned on test.",
+        "Legitimate merchant, payroll, shared-device and fan-out structures are deliberately present, so a naive topology rule can flag them. That is the point of V3; the graph result is experimental and no rule or weight was changed.",
         "The deployed B4 behavioural artifact was created before this run but its synthetic training window overlaps the test window in wall time. The train-window refit row is the strict out-of-time diagnostic.",
         "Threat-memory matches come from synthetic seed records. A similarity match is not evidence of a real prior case.",
         "The transformer checkpoint remains unverified and its output is excluded from the fused score.",
         "Prevalence-adjusted PPV/AP at 5% and 1% are analytic extrapolations from measured TPR/FPR; they are not a re-labelled test set.",
-        "No public dataset is loaded in this phase. Phase 2.1e adds the local-data loader and its leak warnings.",
+        "Public datasets are not part of this synthetic run. `scripts/evaluate_public.py` reports each dataset as 'not run' until the documented local files exist.",
     ]
 
     provenance = {
@@ -1773,6 +1969,7 @@ def run_evaluation(
         "methods": methods,
         "ablations": ablations,
         "paired_comparisons": paired,
+        "heldout_typology": heldout_typology,
         "best_single_signal": best_single,
         "primary_method": primary_name,
         "latency": summary_stats(test_aegis["latencies"]),
