@@ -14,7 +14,7 @@ export const PIPELINE_STAGES: PipelineStageDefinition[] = [
   { stage: "TEMPORAL_ANALYSIS", label: "Temporal Velocity & Structuring Rules", desc: "Velocity bursts, pass-through and structuring rules" },
   { stage: "TRANSFORMER_INFERENCE", label: "Transformer Sequence Inference", desc: "PyTorch sequence model (experimental; not used in the fused score)" },
   { stage: "BEHAVIORAL_ANALYSIS", label: "Behavioral Outlier Detection (Isolation Forest)", desc: "Unsupervised Isolation Forest profiling across behavioral features" },
-  { stage: "GRAPH_CORRELATION", label: "Graph Correlation & Cycle Analysis", desc: "Fan-in/fan-out, pass-through and cycle detection" },
+  { stage: "GRAPH_CORRELATION", label: "Graph Correlation & Cycle Analysis", desc: "Fan-in/fan-out, pass-through and cycle detection (experimental / unproven for performance claims)" },
   { stage: "SHAP_EXPLANATION", label: "SHAP Feature Attribution (TreeExplainer)", desc: "Feature attribution for the behavioral Isolation Forest" },
   { stage: "FORMAL_VERIFICATION", label: "Rule-Based Evidence Verification", desc: "Ledger checks on evidence items and LLM claims" },
   { stage: "THREAT_MEMORY", label: "Threat Memory Retrieval & Vector Search", desc: "Cosine similarity against stored historical patterns" },

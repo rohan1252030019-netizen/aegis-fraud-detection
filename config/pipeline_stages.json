@@ -35,7 +35,7 @@
     {
       "stage": "GRAPH_CORRELATION",
       "label": "Graph Correlation & Cycle Analysis",
-      "desc": "Fan-in/fan-out, pass-through and cycle detection",
+      "desc": "Fan-in/fan-out, pass-through and cycle detection (experimental / unproven for performance claims)",
       "executed_by": "orchestrator"
     },
     {

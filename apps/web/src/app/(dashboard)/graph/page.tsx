@@ -247,7 +247,7 @@ function GraphContent() {
     <div className="space-y-6">
       <PageHeader
         title="Graph Network Correlation"
-        description="Topological graph correlation mapping fund flows, fan-in/fan-out dispersal patterns, and coordinated mule rings."
+        description="Topological graph correlation mapping fund flows, fan-in/fan-out dispersal patterns, and coordinated mule rings. (Experimental / unproven for performance claims.)"
       />
 
       {/* Search & Suggestions Toolbar */}
