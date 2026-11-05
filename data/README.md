@@ -1,0 +1,118 @@
+# Local public datasets (Phase 2.1e)
+
+AEGIS runs air-gapped. This directory is the **only** place the public-dataset
+evaluator reads from. `scripts/evaluate_public.py` never downloads anything: if a
+listed file is absent it reports the dataset as **not run** and names the missing
+file. No result is inferred or fabricated.
+
+Place files here with the exact names below. The evaluator records a SHA-256 for
+each file it reads. Hashes are intentionally left as `not present` in this repo
+until an operator places the file; do not copy a hash from a website, compute it
+locally.
+
+PowerShell:
+
+```powershell
+Get-FileHash -Algorithm SHA256 .\data\HI-Small_Trans.csv
+```
+
+Python:
+
+```python
+from hashlib import sha256
+from pathlib import Path
+print(sha256(Path("data/HI-Small_Trans.csv").read_bytes()).hexdigest())
+```
+
+---
+
+## 1. IBM AML (HI/LI, small/medium)
+
+**Expected file names** (place any subset; each is evaluated independently):
+
+| Dataset id | Exact file name | Source | Licence stated on the source page |
+| :--- | :--- | :--- | :--- |
+| `ibm_aml_hi_small` | `HI-Small_Trans.csv` | <https://github.com/IBM/AML-Data> | Community Data License Agreement - Sharing - Version 1.0 (CDLA-Sharing-1.0), <https://cdla.dev/sharing-1-0/> |
+| `ibm_aml_hi_medium` | `HI-Medium_Trans.csv` | <https://github.com/IBM/AML-Data> | same as above |
+| `ibm_aml_li_small` | `LI-Small_Trans.csv` | <https://github.com/IBM/AML-Data> | same as above |
+| `ibm_aml_li_medium` | `LI-Medium_Trans.csv` | <https://github.com/IBM/AML-Data> | same as above |
+
+**SHA-256:** `not present` for every file above until an operator places it.
+
+**Documented format used by the loader:** columns `Timestamp`, `From Bank`,
+`Account`, `To Bank`, `Account.1`, `Amount Received`, `Receiving Currency`,
+`Amount Paid`, `Payment Currency`, `Payment Format`, `Is Laundering`. Column
+lookup is case-insensitive. The loader uses `Amount Paid` when present and
+combines bank + account into one account id.
+
+**Leak warning:** transactions after the dataset cutoff are all laundering. The
+evaluator splits by `Timestamp`; it does not use a random split. Account-level
+truth is "participated in at least one laundering row in the same window".
+
+**Licence decision:** CDLA-Sharing-1.0 is a data-sharing licence, not a
+production licence. Any use beyond local research **needs compliance/legal
+review**.
+
+---
+
+## 2. PaySim
+
+**Expected file name:**
+
+| Dataset id | Exact file name | Source | Licence stated on the source page |
+| :--- | :--- | :--- | :--- |
+| `paysim` | `PS_20174392719_1491204439457_log.csv` | <https://www.kaggle.com/datasets/ealaxi/paysim1> | CC BY-SA 4.0, <https://creativecommons.org/licenses/by-sa/4.0/> |
+
+**SHA-256:** `not present` until the file is placed.
+
+**Documented format used by the loader:** `step`, `type`, `amount`, `nameOrig`,
+`nameDest`, `isFraud` (and the balance columns, which are **dropped**).
+`step` is converted to an hourly timestamp. Fraud is attributed to `nameOrig`;
+the receiving `nameDest` is not labelled a mule because it is often a merchant.
+
+**Leak warning:** balance columns (`oldbalanceOrg`, `newbalanceOrig`,
+`oldbalanceDest`, `newbalanceDest`) encode post-transaction values and must not
+be used as features. The loader drops them.
+
+**Licence decision:** CC BY-SA 4.0 requires attribution and share-alike for
+adapted material. Any redistribution **needs compliance/legal review**.
+
+---
+
+## 3. Elliptic Data Set
+
+**Expected file names:**
+
+| Dataset id | Exact file name | Source | Licence stated on the source page |
+| :--- | :--- | :--- | :--- |
+| `elliptic` | `elliptic_txs_features.csv` | <https://www.kaggle.com/datasets/ellipticco/elliptic-data-set> | Attribution-NonCommercial-NoDerivatives 4.0 International (CC BY-NC-ND 4.0), <https://creativecommons.org/licenses/by-nc-nd/4.0/> |
+| `elliptic` | `elliptic_txs_classes.csv` | same | same |
+| `elliptic` | `elliptic_txs_edgelist.csv` | same | same |
+
+**SHA-256:** `not present` for all three files until placed.
+
+**Documented format used by the loader:** features has `txId` and `Time step`;
+classes has `txId` and `class` (`1` illicit, `2` licit, `0` unknown); edges has
+`txId1` and `txId2`. Each node becomes an account, each edge a transaction with
+amount `1.0`. Unknown-class nodes stay in the graph but are not scored.
+
+**Leak warning:** this is a node-classification graph, not a bank transaction
+table. The adaptation to account-level AEGIS features is approximate and is
+printed with the result. Time steps are used for a chronological split.
+
+**Licence decision:** CC BY-NC-ND 4.0 forbids commercial use and distribution of
+derivatives. This makes the dataset unsuitable for product training or a
+commercial claim without explicit permission. **Needs compliance/legal review.**
+
+---
+
+## Status rules
+
+* `present: false` in `docs/evaluation/public_datasets.json` means the file was
+  absent at run time and the dataset is **not run**.
+* `status: "run"` is set only after the loader, split, baselines, AEGIS scoring
+  and evaluation all complete.
+* Public splits are chronological transaction splits. Account ids persist across
+  time, so they are **not** account-disjoint. The report says so.
+* No public-dataset number in this repository may be quoted as a production or
+  regulatory result. All interpretation **needs compliance/legal review**.
