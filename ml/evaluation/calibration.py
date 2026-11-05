@@ -14,7 +14,7 @@ from sklearn.isotonic import IsotonicRegression
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import KFold
 
-from ml.evaluation.metrics import prevalence_adjusted_precision
+from ml.evaluation.metrics import prevalence_adjusted_precision, wilson_interval
 
 
 def _as_arrays(
@@ -463,12 +463,17 @@ def threshold_sensitivity(
         tpr = tp / positives if positives else 0.0
         fpr = fp / negatives if negatives else 0.0
         ppv = prevalence_adjusted_precision(tpr, fpr, prevalence)
+        precision = tp / (tp + fp) if (tp + fp) else 0.0
+        low, high = wilson_interval(tp, int(alerts.sum()))
         rows.append(
             {
                 "threshold": float(threshold),
                 "alerts": int(alerts.sum()),
+                "tp": tp,
+                "fp": fp,
                 "alert_rate": round(float(np.mean(alerts)), 6),
-                "precision": round(tp / (tp + fp), 6) if (tp + fp) else 0.0,
+                "precision": round(precision, 6),
+                "precision_wilson_95": [round(low, 6), round(high, 6)],
                 "recall": round(tpr, 6),
                 "fpr": round(fpr, 6),
                 "ppv_at_prevalence": None if ppv is None else round(ppv, 6),

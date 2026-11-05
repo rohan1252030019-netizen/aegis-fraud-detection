@@ -135,6 +135,149 @@ def recall_at_k(
     return sum(1 for account in ranked if y_true[account]) / positives
 
 
+def _ranked_curve(
+    y_true: Mapping[str, bool],
+    scores: Mapping[str, Number],
+) -> tuple[list[str], np.ndarray, np.ndarray, np.ndarray]:
+    """Accounts ranked by score, with cumulative TP and precision/recall."""
+    accounts = sorted(y_true, key=lambda account: (-float(scores[account]), str(account)))
+    labels = np.asarray([1 if y_true[a] else 0 for a in accounts], dtype=int)
+    cumulative_tp = np.cumsum(labels)
+    positions = np.arange(1, len(accounts) + 1)
+    precision = cumulative_tp / positions
+    positives = int(labels.sum())
+    recall = cumulative_tp / positives if positives else np.zeros_like(positions, dtype=float)
+    return accounts, labels, precision, recall
+
+
+def precision_at_recall(
+    y_true: Mapping[str, bool],
+    scores: Mapping[str, Number],
+    target_recall: float,
+) -> dict:
+    """Precision and alert count when the ranking first reaches ``target_recall``.
+
+    This is a descriptive point on the test PR curve. It is not an operating
+    point selected on validation, and the threshold is not applied to serving.
+    """
+    if not 0.0 < target_recall <= 1.0:
+        raise ValueError("target_recall must be in (0, 1]")
+    accounts, labels, precision, recall = _ranked_curve(y_true, scores)
+    positives = int(labels.sum())
+    if positives == 0:
+        return {
+            "target_recall": target_recall,
+            "achieved_recall": None,
+            "precision": None,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision_wilson_95": (None, None),
+        }
+    hit = np.flatnonzero(recall >= target_recall - 1e-12)
+    if hit.size == 0:
+        return {
+            "target_recall": target_recall,
+            "achieved_recall": None,
+            "precision": None,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision_wilson_95": (None, None),
+        }
+    k = int(hit[0]) + 1
+    tp = int(labels[:k].sum())
+    fp = k - tp
+    low, high = wilson_interval(tp, k)
+    return {
+        "target_recall": target_recall,
+        "achieved_recall": round(float(recall[k - 1]), 6),
+        "precision": round(float(precision[k - 1]), 6),
+        "alerts": k,
+        "tp": tp,
+        "fp": fp,
+        "precision_wilson_95": (round(low, 6), round(high, 6)),
+    }
+
+
+def recall_at_precision(
+    y_true: Mapping[str, bool],
+    scores: Mapping[str, Number],
+    target_precision: float,
+) -> dict:
+    """Maximum recall among prefixes whose precision is at least the target.
+
+    Descriptive test-set summary; the prefix is chosen on the test ranking and
+    is not a validation-selected operating point.
+    """
+    if not 0.0 < target_precision <= 1.0:
+        raise ValueError("target_precision must be in (0, 1]")
+    accounts, labels, precision, recall = _ranked_curve(y_true, scores)
+    positives = int(labels.sum())
+    feasible = np.flatnonzero(precision >= target_precision - 1e-12)
+    if positives == 0 or feasible.size == 0:
+        return {
+            "target_precision": target_precision,
+            "achieved_precision": None,
+            "recall": None,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "recall_wilson_95": (None, None),
+        }
+    # Highest recall among feasible prefixes; ties resolved by the smaller queue.
+    best_recall = float(np.max(recall[feasible]))
+    candidates = feasible[np.isclose(recall[feasible], best_recall, atol=1e-12)]
+    k = int(candidates[0]) + 1
+    tp = int(labels[:k].sum())
+    fp = k - tp
+    low, high = wilson_interval(tp, positives)
+    return {
+        "target_precision": target_precision,
+        "achieved_precision": round(float(precision[k - 1]), 6),
+        "recall": round(best_recall, 6),
+        "alerts": k,
+        "tp": tp,
+        "fp": fp,
+        "recall_wilson_95": (round(low, 6), round(high, 6)),
+    }
+
+
+def alert_budget_metrics(
+    y_true: Mapping[str, bool],
+    scores: Mapping[str, Number],
+    budget: float,
+) -> dict:
+    """Metrics when the queue is the top ``budget`` fraction of accounts.
+
+    This is a prevalence-matched budget: at a 5% budget on a 5%-prevalence
+    cohort, a random ranker would fill the queue with roughly one mule per
+    twenty alerts. Reporting precision without the queue size hides that.
+    """
+    if not 0.0 < budget <= 1.0:
+        raise ValueError("budget must be in (0, 1]")
+    accounts, labels, precision, recall = _ranked_curve(y_true, scores)
+    n = len(accounts)
+    positives = int(labels.sum())
+    k = max(1, int(np.ceil(budget * n)))
+    tp = int(labels[:k].sum())
+    fp = k - tp
+    precision_low, precision_high = wilson_interval(tp, k)
+    recall_low, recall_high = wilson_interval(tp, positives) if positives else (0.0, 0.0)
+    return {
+        "budget": budget,
+        "alerts": k,
+        "tp": tp,
+        "fp": fp,
+        "precision": round(float(precision[k - 1]), 6),
+        "precision_wilson_95": (round(precision_low, 6), round(precision_high, 6)),
+        "recall": round(float(recall[k - 1]), 6) if positives else 0.0,
+        "recall_wilson_95": (round(recall_low, 6), round(recall_high, 6)),
+        "expected_precision_at_matched_prevalence": budget,
+    }
+
+
+
 def tpr_fpr_at_threshold(
     y_true: Mapping[str, bool],
     scores: Mapping[str, Number],

@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from ml.evaluation.metrics import (  # noqa: E402
+    alert_budget_metrics,
     alert_to_case_ratio,
     average_precision,
     binary_metrics,
@@ -20,10 +21,12 @@ from ml.evaluation.metrics import (  # noqa: E402
     paired_bootstrap_difference,
     paired_recall_difference,
     precision_at_k,
+    precision_at_recall,
     prevalence_adjusted_average_precision,
     prevalence_adjusted_precision,
     recall_at_fpr,
     recall_at_k,
+    recall_at_precision,
     select_threshold_for_fpr,
     tpr_fpr_at_threshold,
     wilson_interval,
@@ -184,3 +187,43 @@ def test_mcnemar_counts_disagreements_exactly():
     assert result["c"] == 1  # A wrong, B correct: account B
     assert result["method"] == "exact_binomial"
     assert 0.0 <= result["p_value"] <= 1.0
+
+
+def test_precision_at_recall_reports_alert_count_and_wilson_interval():
+    truth = {"A": True, "B": True, "C": False, "D": False, "E": False}
+    scores = {"A": 0.9, "B": 0.8, "C": 0.7, "D": 0.2, "E": 0.1}
+    entry = precision_at_recall(truth, scores, 0.5)
+    assert entry["alerts"] == 1
+    assert entry["precision"] == 1.0
+    assert entry["tp"] == 1
+    assert entry["fp"] == 0
+    low, high = entry["precision_wilson_95"]
+    assert 0.0 <= low <= high <= 1.0
+    full = precision_at_recall(truth, scores, 1.0)
+    assert full["alerts"] == 2
+    assert full["precision"] == 1.0
+
+
+def test_recall_at_precision_reports_the_best_feasible_prefix():
+    truth = {"A": True, "B": True, "C": False, "D": False}
+    scores = {"A": 0.9, "B": 0.8, "C": 0.7, "D": 0.1}
+    entry = recall_at_precision(truth, scores, 0.90)
+    assert entry["achieved_precision"] == 1.0
+    assert entry["recall"] == 1.0
+    assert entry["alerts"] == 2
+    impossible = recall_at_precision(truth, scores, 1.0)
+    assert impossible["recall"] == 1.0
+    assert impossible["alerts"] == 2
+
+
+def test_alert_budget_metrics_are_prevalence_matched():
+    truth = {f"A{i}": i < 5 for i in range(20)}
+    scores = {f"A{i}": 20.0 - i for i in range(20)}
+    entry = alert_budget_metrics(truth, scores, 0.25)
+    assert entry["alerts"] == 5
+    assert entry["tp"] == 5
+    assert entry["precision"] == 1.0
+    assert entry["expected_precision_at_matched_prevalence"] == 0.25
+    assert entry["recall"] == 1.0
+    low, high = entry["precision_wilson_95"]
+    assert 0.0 <= low <= high <= 1.0
