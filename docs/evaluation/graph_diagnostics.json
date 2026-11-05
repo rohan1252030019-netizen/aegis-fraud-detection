@@ -1,0 +1,347 @@
+{
+  "window": "test",
+  "seed": 20260201,
+  "window_end": "2026-11-04T23:11:15.246560+00:00",
+  "cohort_end_time": "2026-11-05T00:00:00+00:00",
+  "data_sha256": "77c74f6e96b07fcf1372f85e7e1f1f46985c7de4905beceb7258fd1812c7add3",
+  "accounts": 900,
+  "mules": 228,
+  "summary": {
+    "legit": {
+      "accounts": 672,
+      "graph_score": {
+        "n": 672,
+        "mean": 61.4062,
+        "median": 65.0,
+        "p90": 65.0,
+        "max": 65.0
+      },
+      "graph_score_zero_fraction": 0.0,
+      "graph_score_at_least_35_fraction": 0.8973,
+      "graph_score_at_least_55_fraction": 0.8973,
+      "out_degree": {
+        "n": 672,
+        "mean": 5.308,
+        "median": 5.0,
+        "p90": 7.0,
+        "max": 9.0
+      },
+      "in_degree": {
+        "n": 672,
+        "mean": 1.0,
+        "median": 1.0,
+        "p90": 1.0,
+        "max": 1.0
+      },
+      "out_degree_at_least_4_fraction": 0.8973,
+      "in_degree_at_least_4_fraction": 0.0,
+      "conduit_both_at_least_3_fraction": 0.0,
+      "shared_device_accounts": {
+        "n": 672,
+        "mean": 1.0,
+        "median": 1.0,
+        "p90": 1.0,
+        "max": 1.0
+      },
+      "shared_device_fraction": 1.0,
+      "in_repeat_ratio": {
+        "n": 672,
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0,
+        "max": 0.0
+      },
+      "out_repeat_ratio": {
+        "n": 672,
+        "mean": 0.1674,
+        "median": 0.1667,
+        "p90": 0.3333,
+        "max": 0.5714
+      },
+      "patterns": {
+        "FAN_OUT": 603,
+        "SHARED_DEVICE_ASSOCIATION": 672
+      }
+    },
+    "mule": {
+      "accounts": 228,
+      "graph_score": {
+        "n": 228,
+        "mean": 48.75,
+        "median": 47.5,
+        "p90": 70.0,
+        "max": 70.0
+      },
+      "graph_score_zero_fraction": 0.0,
+      "graph_score_at_least_35_fraction": 0.5,
+      "graph_score_at_least_55_fraction": 0.5,
+      "out_degree": {
+        "n": 228,
+        "mean": 1.5,
+        "median": 1.0,
+        "p90": 3.0,
+        "max": 3.0
+      },
+      "in_degree": {
+        "n": 228,
+        "mean": 1.75,
+        "median": 1.0,
+        "p90": 5.0,
+        "max": 5.0
+      },
+      "out_degree_at_least_4_fraction": 0.0,
+      "in_degree_at_least_4_fraction": 0.25,
+      "conduit_both_at_least_3_fraction": 0.0,
+      "shared_device_accounts": {
+        "n": 228,
+        "mean": 170.0,
+        "median": 141.5,
+        "p90": 341.0,
+        "max": 341.0
+      },
+      "shared_device_fraction": 1.0,
+      "in_repeat_ratio": {
+        "n": 228,
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0,
+        "max": 0.0
+      },
+      "out_repeat_ratio": {
+        "n": 228,
+        "mean": 0.1875,
+        "median": 0.0,
+        "p90": 0.75,
+        "max": 0.75
+      },
+      "patterns": {
+        "FAN_IN": 57,
+        "SHARED_DEVICE_ASSOCIATION": 228,
+        "CIRCULAR_FUND_ROUTING": 57
+      }
+    }
+  },
+  "top_out_degree_accounts": [
+    {
+      "account": "ACC_TE2_LEGIT_333",
+      "graph_score": 65.0,
+      "in_degree": 1,
+      "out_degree": 9,
+      "in_transactions": 1,
+      "out_transactions": 9,
+      "unique_senders": 1,
+      "unique_receivers": 9,
+      "in_repeat_ratio": 0.0,
+      "out_repeat_ratio": 0.0,
+      "shared_devices": 1,
+      "shared_device_accounts": 1
+    },
+    {
+      "account": "ACC_TE2_LEGIT_384",
+      "graph_score": 65.0,
+      "in_degree": 1,
+      "out_degree": 9,
+      "in_transactions": 1,
+      "out_transactions": 9,
+      "unique_senders": 1,
+      "unique_receivers": 9,
+      "in_repeat_ratio": 0.0,
+      "out_repeat_ratio": 0.0,
+      "shared_devices": 1,
+      "shared_device_accounts": 1
+    },
+    {
+      "account": "ACC_TE2_LEGIT_412",
+      "graph_score": 65.0,
+      "in_degree": 1,
+      "out_degree": 9,
+      "in_transactions": 1,
+      "out_transactions": 9,
+      "unique_senders": 1,
+      "unique_receivers": 9,
+      "in_repeat_ratio": 0.0,
+      "out_repeat_ratio": 0.0,
+      "shared_devices": 1,
+      "shared_device_accounts": 1
+    },
+    {
+      "account": "ACC_TE2_LEGIT_657",
+      "graph_score": 65.0,
+      "in_degree": 1,
+      "out_degree": 9,
+      "in_transactions": 1,
+      "out_transactions": 9,
+      "unique_senders": 1,
+      "unique_receivers": 9,
+      "in_repeat_ratio": 0.0,
+      "out_repeat_ratio": 0.0,
+      "shared_devices": 1,
+      "shared_device_accounts": 1
+    },
+    {
+      "account": "ACC_TE2_LEGIT_000",
+      "graph_score": 65.0,
+      "in_degree": 1,
+      "out_degree": 8,
+      "in_transactions": 1,
+      "out_transactions": 9,
+      "unique_senders": 1,
+      "unique_receivers": 8,
+      "in_repeat_ratio": 0.0,
+      "out_repeat_ratio": 0.1111,
+      "shared_devices": 1,
+      "shared_device_accounts": 1
+    },
+    {
+      "account": "ACC_TE2_LEGIT_012",
+      "graph_score": 65.0,
+      "in_degree": 1,
+      "out_degree": 8,
+      "in_transactions": 1,
+      "out_transactions": 8,
+      "unique_senders": 1,
+      "unique_receivers": 8,
+      "in_repeat_ratio": 0.0,
+      "out_repeat_ratio": 0.0,
+      "shared_devices": 1,
+      "shared_device_accounts": 1
+    },
+    {
+      "account": "ACC_TE2_LEGIT_023",
+      "graph_score": 65.0,
+      "in_degree": 1,
+      "out_degree": 8,
+      "in_transactions": 1,
+      "out_transactions": 9,
+      "unique_senders": 1,
+      "unique_receivers": 8,
+      "in_repeat_ratio": 0.0,
+      "out_repeat_ratio": 0.1111,
+      "shared_devices": 1,
+      "shared_device_accounts": 1
+    },
+    {
+      "account": "ACC_TE2_LEGIT_053",
+      "graph_score": 65.0,
+      "in_degree": 1,
+      "out_degree": 8,
+      "in_transactions": 1,
+      "out_transactions": 9,
+      "unique_senders": 1,
+      "unique_receivers": 8,
+      "in_repeat_ratio": 0.0,
+      "out_repeat_ratio": 0.1111,
+      "shared_devices": 1,
+      "shared_device_accounts": 1
+    },
+    {
+      "account": "ACC_TE2_LEGIT_066",
+      "graph_score": 65.0,
+      "in_degree": 1,
+      "out_degree": 8,
+      "in_transactions": 1,
+      "out_transactions": 9,
+      "unique_senders": 1,
+      "unique_receivers": 8,
+      "in_repeat_ratio": 0.0,
+      "out_repeat_ratio": 0.1111,
+      "shared_devices": 1,
+      "shared_device_accounts": 1
+    },
+    {
+      "account": "ACC_TE2_LEGIT_099",
+      "graph_score": 65.0,
+      "in_degree": 1,
+      "out_degree": 8,
+      "in_transactions": 1,
+      "out_transactions": 9,
+      "unique_senders": 1,
+      "unique_receivers": 8,
+      "in_repeat_ratio": 0.0,
+      "out_repeat_ratio": 0.1111,
+      "shared_devices": 1,
+      "shared_device_accounts": 1
+    },
+    {
+      "account": "ACC_TE2_LEGIT_108",
+      "graph_score": 65.0,
+      "in_degree": 1,
+      "out_degree": 8,
+      "in_transactions": 1,
+      "out_transactions": 9,
+      "unique_senders": 1,
+      "unique_receivers": 8,
+      "in_repeat_ratio": 0.0,
+      "out_repeat_ratio": 0.1111,
+      "shared_devices": 1,
+      "shared_device_accounts": 1
+    },
+    {
+      "account": "ACC_TE2_LEGIT_113",
+      "graph_score": 65.0,
+      "in_degree": 1,
+      "out_degree": 8,
+      "in_transactions": 1,
+      "out_transactions": 9,
+      "unique_senders": 1,
+      "unique_receivers": 8,
+      "in_repeat_ratio": 0.0,
+      "out_repeat_ratio": 0.1111,
+      "shared_devices": 1,
+      "shared_device_accounts": 1
+    },
+    {
+      "account": "ACC_TE2_LEGIT_117",
+      "graph_score": 65.0,
+      "in_degree": 1,
+      "out_degree": 8,
+      "in_transactions": 1,
+      "out_transactions": 9,
+      "unique_senders": 1,
+      "unique_receivers": 8,
+      "in_repeat_ratio": 0.0,
+      "out_repeat_ratio": 0.1111,
+      "shared_devices": 1,
+      "shared_device_accounts": 1
+    },
+    {
+      "account": "ACC_TE2_LEGIT_135",
+      "graph_score": 65.0,
+      "in_degree": 1,
+      "out_degree": 8,
+      "in_transactions": 1,
+      "out_transactions": 9,
+      "unique_senders": 1,
+      "unique_receivers": 8,
+      "in_repeat_ratio": 0.0,
+      "out_repeat_ratio": 0.1111,
+      "shared_devices": 1,
+      "shared_device_accounts": 1
+    },
+    {
+      "account": "ACC_TE2_LEGIT_138",
+      "graph_score": 65.0,
+      "in_degree": 1,
+      "out_degree": 8,
+      "in_transactions": 1,
+      "out_transactions": 9,
+      "unique_senders": 1,
+      "unique_receivers": 8,
+      "in_repeat_ratio": 0.0,
+      "out_repeat_ratio": 0.1111,
+      "shared_devices": 1,
+      "shared_device_accounts": 1
+    }
+  ],
+  "device_attribution": {
+    "note": "device_id on an employer-sent salary row is the employee's device; the graph device index attributes a row's device to its sender, so the employer appears to share the employee's device",
+    "employer_sent_rows": 672,
+    "employer_sent_rows_carrying_receiver_device": 672
+  },
+  "rule_source": {
+    "fan_in_threshold": "in_degree >= 4 and out_degree <= 2",
+    "fan_out_threshold": "out_degree >= 4 and in_degree <= 2",
+    "conduit_threshold": "in_degree >= 3 and out_degree >= 3",
+    "weights_unchanged": true
+  }
+}
