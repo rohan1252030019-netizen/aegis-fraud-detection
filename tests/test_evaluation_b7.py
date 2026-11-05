@@ -19,9 +19,8 @@ from evaluate_pipeline import (  # noqa: E402
     evaluate_silo_baseline,
     generate_benchmark_dataset,
     precision_at_k,
-    render_markdown,
+    run_evaluation,
 )
-from ml.pipeline_stages import ORCHESTRATOR_STAGES  # noqa: E402
 
 
 def test_time_split_is_disjoint_in_accounts_and_time():
@@ -113,54 +112,24 @@ def test_silo_baseline_scores_are_threshold_consistent():
     assert per_account_ms >= 0.0
 
 
-def test_report_is_generated_with_required_sections():
-    metric = {
-        "TP": 1,
-        "FP": 0,
-        "TN": 1,
-        "FN": 0,
-        "Precision": 1.0,
-        "Recall": 1.0,
-        "F1": 1.0,
-        "PR_AUC": 1.0,
-        "FPR": 0.0,
-        "FNR": 0.0,
-        "precision_at_k": 1.0,
-        "precision_at_10": 1.0,
-        "ci": {
-            "Precision": (1.0, 1.0),
-            "Recall": (1.0, 1.0),
-            "F1": (1.0, 1.0),
-            "PR_AUC": (1.0, 1.0),
-        },
-    }
-    zero = {"n": 0, "mean": None, "p50": None, "p95": None, "p99": None}
-    results = {
-        "dataset": {
-            "train_start": "2026-01-01T00:00:00+00:00",
-            "train_end": "2026-01-08T00:00:00+00:00",
-            "test_start": "2026-01-15T00:00:00+00:00",
-            "test_end": "2026-01-22T00:00:00+00:00",
-            "train_accounts": 10,
-            "train_mules": 2,
-            "test_accounts": 10,
-            "test_mules": 2,
-            "train_transactions": 100,
-            "test_transactions": 100,
-            "base_rate": 0.2,
-        },
-        "methods": {"AEGIS Multi-Layer": metric},
-        "latency": {"n": 10, "mean": 10.0, "p50": 9.0, "p95": 12.0, "p99": 13.0},
-        "stage_stats": {name: zero for name in ORCHESTRATOR_STAGES},
-        "k_value": 2,
-        "method_descriptions": {"AEGIS Multi-Layer": "pipeline"},
-        "generated_at": "2026-01-22 00:00:00 UTC",
-    }
-    report = render_markdown(results)
+def test_report_is_generated_with_required_sections(tmp_path):
+    results = run_evaluation(
+        accounts=12,
+        mules=3,
+        seed=7,
+        bootstrap_iterations=20,
+        paired_iterations=20,
+        output_path=tmp_path / "artifact.json",
+        report_path=tmp_path / "EVALUATION.md",
+        progress=False,
+    )
+    report = (tmp_path / "EVALUATION.md").read_text(encoding="utf-8")
+    assert results["protocol"]["split_type"].startswith("three chronological")
     assert "SYNTHETIC_DETECTOR_ALIGNED" in report
-    assert "Time-based" in report
+    assert "Three chronological windows" in report
     assert "PR-AUC" in report
-    assert "precision@2" in report
+    assert "precision@k" in report
     assert "95% Bootstrap Confidence Intervals" in report
     assert "p99 (ms)" in report
     assert "not independent validation" in report
+    assert "validation-selected" in report
