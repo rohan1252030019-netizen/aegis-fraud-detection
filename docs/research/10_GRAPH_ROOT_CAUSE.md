@@ -1,10 +1,17 @@
-# Graph Engine Root-Cause Note (Phase 2.1)
+# Graph Engine Root-Cause Note (Phase 2.1 → Phase 2.1d/e)
 
 **Status:** diagnostic only. No graph rule, threshold or fusion weight was changed in
-Phase 2.1. This note explains why the graph engine scores legitimate accounts as
-highly as mule accounts on the Phase 2.1 synthetic cohort, and lists the options.
+Phase 2.1 or Phase 2.1d/e. This note explains why the graph engine scores legitimate accounts as
+highly as mule accounts on the synthetic cohorts, what V3 changed, and what remains.
 **Evidence:** `docs/evaluation/graph_diagnostics.json` (regenerated from the final
-artifact), `docs/evaluation/phase2_1_artifact.json`, `scripts/graph_diagnostics.py`.
+V3 artifact `d872ab7d…9946e`), `docs/evaluation/phase2_1_artifact.json`, `scripts/graph_diagnostics.py`.
+
+> **Phase 2.1d/e decision (wording only).** The Graph engine is now marked
+> **"experimental / unproven for performance claims"** in `docs/CLAIMS_REGISTER.md`,
+> `config/pipeline_stages.json`, the web UI and docs. No graph rule, threshold,
+> weight or score changed. V3 (Section 9) is the evidence base; public datasets
+> are **not run** (files absent from `data/`). Any change to graph rules needs
+> patent attorney review and user approval.
 
 > Scope: synthetic, detector-aligned data only. Nothing here is evidence about a
 > real bank's transaction graph, and nothing here changes the patent claim map.
@@ -117,6 +124,12 @@ change its weights inside Phase 2.1. The deployed fusion formula stays as it is;
 report already labels the graph ablation as diagnostic and does not present the graph
 as a validated contributor.
 
+**Phase 2.1d/e outcome (Sections 9-11 supersede the forecast above):** A is applied
+(wording only). B is built (V3). C is proposed with evidence (Section 11) and is
+**not** implemented. Decisions on graph weight/inclusion may only use
+train/validation evidence on V3 and public datasets — never the test-window
+"fusion minus graph" diagnostic, which is labelled diagnostic-only in the report.
+
 ## 7. Why the batch-context fix is separate
 
 While building this evidence, the validation-window graph scores were all zero. The
@@ -140,10 +153,128 @@ python scripts/graph_diagnostics.py --window test \
 ## 9. Open questions for the user
 
 1. Approve option B (generator V3) as the next measurement step, or keep Phase 2.1
-   as the only benchmark for now?
+   as the only benchmark for now? — **Done in Phase 2.1d** (V3 built; see Section 9).
 2. If B is approved, should the V3 cohort keep the same 672/228 prevalence, or add
    the 1% / 2.6% / 10% prevalence variants from
-   `docs/research/02_DATASETS_AND_EVALUATION.md`?
+   `docs/research/02_DATASETS_AND_EVALUATION.md`? — **Kept 672/228**; prevalence
+   sensitivity is handled by the prevalence-matched budget and PPV tables instead.
+   Lower-prevalence cohorts can be added in a later phase.
 3. Is a later graph-rule change (option C) acceptable in principle, given that it
    touches Patent Claim 3 and needs attorney review before any filing or investor
-   material?
+   material? — **Still open.** Section 11 proposes concrete C options with V3
+   evidence. Any implementation needs user approval and attorney review first.
+
+## 9. Phase 2.1d addendum — generator V3 (what B changed)
+
+Generator: `ml/evaluation/generator_v3.py`. Label: `SYNTHETIC_BEHAVIOUR_DEFINED_V3`.
+Data SHA-256: `d872ab7d908576a1a5afeb52a7f20d88275b765c6917ed170e240b871fe9946e`
+(900/228, seed `20260201`, end-time `2026-11-05T00:00:00+00:00`).
+
+* **Device attribution fixed at the generator.** Every row's `device_id` belongs to
+  the sending account. Employer salary rows carry the employer's device; the
+  employee's device never appears on a row the employee did not send. A
+  `_validate` guard fails closed if any row breaks this. Guard tests:
+  `tests/test_generator_v3.py`.
+* **Legitimate structures a naive detector could confuse with mules:** merchant
+  hubs (many inbound payers), payroll hubs (many outbound payments), shared
+  family/office devices, and ordinary salary fan-out (2-7 distinct merchants).
+* **Mule archetypes defined by behaviour**, not by detector thresholds:
+  `fanin_sweep`, `rapid_passthrough`, `cycle_ring`, `fanout_dispersal`,
+  `velocity_no_topology` (seen), and `structuring_no_topology` (**unseen**).
+* **The velocity and structuring archetypes need no topology signal** (out-degree
+  <= 2 in tests). One entire archetype (`structuring_no_topology`) is held out
+  from train and validation and appears only in test (38 of 228 test mules).
+
+### What V3 diagnostics show (test window, `graph_diagnostics.json`)
+
+| Test-window measure | Legitimate (n = 672) | Mule (n = 228) | V2 comparison |
+| :--- | ---: | ---: | :--- |
+| Graph score, mean / median | 35.63 / 35.0 | 36.71 / 35.0 | V2: 61.41 / 48.75 |
+| Graph score >= 55 | 14.43% | 40.35% | V2: 89.73% / 50.00% |
+| Out-degree, mean / median | 5.31 / 5 | 2.67 / 2.5 | V2: 5.31 / 1.50 |
+| `out_degree >= 4` | 79.17% (FAN_OUT 532) | 16.67% (FAN_OUT 38) | V2: 89.73% / 0.00% |
+| Any shared device | 16.67% | 30.70% | V2: 100% / 100% |
+| Shared-device accounts, mean | 0.17 | 0.47 | V2: 1.0 / 170.0 |
+| Employer rows carrying receiver device | 0 / 672 | — | V2: 672 / 672 |
+
+Reading, honestly:
+
+* Device-attribution artifact is **gone** (0/672). Shared-device degree on legit
+  accounts fell from 100% to 16.67% (the deliberate shared-device legit pairs).
+  Root cause 1 is resolved by B.
+* Fan-out still fires on **79.17% of legitimate accounts**. Legitimate merchant
+  and payroll hubs now *deliberately* produce high out/in-degree, so the rule
+  cannot separate them from dispersal mules. Root cause 2 is **arguably worse by
+  design**: V3 shows the rule has no hub discrimination.
+* The unseen `structuring_no_topology` archetype is **invisible to the graph
+  rules**: unseen mean graph score 6.32 vs seen 42.79 (test, frozen queue
+  recall 0/38 for graph). Velocity behaved the same way.
+
+### V3 test results at the frozen queue (scored once)
+
+* Fusion (deployed, calibrated): PR-AUC 0.8285 [0.7885, 0.8646]; P 100%
+  (9 alerts, Wilson [70.1%, 100%]); R 3.95% (Wilson [2.09%, 7.33%]).
+* Graph alone: PR-AUC 0.4089 [0.3537, 0.4656] — near the prevalence baseline.
+* Headline PR points for fusion: P@R50 100% (n=114, Wilson [96.7%, 100%]);
+  P@R80 41.4% (n=442, Wilson [36.9%, 46.0%]); R@P90 62.7% (n=153, Wilson
+  [56.3%, 68.7%]); R@P99 56.6% (n=130, Wilson [50.1%, 62.9%]).
+* Prevalence-matched budgets (fusion): 25% budget P 74.7% (n=225) R 73.7%;
+  5% budget P 100% (n=45) R 19.7%; 1% budget P 100% (n=9) R 3.9%.
+* Held-out typology (fusion, frozen queue): seen 9/190 (4.7%), unseen 0/38
+  (0%). The structuring archetype is a generalisation failure for the deployed
+  queue — exactly the probe V3 was built to be.
+* The diagnostic ablation (fusion minus graph AP 0.9905) is **not** a decision
+  basis. It is test-window arithmetic on a synthetic cohort.
+
+## 10. Still circular or unresolved after V3
+
+1. V3 is still synthetic. Behaviour-defined archetypes reduce circularity (they do
+   not copy detector thresholds), but generator conventions are shared across
+   windows; only one archetype is fully unseen.
+2. The legitimate hubs are deliberately adversarial. That tests the rules, but a
+   real bank's merchant/payroll distribution differs; no real-world rate is claimed.
+3. Graph is still evaluated at the deployed fixed weight (0.30). V3 does not by
+   itself justify changing it; weight decisions need train/validation evidence,
+   plus public-dataset runs that have not happened (all datasets: not run).
+4. Retrain comparison (validation only): deployed behavioural AP 0.5517 vs refit
+   0.4901; deployed fusion AP 0.8852 vs refit 0.8816. The candidate was not
+   promoted. See `docs/evaluation/RETRAIN_COMPARISON.md`.
+5. Latency (5 runs, median): mean 34.09 ms, p50 33.96 ms, p95 48.33 ms, p99
+   56.31 ms on this shared 12-CPU dev machine (other processes running: yes).
+   See `docs/evaluation/LATENCY_5RUN.md`. No real-time claim.
+
+## 11. Option C proposals (not implemented)
+
+For each option: evidence, mechanism, risk. **Any implementation needs patent
+attorney review and user approval before it starts** (Patent Claim 3); this
+section is a proposal, not a change.
+
+**C1. Hub/merchant discrimination.** Evidence: 79.17% of legit accounts trigger
+`FAN_OUT`; legit out_repeat_ratio is 0.042 (216/672) while mule velocity/fan-out
+is high-repeat by design. Mechanism: weight degree by transaction-count and
+counterparty-type hints (merchant/beneficiary vs peer), or require higher out-degree
+when in-degree and repeat ratio are high. Risk: counterparty-type labels are not
+in real bank data; tuning to V3 merchant counts would be circular.
+
+**C2. Time windows.** Evidence: legit hub activity is spread over the 7-day
+window while pass-through/fan-in mules act within minutes; the unseen structuring
+archetype acts over hours. Mechanism: compute fan-in/fan-out on sub-windows
+(e.g. 1h/24h) and on velocity-over-window features. Risk: window choice becomes a
+new threshold that must be selected on validation only; adds leakage surface if
+the window spans train/test boundaries.
+
+**C3. Transaction-count-aware degrees.** Evidence: legit mean out-degree 5.31 with
+out_transactions == out_degree (single low-value payments) vs mule bursts with
+20 transactions to 2 beneficiaries (high count, low degree). Mechanism: use
+(tx_count, degree) pairs and repeat ratios rather than degree alone. Risk: V3
+velocity archetype is built to fit this; gains may not transfer.
+
+**C4. Downgrade graph weight / gate graph on amount concentration.**
+Evidence: graph AP 0.4089 (near chance) on V3 and 0/38 unseen recall. Mechanism:
+reduce graph fusion weight or require behavioural corroboration before graph can
+push an account over the queue threshold. Risk: does not make graph useful; it
+limits its harm. Weight change is a product decision, not yet justified without
+train/validation and public-dataset evidence.
+
+**C5. Remove graph from the score (Option D).** Not allowed. This proposals list
+keeps the engine. Deleting the engine remains out of scope.
