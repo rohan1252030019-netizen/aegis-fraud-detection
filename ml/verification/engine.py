@@ -26,6 +26,15 @@ import pandas as pd
 
 from ml.fusion.evidence import EvidenceItem
 
+
+@dataclass
+class VerificationContext:
+    """Batch-scoped ledger index shared by evidence and narrative checks."""
+
+    tx_map: dict[str, dict[str, Any]]
+    valid_accounts: set[str]
+
+
 DEFAULT_TX_ID_PREFIXES = ("TX_", "TXN")
 DEFAULT_ACCOUNT_ID_PREFIXES = ("ACC_",)
 AMOUNT_TOLERANCE = 0.01
@@ -127,13 +136,15 @@ class FormalVerificationEngine:
         account_id: str,
         evidence_items: list[EvidenceItem],
         df: pd.DataFrame,
+        tx_map: Optional[dict[str, dict[str, Any]]] = None,
+        valid_accounts: Optional[set[str]] = None,
     ) -> VerificationReport:
         report = VerificationReport(overall_status="VERIFIED")
         checks: list[VerificationCheck] = []
         rejections: list[str] = []
 
         # 1. Verify entity exists in current dataset
-        all_accounts = self._accounts_from_df(df)
+        all_accounts = valid_accounts if valid_accounts is not None else self._accounts_from_df(df)
         if account_id not in all_accounts:
             checks.append(VerificationCheck(
                 check_name="entity_exists_in_database",
@@ -150,7 +161,7 @@ class FormalVerificationEngine:
                 target_id=account_id,
             ))
 
-        tx_map = self._build_tx_map(df)
+        tx_map = tx_map if tx_map is not None else self._build_tx_map(df)
 
         # 2. Verify all transaction citations in evidence items
         for item in evidence_items:
@@ -241,6 +252,7 @@ class FormalVerificationEngine:
         valid_accounts: Optional[set[str]] = None,
         account_id: Optional[str] = None,
         require_citation: bool = True,
+        tx_map: Optional[dict[str, dict[str, Any]]] = None,
     ) -> dict[str, Any]:
         """Verify every concrete claim in an LLM narrative against the ledger.
 
@@ -254,6 +266,7 @@ class FormalVerificationEngine:
                 valid_accounts=valid_accounts,
                 account_id=account_id,
                 require_citation=require_citation,
+                tx_map=tx_map,
             )
         except Exception as exc:  # fail closed
             return self._claim_result(
@@ -269,6 +282,7 @@ class FormalVerificationEngine:
         valid_accounts: Optional[set[str]],
         account_id: Optional[str],
         require_citation: bool,
+        tx_map: Optional[dict[str, dict[str, Any]]] = None,
     ) -> dict[str, Any]:
         if not isinstance(llm_text, str) or not llm_text.strip():
             return self._claim_result(
@@ -290,7 +304,7 @@ class FormalVerificationEngine:
         if not accounts:
             accounts = self._accounts_from_df(df)
 
-        tx_map = self._build_tx_map(df)
+        tx_map = tx_map if tx_map is not None else self._build_tx_map(df)
         account_records = (
             [rec for rec in tx_map.values() if account_id in self._participants(rec)]
             if account_id else list(tx_map.values())
@@ -496,7 +510,17 @@ class FormalVerificationEngine:
             return {}
         if "transaction_id" not in df.columns:
             raise ValueError("DataFrame is missing transaction_id")
-        return {str(row["transaction_id"]): row for _, row in df.iterrows()}
+        return {
+            str(record["transaction_id"]): record
+            for record in df.to_dict(orient="records")
+        }
+
+    def build_context(self, df: pd.DataFrame) -> VerificationContext:
+        """Build the ledger index once for a batch of account investigations."""
+        return VerificationContext(
+            tx_map=self._build_tx_map(df),
+            valid_accounts=self._accounts_from_df(df),
+        )
 
     @staticmethod
     def _accounts_from_df(df: pd.DataFrame) -> set[str]:

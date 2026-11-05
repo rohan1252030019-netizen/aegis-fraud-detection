@@ -9,13 +9,73 @@ Detects:
 5. TRANSACTION CHAINS (long multi-hop structuring A -> B -> C -> D)
 6. SHARED IDENTIFIERS (devices, beneficiaries, IPs)
 7. MULTI-HOP RISK PROPAGATION
+
+Performance note: ``build_context`` builds the directed graph and the device
+index once per batch. ``analyze_account(..., context=ctx)`` then reads that
+immutable context instead of rebuilding the graph for every account. The
+detection rules and their weights are unchanged by this optimisation.
 """
 from __future__ import annotations
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Optional
 import networkx as nx
 import pandas as pd
 from ml.fusion.evidence import EvidenceItem, EvidenceSourceType, EvidenceSeverity
+
+
+DEFAULT_MAX_EDGE_TRANSACTIONS = 50
+DEFAULT_CYCLE_WORK_BUDGET = 5000
+
+
+@dataclass
+class GraphContext:
+    """A batch-scoped graph and identifier index.
+
+    Treat the context as read-only for the duration of a batch. ``analyze_account``
+    never mutates it.
+    """
+
+    graph: nx.DiGraph
+    account_devices: dict[str, set[str]] = field(default_factory=dict)
+    device_accounts: dict[str, set[str]] = field(default_factory=dict)
+    max_edge_transactions: int = DEFAULT_MAX_EDGE_TRANSACTIONS
+
+    def account_features(self, account_id: str) -> dict[str, Any]:
+        """Diagnostic topology features for one account (not used for scoring)."""
+        if account_id not in self.graph:
+            return {
+                "in_degree": 0,
+                "out_degree": 0,
+                "in_transactions": 0,
+                "out_transactions": 0,
+                "unique_senders": 0,
+                "unique_receivers": 0,
+                "in_repeat_ratio": 0.0,
+                "out_repeat_ratio": 0.0,
+                "shared_devices": 0,
+                "shared_device_accounts": 0,
+            }
+        in_edges = list(self.graph.in_edges(account_id, data=True))
+        out_edges = list(self.graph.out_edges(account_id, data=True))
+        in_tx = sum(int(data.get("count", 0)) for _, _, data in in_edges)
+        out_tx = sum(int(data.get("count", 0)) for _, _, data in out_edges)
+        devices = self.account_devices.get(account_id, set())
+        shared_accounts: set[str] = set()
+        for device in devices:
+            shared_accounts.update(self.device_accounts.get(device, set()))
+        shared_accounts.discard(account_id)
+        return {
+            "in_degree": len(in_edges),
+            "out_degree": len(out_edges),
+            "in_transactions": in_tx,
+            "out_transactions": out_tx,
+            "unique_senders": len(in_edges),
+            "unique_receivers": len(out_edges),
+            "in_repeat_ratio": round(1.0 - (len(in_edges) / in_tx), 4) if in_tx else 0.0,
+            "out_repeat_ratio": round(1.0 - (len(out_edges) / out_tx), 4) if out_tx else 0.0,
+            "shared_devices": len(devices),
+            "shared_device_accounts": len(shared_accounts),
+        }
 
 
 @dataclass
@@ -37,41 +97,105 @@ class FinancialGraphEngine:
     def __init__(self):
         self.G = nx.DiGraph()
 
-    def build_graph(self, df: pd.DataFrame) -> nx.DiGraph:
-        self.G.clear()
-        if df.empty:
-            return self.G
-
-        for _, row in df.iterrows():
-            u = str(row["sender_account_id"])
-            v = str(row["receiver_account_id"])
-            amt = float(row.get("amount", 0.0))
-            tx_id = str(row.get("transaction_id", ""))
-            ts = str(row.get("timestamp", ""))
-            dev = str(row.get("device_id", ""))
-
-            if self.G.has_edge(u, v):
-                self.G[u][v]["weight"] += amt
-                self.G[u][v]["count"] += 1
-                self.G[u][v]["transactions"].append({"id": tx_id, "amount": amt, "ts": ts, "device": dev})
-            else:
-                self.G.add_edge(
-                    u, v,
-                    weight=amt,
-                    count=1,
-                    transactions=[{"id": tx_id, "amount": amt, "ts": ts, "device": dev}]
-                )
+    def build_graph(
+        self,
+        df: pd.DataFrame,
+        max_edge_transactions: int = DEFAULT_MAX_EDGE_TRANSACTIONS,
+    ) -> nx.DiGraph:
+        self.G = self._build_graph(df, max_edge_transactions)
         return self.G
 
-    def analyze_account(self, account_id: str, df: Optional[pd.DataFrame] = None) -> GraphEvidence:
-        if df is not None:
-            self.build_graph(df)
+    @staticmethod
+    def _build_graph(
+        df: pd.DataFrame,
+        max_edge_transactions: int = DEFAULT_MAX_EDGE_TRANSACTIONS,
+    ) -> nx.DiGraph:
+        """Build a fresh graph. Never aliases ``self.G``.
 
-        if not self.G.has_node(account_id):
+        A batch context must own its graph: if it shared ``self.G``, building the
+        next window's context would silently overwrite the previous window and
+        every account in the earlier window would score zero.
+        """
+        graph = nx.DiGraph()
+        if df is None or df.empty:
+            return graph
+
+        required = {"sender_account_id", "receiver_account_id"}
+        missing = required.difference(df.columns)
+        if missing:
+            raise ValueError(f"DataFrame is missing graph columns: {sorted(missing)}")
+
+        for row in df.itertuples(index=False):
+            u = str(getattr(row, "sender_account_id"))
+            v = str(getattr(row, "receiver_account_id"))
+            amt = float(getattr(row, "amount", 0.0) or 0.0)
+            tx_id = str(getattr(row, "transaction_id", "") or "")
+            ts = str(getattr(row, "timestamp", "") or "")
+            dev = str(getattr(row, "device_id", "") or "")
+
+            if graph.has_edge(u, v):
+                edge = graph[u][v]
+                edge["weight"] += amt
+                edge["count"] += 1
+                if len(edge["transactions"]) < max_edge_transactions:
+                    edge["transactions"].append(
+                        {"id": tx_id, "amount": amt, "ts": ts, "device": dev}
+                    )
+            else:
+                graph.add_edge(
+                    u,
+                    v,
+                    weight=amt,
+                    count=1,
+                    transactions=[{"id": tx_id, "amount": amt, "ts": ts, "device": dev}],
+                )
+        return graph
+
+    def build_context(
+        self,
+        df: pd.DataFrame,
+        max_edge_transactions: int = DEFAULT_MAX_EDGE_TRANSACTIONS,
+    ) -> GraphContext:
+        """Build an independent graph and identifier index once for a batch."""
+        graph = self._build_graph(df, max_edge_transactions)
+        account_devices: dict[str, set[str]] = {}
+        device_accounts: dict[str, set[str]] = {}
+        if df is not None and not df.empty and "device_id" in df.columns:
+            subset = df[["sender_account_id", "device_id"]].dropna()
+            for account, device in subset.itertuples(index=False):
+                account = str(account)
+                device = str(device)
+                if not device:
+                    continue
+                account_devices.setdefault(account, set()).add(device)
+                device_accounts.setdefault(device, set()).add(account)
+        return GraphContext(
+            graph=graph,
+            account_devices=account_devices,
+            device_accounts=device_accounts,
+            max_edge_transactions=max_edge_transactions,
+        )
+
+    def analyze_account(
+        self,
+        account_id: str,
+        df: Optional[pd.DataFrame] = None,
+        context: Optional[GraphContext] = None,
+    ) -> GraphEvidence:
+        if context is None:
+            if df is not None:
+                self.build_graph(df)
+            graph = self.G
+            shared_dev_accs = self._shared_device_accounts_from_df(account_id, df)
+        else:
+            graph = context.graph
+            shared_dev_accs = self._shared_device_accounts_from_context(account_id, context)
+
+        if not graph.has_node(account_id):
             return GraphEvidence(account_id=account_id)
 
-        in_deg = self.G.in_degree(account_id)
-        out_deg = self.G.out_degree(account_id)
+        in_deg = graph.in_degree(account_id)
+        out_deg = graph.out_degree(account_id)
 
         detected = []
         evidence_items = []
@@ -143,12 +267,23 @@ class FinancialGraphEngine:
         # Pattern 4: Circular Fund Routing / Cycles (A -> B -> ... -> A)
         cycles = []
         try:
-            def _find_target_cycles(target: str, max_len: int = 5, max_count: int = 3):
+            def _find_target_cycles(
+                target: str,
+                max_len: int = 5,
+                max_count: int = 3,
+                work_budget: int = DEFAULT_CYCLE_WORK_BUDGET,
+            ):
                 found = []
+                expansions = 0
+
                 def _dfs(curr, path, visited):
+                    nonlocal expansions
                     if len(path) > max_len or len(found) >= max_count:
                         return
-                    for neighbor in self.G.successors(curr):
+                    for neighbor in graph.successors(curr):
+                        if expansions >= work_budget:
+                            return
+                        expansions += 1
                         if neighbor == target and len(path) >= 2:
                             found.append(list(path))
                             if len(found) >= max_count:
@@ -161,6 +296,7 @@ class FinancialGraphEngine:
                             visited.remove(neighbor)
                             if len(found) >= max_count:
                                 return
+
                 _dfs(target, [target], {target})
                 return found
 
@@ -189,13 +325,7 @@ class FinancialGraphEngine:
             ))
 
         # Pattern 5: Shared Device Clustered Accounts
-        shared_dev_accs = set()
-        if df is not None and "device_id" in df.columns:
-            acc_devices = set(df[df["sender_account_id"] == account_id]["device_id"].dropna())
-            if acc_devices:
-                correlated = df[df["device_id"].isin(acc_devices) & (df["sender_account_id"] != account_id)]
-                shared_dev_accs = set(correlated["sender_account_id"].unique())
-
+        shared_dev_accs = set(shared_dev_accs)
         if shared_dev_accs:
             detected.append({
                 "pattern": "SHARED_DEVICE_ASSOCIATION",
@@ -231,3 +361,27 @@ class FinancialGraphEngine:
             shared_device_accounts=list(shared_dev_accs),
             confidence=0.94,
         )
+
+    @staticmethod
+    def _shared_device_accounts_from_df(
+        account_id: str,
+        df: Optional[pd.DataFrame],
+    ) -> set[str]:
+        if df is None or "device_id" not in df.columns:
+            return set()
+        acc_devices = set(df[df["sender_account_id"] == account_id]["device_id"].dropna())
+        if not acc_devices:
+            return set()
+        correlated = df[df["device_id"].isin(acc_devices) & (df["sender_account_id"] != account_id)]
+        return set(correlated["sender_account_id"].unique())
+
+    @staticmethod
+    def _shared_device_accounts_from_context(
+        account_id: str,
+        context: GraphContext,
+    ) -> set[str]:
+        shared: set[str] = set()
+        for device in context.account_devices.get(account_id, set()):
+            shared.update(context.device_accounts.get(device, set()))
+        shared.discard(account_id)
+        return shared

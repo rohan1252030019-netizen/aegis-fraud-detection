@@ -25,6 +25,7 @@ VERIFIED REPORT ARTIFACT
 from __future__ import annotations
 import asyncio
 import time
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Callable, Optional
 import pandas as pd
@@ -42,11 +43,29 @@ from ml.llm.client import OllamaIntelligenceClient
 from ml.pipeline_stages import validate_stage_order
 
 
+@dataclass
+class PipelineContext:
+    """Batch-scoped state shared by every account investigation.
+
+    Building this once removes the per-account preprocessing pass, graph build
+    and ledger index rebuild. The context is read-only during a batch.
+    """
+
+    clean_df: pd.DataFrame
+    quality_report: PreprocessingReport
+    graph_context: Any
+    verification_context: Any
+    account_count: int
+    preprocessing_ms: float = 0.0
+    graph_build_ms: float = 0.0
+    verification_index_ms: float = 0.0
+
+
 class AegisPipelineOrchestrator:
-    def __init__(self):
+    def __init__(self, behavioral_detector: Optional[BehavioralAnomalyDetector] = None):
         self.preprocessor = DataQualityPipeline()
         self.temporal_engine = TemporalAnalysisEngine()
-        self.behavioral_detector = BehavioralAnomalyDetector()
+        self.behavioral_detector = behavioral_detector or BehavioralAnomalyDetector()
         self.graph_engine = FinancialGraphEngine()
         self.fusion_engine = EvidenceFusionEngine()
         self.shap_engine = SHAPExplainabilityEngine(self.behavioral_detector)
@@ -54,12 +73,45 @@ class AegisPipelineOrchestrator:
         self.threat_memory = ThreatMemoryStore()
         self.ollama_client = OllamaIntelligenceClient()
 
+    def build_context(self, df: pd.DataFrame) -> PipelineContext:
+        """Preprocess, build the graph and build the ledger index once."""
+        t0 = time.monotonic()
+        clean_df, quality_report = self.preprocessor.process(df)
+        preprocessing_ms = round((time.monotonic() - t0) * 1000, 2)
+
+        t0 = time.monotonic()
+        graph_context = self.graph_engine.build_context(clean_df)
+        graph_build_ms = round((time.monotonic() - t0) * 1000, 2)
+
+        t0 = time.monotonic()
+        verification_context = self.verifier.build_context(clean_df)
+        verification_index_ms = round((time.monotonic() - t0) * 1000, 2)
+
+        account_count = int(
+            len(
+                set(clean_df["sender_account_id"].astype(str)).union(
+                    set(clean_df["receiver_account_id"].astype(str))
+                )
+            )
+        ) if not clean_df.empty else 0
+        return PipelineContext(
+            clean_df=clean_df,
+            quality_report=quality_report,
+            graph_context=graph_context,
+            verification_context=verification_context,
+            account_count=account_count,
+            preprocessing_ms=preprocessing_ms,
+            graph_build_ms=graph_build_ms,
+            verification_index_ms=verification_index_ms,
+        )
+
     def run_account_investigation(
         self,
         account_id: str,
         df: pd.DataFrame,
         progress_callback: Any = None,
         cancellation_check: Any = None,
+        context: Optional[PipelineContext] = None,
     ) -> dict[str, Any]:
         """
         Runs the complete, multi-layer verified detection pipeline for an account.
@@ -84,8 +136,18 @@ class AegisPipelineOrchestrator:
         _notify("PREPROCESSING", "RUNNING", {"label": "Running Preprocessing & Data Validation...", "input_count": len(df)})
         t0 = time.monotonic()
         t_start_iso = datetime.now(timezone.utc).isoformat()
-        clean_df, quality_report = self.preprocessor.process(df)
-        dur_prep = round((time.monotonic() - t0) * 1000, 2)
+        if context is not None:
+            clean_df = context.clean_df
+            quality_report = context.quality_report
+            # The batch preprocessing pass is shared; report its amortised cost.
+            dur_prep = round(
+                context.preprocessing_ms / max(1, context.account_count), 2
+            )
+            shared_preprocessing = True
+        else:
+            clean_df, quality_report = self.preprocessor.process(df)
+            dur_prep = round((time.monotonic() - t0) * 1000, 2)
+            shared_preprocessing = False
         t_end_iso = datetime.now(timezone.utc).isoformat()
         prep_meta = {
             "stage": "PREPROCESSING",
@@ -97,6 +159,7 @@ class AegisPipelineOrchestrator:
             "output_count": len(clean_df),
             "error": None,
             "quality_score": quality_report.quality_score,
+            "shared_batch_context": shared_preprocessing,
         }
         trace.append(prep_meta)
         _notify("PREPROCESSING", "COMPLETED", prep_meta)
@@ -183,7 +246,11 @@ class AegisPipelineOrchestrator:
         _notify("GRAPH_CORRELATION", "RUNNING", {"label": "Running Graph Correlation & Topology Analysis...", "input_count": len(clean_df)})
         t0 = time.monotonic()
         t_start_iso = datetime.now(timezone.utc).isoformat()
-        graph_evidence = self.graph_engine.analyze_account(account_id, clean_df)
+        graph_evidence = self.graph_engine.analyze_account(
+            account_id,
+            clean_df,
+            context=context.graph_context if context is not None else None,
+        )
         dur_graph = round((time.monotonic() - t0) * 1000, 2)
         t_end_iso = datetime.now(timezone.utc).isoformat()
         graph_meta = {
@@ -197,6 +264,7 @@ class AegisPipelineOrchestrator:
             "error": None,
             "score": graph_evidence.network_risk_score,
             "cycles_found": len(graph_evidence.cycles_detected),
+            "shared_batch_context": context is not None,
         }
         trace.append(graph_meta)
         _notify("GRAPH_CORRELATION", "COMPLETED", graph_meta)
@@ -235,7 +303,17 @@ class AegisPipelineOrchestrator:
         _notify("FORMAL_VERIFICATION", "RUNNING", {"label": "Executing Formal Decision Verification...", "input_count": len(all_evidence)})
         t0 = time.monotonic()
         t_start_iso = datetime.now(timezone.utc).isoformat()
-        verif_report = self.verifier.verify_evidence(account_id, all_evidence, clean_df)
+        verif_report = self.verifier.verify_evidence(
+            account_id,
+            all_evidence,
+            clean_df,
+            tx_map=(
+                context.verification_context.tx_map if context is not None else None
+            ),
+            valid_accounts=(
+                context.verification_context.valid_accounts if context is not None else None
+            ),
+        )
         dur_verif = round((time.monotonic() - t0) * 1000, 2)
         t_end_iso = datetime.now(timezone.utc).isoformat()
         verif_meta = {
@@ -332,14 +410,21 @@ class AegisPipelineOrchestrator:
         )
 
         # Step 10b: Verify the LLM narrative against the ledger, then gate the dossier.
-        valid_accounts = set(clean_df["sender_account_id"].astype(str)).union(
-            set(clean_df["receiver_account_id"].astype(str))
+        valid_accounts = (
+            context.verification_context.valid_accounts
+            if context is not None
+            else set(clean_df["sender_account_id"].astype(str)).union(
+                set(clean_df["receiver_account_id"].astype(str))
+            )
         )
         narrative_check = self.verifier.verify_llm_claims(
             llm_text=brief.get("narrative", ""),
             df=clean_df,
             valid_accounts=valid_accounts,
             account_id=account_id,
+            tx_map=(
+                context.verification_context.tx_map if context is not None else None
+            ),
         )
         brief["verification"] = narrative_check
         brief["is_grounded"] = narrative_check["is_grounded"]
@@ -403,6 +488,11 @@ class AegisPipelineOrchestrator:
                 "fan_out": graph_evidence.fan_out_degree,
                 "cycles": graph_evidence.cycles_detected,
                 "shared_device_accounts": graph_evidence.shared_device_accounts,
+                "features": (
+                    context.graph_context.account_features(account_id)
+                    if context is not None
+                    else {}
+                ),
             },
             "explainability": explanation.to_dict(),
             "formal_verification": verif_report.to_dict(),
@@ -412,6 +502,15 @@ class AegisPipelineOrchestrator:
             "investigation_brief": brief,
             "data_quality": quality_report.to_dict(),
             "pipeline_trace": trace,
+            "pipeline_context": {
+                "shared": context is not None,
+                "batch_preprocessing_ms": context.preprocessing_ms if context else None,
+                "batch_graph_build_ms": context.graph_build_ms if context else None,
+                "batch_verification_index_ms": (
+                    context.verification_index_ms if context else None
+                ),
+                "batch_account_count": context.account_count if context else None,
+            },
             "total_execution_ms": dur_total,
         }
 

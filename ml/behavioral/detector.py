@@ -196,6 +196,65 @@ class BehavioralAnomalyDetector:
             "metadata": str(self.meta_path),
         }
 
+    def fit_in_memory(
+        self,
+        df: pd.DataFrame,
+        dataset_name: str = "eval_train_window",
+    ) -> dict[str, Any]:
+        """Fit an evaluation-only Isolation Forest without writing artifacts.
+
+        This exists so an out-of-time evaluation can refit the unsupervised
+        model on the training window without mutating the deployed B4 artifact.
+        The fitted object is intentionally not persisted and must never be used
+        by the serving path.
+        """
+        accounts = sorted(
+            set(df["sender_account_id"].astype(str)).union(
+                set(df["receiver_account_id"].astype(str))
+            )
+        )
+        if len(accounts) < 10:
+            return {
+                "status": "SKIPPED",
+                "reason": "Need at least 10 accounts to fit Isolation Forest",
+            }
+        features = [self.extract_features(acc, df) for acc in accounts]
+        matrix = np.asarray(
+            [[row[name] for name in BEHAVIORAL_FEATURES] for row in features],
+            dtype=float,
+        )
+        model = IsolationForest(
+            n_estimators=100,
+            contamination=0.15,
+            random_state=42,
+            n_jobs=-1,
+        )
+        model.fit(matrix)
+        self.model = model
+        self.is_trained = True
+        self.model_status = "EVAL_TRAINED_IN_MEMORY"
+        self.degraded = False
+        self.degraded_reason = ""
+        self.provenance = {
+            "status": "EVAL_TRAINED_IN_MEMORY",
+            "artifact_path": None,
+            "sha256": None,
+            "degraded": False,
+            "reason": "Evaluation-only in-memory fit; not persisted and not served.",
+            "metadata": {
+                "dataset_name": dataset_name,
+                "samples": len(accounts),
+                "features": BEHAVIORAL_FEATURES,
+                "contamination": 0.15,
+                "n_estimators": 100,
+            },
+        }
+        return {
+            "status": "FIT_IN_MEMORY",
+            "samples": len(accounts),
+            "features": BEHAVIORAL_FEATURES,
+        }
+
     def assess_account(self, account_id: str, df: pd.DataFrame) -> BehavioralEvidence:
         feat_dict = self.extract_features(account_id, df)
         vector = np.array([[feat_dict[f] for f in BEHAVIORAL_FEATURES]])
