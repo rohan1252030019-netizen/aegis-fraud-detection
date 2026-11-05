@@ -1,0 +1,138 @@
+{
+  "name": "AEGIS weighted evidence fusion",
+  "type": "fixed_weight_formula",
+  "weights": {
+    "temporal": 0.25,
+    "behavioral": 0.25,
+    "graph": 0.3,
+    "historical": 0.1,
+    "contextual": 0.1
+  },
+  "learned_parameters": false,
+  "fit_window": "train",
+  "data_sha256": "0e79ffa4fed2cdf61f43a597d0d6f2f20fea7cca7b05b5570fb3a5bbf5064277",
+  "seed": 20260201,
+  "validation_metrics": {
+    "n": 900,
+    "positives": 228,
+    "AP": 0.881631,
+    "precision_at_recall": {
+      "50%": {
+        "target_recall": 0.5,
+        "achieved_recall": 0.5,
+        "precision": 1.0,
+        "alerts": 114,
+        "tp": 114,
+        "fp": 0,
+        "precision_wilson_95": [
+          0.967401,
+          1.0
+        ]
+      },
+      "80%": {
+        "target_recall": 0.8,
+        "achieved_recall": 0.802632,
+        "precision": 0.672794,
+        "alerts": 272,
+        "tp": 183,
+        "fp": 89,
+        "precision_wilson_95": [
+          0.614966,
+          0.725809
+        ]
+      }
+    },
+    "recall_at_precision": {
+      "90%": {
+        "target_precision": 0.9,
+        "achieved_precision": 0.921466,
+        "recall": 0.77193,
+        "alerts": 191,
+        "tp": 176,
+        "fp": 15,
+        "recall_wilson_95": [
+          0.713226,
+          0.821622
+        ]
+      },
+      "95%": {
+        "target_precision": 0.95,
+        "achieved_precision": 0.951087,
+        "recall": 0.767544,
+        "alerts": 184,
+        "tp": 175,
+        "fp": 9,
+        "recall_wilson_95": [
+          0.708559,
+          0.817663
+        ]
+      },
+      "99%": {
+        "target_precision": 0.99,
+        "achieved_precision": 0.994048,
+        "recall": 0.732456,
+        "alerts": 168,
+        "tp": 167,
+        "fp": 1,
+        "recall_wilson_95": [
+          0.671492,
+          0.785717
+        ]
+      }
+    },
+    "alert_budget_metrics": {
+      "25%": {
+        "budget": 0.25,
+        "alerts": 225,
+        "tp": 176,
+        "fp": 49,
+        "precision": 0.782222,
+        "precision_wilson_95": [
+          0.7238,
+          0.831169
+        ],
+        "recall": 0.77193,
+        "recall_wilson_95": [
+          0.713226,
+          0.821622
+        ],
+        "expected_precision_at_matched_prevalence": 0.25
+      },
+      "5%": {
+        "budget": 0.05,
+        "alerts": 45,
+        "tp": 45,
+        "fp": 0,
+        "precision": 1.0,
+        "precision_wilson_95": [
+          0.921348,
+          1.0
+        ],
+        "recall": 0.197368,
+        "recall_wilson_95": [
+          0.150905,
+          0.253861
+        ],
+        "expected_precision_at_matched_prevalence": 0.05
+      },
+      "1%": {
+        "budget": 0.01,
+        "alerts": 9,
+        "tp": 9,
+        "fp": 0,
+        "precision": 1.0,
+        "precision_wilson_95": [
+          0.700855,
+          1.0
+        ],
+        "recall": 0.039474,
+        "recall_wilson_95": [
+          0.020904,
+          0.073305
+        ],
+        "expected_precision_at_matched_prevalence": 0.01
+      }
+    }
+  },
+  "created_at": "2026-11-05 18:57:27 UTC"
+}

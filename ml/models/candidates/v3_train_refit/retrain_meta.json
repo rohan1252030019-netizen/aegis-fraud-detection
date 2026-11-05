@@ -1,0 +1,579 @@
+{
+  "candidate": "v3_train_refit",
+  "candidate_directory": "C:\\Users\\ADMIN\\Documents\\EDI PROJECT\\aegis\\ml\\models\\candidates\\v3_train_refit",
+  "created_at": "2026-11-05 18:57:27 UTC",
+  "promoted": false,
+  "promotion_status": "not promoted",
+  "seed": 20260201,
+  "data_sha256": "0e79ffa4fed2cdf61f43a597d0d6f2f20fea7cca7b05b5570fb3a5bbf5064277",
+  "git": {
+    "commit": "dc154f5b4d2dc0f17bd9017833bc3b22672def62",
+    "dirty_tracked_files": true
+  },
+  "machine": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "machine": "AMD64",
+    "processor": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+    "cpu_count": 12,
+    "memory_gb": 16.87,
+    "versions": {
+      "python": "3.13.14",
+      "numpy": "2.5.1",
+      "pandas": "3.0.3",
+      "scikit-learn": "1.9.0",
+      "xgboost": "3.4.1",
+      "networkx": "3.6.1"
+    }
+  },
+  "split": {
+    "generator": "v3",
+    "accounts": 900,
+    "mules": 228,
+    "train_accounts": 900,
+    "validation_accounts": 900,
+    "unseen_archetype": "structuring_no_topology"
+  },
+  "params": {
+    "behavioral": {
+      "model": "IsolationForest",
+      "features": [
+        "tx_count",
+        "avg_amount",
+        "amount_std",
+        "send_recv_ratio",
+        "unique_counterparties",
+        "tx_velocity_per_day",
+        "max_amount_ratio",
+        "weekend_tx_ratio"
+      ],
+      "n_estimators": 100,
+      "contamination": 0.15,
+      "random_state": 42,
+      "n_jobs": -1
+    },
+    "fusion": {
+      "temporal": 0.25,
+      "behavioral": 0.25,
+      "graph": 0.3,
+      "historical": 0.1,
+      "contextual": 0.1
+    }
+  },
+  "validation_comparison": {
+    "window": "validation",
+    "behavioral": {
+      "deployed": {
+        "n": 900,
+        "positives": 228,
+        "AP": 0.551656,
+        "precision_at_recall": {
+          "50%": {
+            "target_recall": 0.5,
+            "achieved_recall": 0.5,
+            "precision": 0.651429,
+            "alerts": 175,
+            "tp": 114,
+            "fp": 61,
+            "precision_wilson_95": [
+              0.578262,
+              0.71809
+            ]
+          },
+          "80%": {
+            "target_recall": 0.8,
+            "achieved_recall": 0.802632,
+            "precision": 0.218638,
+            "alerts": 837,
+            "tp": 183,
+            "fp": 654,
+            "precision_wilson_95": [
+              0.191957,
+              0.24789
+            ]
+          }
+        },
+        "recall_at_precision": {
+          "90%": {
+            "target_precision": 0.9,
+            "achieved_precision": 1.0,
+            "recall": 0.030702,
+            "alerts": 7,
+            "tp": 7,
+            "fp": 0,
+            "recall_wilson_95": [
+              0.01495,
+              0.062005
+            ]
+          },
+          "95%": {
+            "target_precision": 0.95,
+            "achieved_precision": 1.0,
+            "recall": 0.030702,
+            "alerts": 7,
+            "tp": 7,
+            "fp": 0,
+            "recall_wilson_95": [
+              0.01495,
+              0.062005
+            ]
+          },
+          "99%": {
+            "target_precision": 0.99,
+            "achieved_precision": 1.0,
+            "recall": 0.030702,
+            "alerts": 7,
+            "tp": 7,
+            "fp": 0,
+            "recall_wilson_95": [
+              0.01495,
+              0.062005
+            ]
+          }
+        },
+        "alert_budget_metrics": {
+          "25%": {
+            "budget": 0.25,
+            "alerts": 225,
+            "tp": 155,
+            "fp": 70,
+            "precision": 0.688889,
+            "precision_wilson_95": [
+              0.625653,
+              0.745783
+            ],
+            "recall": 0.679825,
+            "recall_wilson_95": [
+              0.616717,
+              0.736973
+            ],
+            "expected_precision_at_matched_prevalence": 0.25
+          },
+          "5%": {
+            "budget": 0.05,
+            "alerts": 45,
+            "tp": 24,
+            "fp": 21,
+            "precision": 0.533333,
+            "precision_wilson_95": [
+              0.390775,
+              0.670649
+            ],
+            "recall": 0.105263,
+            "recall_wilson_95": [
+              0.071762,
+              0.151845
+            ],
+            "expected_precision_at_matched_prevalence": 0.05
+          },
+          "1%": {
+            "budget": 0.01,
+            "alerts": 9,
+            "tp": 7,
+            "fp": 2,
+            "precision": 0.777778,
+            "precision_wilson_95": [
+              0.452589,
+              0.936775
+            ],
+            "recall": 0.030702,
+            "recall_wilson_95": [
+              0.01495,
+              0.062005
+            ],
+            "expected_precision_at_matched_prevalence": 0.01
+          }
+        }
+      },
+      "refit": {
+        "n": 900,
+        "positives": 228,
+        "AP": 0.490057,
+        "precision_at_recall": {
+          "50%": {
+            "target_recall": 0.5,
+            "achieved_recall": 0.5,
+            "precision": 0.520548,
+            "alerts": 219,
+            "tp": 114,
+            "fp": 105,
+            "precision_wilson_95": [
+              0.4546,
+              0.585787
+            ]
+          },
+          "80%": {
+            "target_recall": 0.8,
+            "achieved_recall": 0.802632,
+            "precision": 0.491935,
+            "alerts": 372,
+            "tp": 183,
+            "fp": 189,
+            "precision_wilson_95": [
+              0.441475,
+              0.542561
+            ]
+          }
+        },
+        "recall_at_precision": {
+          "90%": {
+            "target_precision": 0.9,
+            "achieved_precision": null,
+            "recall": null,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "recall_wilson_95": [
+              null,
+              null
+            ]
+          },
+          "95%": {
+            "target_precision": 0.95,
+            "achieved_precision": null,
+            "recall": null,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "recall_wilson_95": [
+              null,
+              null
+            ]
+          },
+          "99%": {
+            "target_precision": 0.99,
+            "achieved_precision": null,
+            "recall": null,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "recall_wilson_95": [
+              null,
+              null
+            ]
+          }
+        },
+        "alert_budget_metrics": {
+          "25%": {
+            "budget": 0.25,
+            "alerts": 225,
+            "tp": 119,
+            "fp": 106,
+            "precision": 0.528889,
+            "precision_wilson_95": [
+              0.463729,
+              0.593079
+            ],
+            "recall": 0.52193,
+            "recall_wilson_95": [
+              0.457266,
+              0.585867
+            ],
+            "expected_precision_at_matched_prevalence": 0.25
+          },
+          "5%": {
+            "budget": 0.05,
+            "alerts": 45,
+            "tp": 1,
+            "fp": 44,
+            "precision": 0.022222,
+            "precision_wilson_95": [
+              0.003934,
+              0.115667
+            ],
+            "recall": 0.004386,
+            "recall_wilson_95": [
+              0.000775,
+              0.024421
+            ],
+            "expected_precision_at_matched_prevalence": 0.05
+          },
+          "1%": {
+            "budget": 0.01,
+            "alerts": 9,
+            "tp": 0,
+            "fp": 9,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.299145
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.016569
+            ],
+            "expected_precision_at_matched_prevalence": 0.01
+          }
+        }
+      },
+      "ap_delta": -0.061599
+    },
+    "fusion": {
+      "deployed": {
+        "n": 900,
+        "positives": 228,
+        "AP": 0.885217,
+        "precision_at_recall": {
+          "50%": {
+            "target_recall": 0.5,
+            "achieved_recall": 0.5,
+            "precision": 1.0,
+            "alerts": 114,
+            "tp": 114,
+            "fp": 0,
+            "precision_wilson_95": [
+              0.967401,
+              1.0
+            ]
+          },
+          "80%": {
+            "target_recall": 0.8,
+            "achieved_recall": 0.802632,
+            "precision": 0.828054,
+            "alerts": 221,
+            "tp": 183,
+            "fp": 38,
+            "precision_wilson_95": [
+              0.772811,
+              0.872088
+            ]
+          }
+        },
+        "recall_at_precision": {
+          "90%": {
+            "target_precision": 0.9,
+            "achieved_precision": 0.916667,
+            "recall": 0.77193,
+            "alerts": 192,
+            "tp": 176,
+            "fp": 16,
+            "recall_wilson_95": [
+              0.713226,
+              0.821622
+            ]
+          },
+          "95%": {
+            "target_precision": 0.95,
+            "achieved_precision": 0.977654,
+            "recall": 0.767544,
+            "alerts": 179,
+            "tp": 175,
+            "fp": 4,
+            "recall_wilson_95": [
+              0.708559,
+              0.817663
+            ]
+          },
+          "99%": {
+            "target_precision": 0.99,
+            "achieved_precision": 0.993671,
+            "recall": 0.688596,
+            "alerts": 158,
+            "tp": 157,
+            "fp": 1,
+            "recall_wilson_95": [
+              0.625783,
+              0.74516
+            ]
+          }
+        },
+        "alert_budget_metrics": {
+          "25%": {
+            "budget": 0.25,
+            "alerts": 225,
+            "tp": 183,
+            "fp": 42,
+            "precision": 0.813333,
+            "precision_wilson_95": [
+              0.757317,
+              0.85883
+            ],
+            "recall": 0.802632,
+            "recall_wilson_95": [
+              0.746139,
+              0.849095
+            ],
+            "expected_precision_at_matched_prevalence": 0.25
+          },
+          "5%": {
+            "budget": 0.05,
+            "alerts": 45,
+            "tp": 45,
+            "fp": 0,
+            "precision": 1.0,
+            "precision_wilson_95": [
+              0.921348,
+              1.0
+            ],
+            "recall": 0.197368,
+            "recall_wilson_95": [
+              0.150905,
+              0.253861
+            ],
+            "expected_precision_at_matched_prevalence": 0.05
+          },
+          "1%": {
+            "budget": 0.01,
+            "alerts": 9,
+            "tp": 9,
+            "fp": 0,
+            "precision": 1.0,
+            "precision_wilson_95": [
+              0.700855,
+              1.0
+            ],
+            "recall": 0.039474,
+            "recall_wilson_95": [
+              0.020904,
+              0.073305
+            ],
+            "expected_precision_at_matched_prevalence": 0.01
+          }
+        }
+      },
+      "refit": {
+        "n": 900,
+        "positives": 228,
+        "AP": 0.881631,
+        "precision_at_recall": {
+          "50%": {
+            "target_recall": 0.5,
+            "achieved_recall": 0.5,
+            "precision": 1.0,
+            "alerts": 114,
+            "tp": 114,
+            "fp": 0,
+            "precision_wilson_95": [
+              0.967401,
+              1.0
+            ]
+          },
+          "80%": {
+            "target_recall": 0.8,
+            "achieved_recall": 0.802632,
+            "precision": 0.672794,
+            "alerts": 272,
+            "tp": 183,
+            "fp": 89,
+            "precision_wilson_95": [
+              0.614966,
+              0.725809
+            ]
+          }
+        },
+        "recall_at_precision": {
+          "90%": {
+            "target_precision": 0.9,
+            "achieved_precision": 0.921466,
+            "recall": 0.77193,
+            "alerts": 191,
+            "tp": 176,
+            "fp": 15,
+            "recall_wilson_95": [
+              0.713226,
+              0.821622
+            ]
+          },
+          "95%": {
+            "target_precision": 0.95,
+            "achieved_precision": 0.951087,
+            "recall": 0.767544,
+            "alerts": 184,
+            "tp": 175,
+            "fp": 9,
+            "recall_wilson_95": [
+              0.708559,
+              0.817663
+            ]
+          },
+          "99%": {
+            "target_precision": 0.99,
+            "achieved_precision": 0.994048,
+            "recall": 0.732456,
+            "alerts": 168,
+            "tp": 167,
+            "fp": 1,
+            "recall_wilson_95": [
+              0.671492,
+              0.785717
+            ]
+          }
+        },
+        "alert_budget_metrics": {
+          "25%": {
+            "budget": 0.25,
+            "alerts": 225,
+            "tp": 176,
+            "fp": 49,
+            "precision": 0.782222,
+            "precision_wilson_95": [
+              0.7238,
+              0.831169
+            ],
+            "recall": 0.77193,
+            "recall_wilson_95": [
+              0.713226,
+              0.821622
+            ],
+            "expected_precision_at_matched_prevalence": 0.25
+          },
+          "5%": {
+            "budget": 0.05,
+            "alerts": 45,
+            "tp": 45,
+            "fp": 0,
+            "precision": 1.0,
+            "precision_wilson_95": [
+              0.921348,
+              1.0
+            ],
+            "recall": 0.197368,
+            "recall_wilson_95": [
+              0.150905,
+              0.253861
+            ],
+            "expected_precision_at_matched_prevalence": 0.05
+          },
+          "1%": {
+            "budget": 0.01,
+            "alerts": 9,
+            "tp": 9,
+            "fp": 0,
+            "precision": 1.0,
+            "precision_wilson_95": [
+              0.700855,
+              1.0
+            ],
+            "recall": 0.039474,
+            "recall_wilson_95": [
+              0.020904,
+              0.073305
+            ],
+            "expected_precision_at_matched_prevalence": 0.01
+          }
+        }
+      },
+      "ap_delta": -0.003586
+    },
+    "note": "Validation only. No test window was read by this script."
+  },
+  "artifacts": {
+    "behavioral_model": {
+      "path": "C:\\Users\\ADMIN\\Documents\\EDI PROJECT\\aegis\\ml\\models\\candidates\\v3_train_refit\\isolation_forest.joblib",
+      "sha256": "9f82d842a88cd72c776c8f5062cd6e2ab3dbbdae689ff519e7af2618bfb925c8"
+    },
+    "behavioral_manifest": {
+      "path": "C:\\Users\\ADMIN\\Documents\\EDI PROJECT\\aegis\\ml\\models\\candidates\\v3_train_refit\\isolation_forest_meta.json",
+      "sha256": "8ff2b974a4283bf0b10c6618b0bcea49ecb4346924f1f2eba196cf1f94f34f08"
+    },
+    "fusion_spec": {
+      "path": "C:\\Users\\ADMIN\\Documents\\EDI PROJECT\\aegis\\ml\\models\\candidates\\v3_train_refit\\fusion_spec.json",
+      "sha256": "370f6c0e22233ddbadf9bf581e575e2a67dc61d8b2963ad1a02ff8ab51c8db3a"
+    },
+    "meta": {
+      "path": "C:\\Users\\ADMIN\\Documents\\EDI PROJECT\\aegis\\ml\\models\\candidates\\v3_train_refit\\retrain_meta.json",
+      "note": "Hash is written to retrain_meta.json.sha256 after this file is final."
+    }
+  },
+  "note": "No artifact was copied to the deployed model directory. Promotion is a separate explicit operation and requires operator approval."
+}

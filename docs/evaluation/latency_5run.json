@@ -1,0 +1,157 @@
+{
+  "generated_at": "2026-11-05 19:00:16 UTC",
+  "accounts": 900,
+  "mules": 228,
+  "seed": 20260201,
+  "repeats": 5,
+  "split_generator": "v3",
+  "machine": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "machine": "AMD64",
+    "processor": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+    "cpu_count": 12,
+    "memory_gb": 16.87,
+    "versions": {
+      "python": "3.13.14",
+      "numpy": "2.5.1",
+      "pandas": "3.0.3",
+      "scikit-learn": "1.9.0",
+      "xgboost": "3.4.1",
+      "networkx": "3.6.1"
+    }
+  },
+  "process_context_before": {
+    "other_processes_running": true,
+    "process_count": 278,
+    "top_processes": [
+      {
+        "pid": 0,
+        "name": "System Idle Process",
+        "cpu_percent": 1065.4
+      },
+      {
+        "pid": 11992,
+        "name": "python.exe",
+        "cpu_percent": 44.1
+      },
+      {
+        "pid": 11880,
+        "name": "Antigravity.exe",
+        "cpu_percent": 38.9
+      },
+      {
+        "pid": 25276,
+        "name": "Antigravity.exe",
+        "cpu_percent": 25.2
+      },
+      {
+        "pid": 23768,
+        "name": "dwm.exe",
+        "cpu_percent": 7.0
+      }
+    ],
+    "note": "A process is counted as active if it used >0.5% CPU over a 1 s sample."
+  },
+  "process_context": {
+    "other_processes_running": true,
+    "process_count": 281,
+    "top_processes": [
+      {
+        "pid": 0,
+        "name": "System Idle Process",
+        "cpu_percent": 1074.8
+      },
+      {
+        "pid": 4476,
+        "name": "svchost.exe",
+        "cpu_percent": 41.4
+      },
+      {
+        "pid": 11992,
+        "name": "python.exe",
+        "cpu_percent": 31.2
+      },
+      {
+        "pid": 4,
+        "name": "System",
+        "cpu_percent": 16.8
+      },
+      {
+        "pid": 9208,
+        "name": "WindowsTerminal.exe",
+        "cpu_percent": 7.5
+      }
+    ],
+    "note": "A process is counted as active if it used >0.5% CPU over a 1 s sample."
+  },
+  "runs": [
+    {
+      "run": 1,
+      "n": 900,
+      "mean": 34.6859,
+      "p50": 33.955,
+      "p95": 49.5135,
+      "p99": 60.9802,
+      "context_build_ms": 382.6058
+    },
+    {
+      "run": 2,
+      "n": 900,
+      "mean": 34.0886,
+      "p50": 34.345,
+      "p95": 47.843,
+      "p99": 55.206,
+      "context_build_ms": 292.3762
+    },
+    {
+      "run": 3,
+      "n": 900,
+      "mean": 35.2889,
+      "p50": 36.14,
+      "p95": 49.8235,
+      "p99": 56.3147,
+      "context_build_ms": 317.4655
+    },
+    {
+      "run": 4,
+      "n": 900,
+      "mean": 32.1539,
+      "p50": 31.78,
+      "p95": 45.2965,
+      "p99": 60.7149,
+      "context_build_ms": 170.1561
+    },
+    {
+      "run": 5,
+      "n": 900,
+      "mean": 32.8748,
+      "p50": 33.79,
+      "p95": 48.329,
+      "p99": 54.3735,
+      "context_build_ms": 373.8874
+    }
+  ],
+  "aggregate": {
+    "mean": {
+      "median": 34.0886,
+      "min": 32.1539,
+      "max": 35.2889
+    },
+    "p50": {
+      "median": 33.955,
+      "min": 31.78,
+      "max": 36.14
+    },
+    "p95": {
+      "median": 48.329,
+      "min": 45.2965,
+      "max": 49.8235
+    },
+    "p99": {
+      "median": 56.3147,
+      "min": 54.3735,
+      "max": 60.9802
+    }
+  },
+  "note": "Median and range across five runs; per-account latencies are inside the orchestrator. No real-time or sub-100 ms claim."
+}

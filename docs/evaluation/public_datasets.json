@@ -1,0 +1,150 @@
+{
+  "ibm_aml_hi_small": {
+    "source": "https://github.com/IBM/AML-Data",
+    "licence": "Community Data License Agreement - Sharing - Version 1.0 (CDLA-Sharing-1.0)",
+    "licence_url": "https://cdla.dev/sharing-1-0/",
+    "notes": "Transaction rows; account truth is participation in a laundering row in the same window.",
+    "graph_featured": true,
+    "files": [
+      {
+        "filename": "HI-Small_Trans.csv",
+        "path": "C:\\Users\\ADMIN\\Documents\\EDI PROJECT\\aegis\\data\\HI-Small_Trans.csv",
+        "present": false,
+        "sha256": null,
+        "bytes": null
+      }
+    ],
+    "present": false,
+    "missing": [
+      "HI-Small_Trans.csv"
+    ],
+    "status": "not run",
+    "reason": "Expected local file(s) are absent. No download was attempted and no result is claimed."
+  },
+  "ibm_aml_hi_medium": {
+    "source": "https://github.com/IBM/AML-Data",
+    "licence": "Community Data License Agreement - Sharing - Version 1.0 (CDLA-Sharing-1.0)",
+    "licence_url": "https://cdla.dev/sharing-1-0/",
+    "notes": "Transaction rows; account truth is participation in a laundering row in the same window.",
+    "graph_featured": true,
+    "files": [
+      {
+        "filename": "HI-Medium_Trans.csv",
+        "path": "C:\\Users\\ADMIN\\Documents\\EDI PROJECT\\aegis\\data\\HI-Medium_Trans.csv",
+        "present": false,
+        "sha256": null,
+        "bytes": null
+      }
+    ],
+    "present": false,
+    "missing": [
+      "HI-Medium_Trans.csv"
+    ],
+    "status": "not run",
+    "reason": "Expected local file(s) are absent. No download was attempted and no result is claimed."
+  },
+  "ibm_aml_li_small": {
+    "source": "https://github.com/IBM/AML-Data",
+    "licence": "Community Data License Agreement - Sharing - Version 1.0 (CDLA-Sharing-1.0)",
+    "licence_url": "https://cdla.dev/sharing-1-0/",
+    "notes": "Transaction rows; account truth is participation in a laundering row in the same window.",
+    "graph_featured": true,
+    "files": [
+      {
+        "filename": "LI-Small_Trans.csv",
+        "path": "C:\\Users\\ADMIN\\Documents\\EDI PROJECT\\aegis\\data\\LI-Small_Trans.csv",
+        "present": false,
+        "sha256": null,
+        "bytes": null
+      }
+    ],
+    "present": false,
+    "missing": [
+      "LI-Small_Trans.csv"
+    ],
+    "status": "not run",
+    "reason": "Expected local file(s) are absent. No download was attempted and no result is claimed."
+  },
+  "ibm_aml_li_medium": {
+    "source": "https://github.com/IBM/AML-Data",
+    "licence": "Community Data License Agreement - Sharing - Version 1.0 (CDLA-Sharing-1.0)",
+    "licence_url": "https://cdla.dev/sharing-1-0/",
+    "notes": "Transaction rows; account truth is participation in a laundering row in the same window.",
+    "graph_featured": true,
+    "files": [
+      {
+        "filename": "LI-Medium_Trans.csv",
+        "path": "C:\\Users\\ADMIN\\Documents\\EDI PROJECT\\aegis\\data\\LI-Medium_Trans.csv",
+        "present": false,
+        "sha256": null,
+        "bytes": null
+      }
+    ],
+    "present": false,
+    "missing": [
+      "LI-Medium_Trans.csv"
+    ],
+    "status": "not run",
+    "reason": "Expected local file(s) are absent. No download was attempted and no result is claimed."
+  },
+  "paysim": {
+    "source": "https://www.kaggle.com/datasets/ealaxi/paysim1",
+    "licence": "CC BY-SA 4.0",
+    "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "notes": "Balance columns are dropped. Account truth is the sending account of a fraud row in the same window.",
+    "graph_featured": false,
+    "files": [
+      {
+        "filename": "PS_20174392719_1491204439457_log.csv",
+        "path": "C:\\Users\\ADMIN\\Documents\\EDI PROJECT\\aegis\\data\\PS_20174392719_1491204439457_log.csv",
+        "present": false,
+        "sha256": null,
+        "bytes": null
+      }
+    ],
+    "present": false,
+    "missing": [
+      "PS_20174392719_1491204439457_log.csv"
+    ],
+    "status": "not run",
+    "reason": "Expected local file(s) are absent. No download was attempted and no result is claimed."
+  },
+  "elliptic": {
+    "source": "https://www.kaggle.com/datasets/ellipticco/elliptic-data-set",
+    "licence": "Attribution-NonCommercial-NoDerivatives 4.0 International (CC BY-NC-ND 4.0)",
+    "licence_url": "https://creativecommons.org/licenses/by-nc-nd/4.0/",
+    "notes": "Bitcoin transaction graph. Nodes are transactions; edges are flows. Unknown-class nodes stay in the graph but are not scored. Licence is non-commercial/no-derivatives: needs compliance/legal review before any product use.",
+    "graph_featured": false,
+    "files": [
+      {
+        "filename": "elliptic_txs_features.csv",
+        "path": "C:\\Users\\ADMIN\\Documents\\EDI PROJECT\\aegis\\data\\elliptic_txs_features.csv",
+        "present": false,
+        "sha256": null,
+        "bytes": null
+      },
+      {
+        "filename": "elliptic_txs_classes.csv",
+        "path": "C:\\Users\\ADMIN\\Documents\\EDI PROJECT\\aegis\\data\\elliptic_txs_classes.csv",
+        "present": false,
+        "sha256": null,
+        "bytes": null
+      },
+      {
+        "filename": "elliptic_txs_edgelist.csv",
+        "path": "C:\\Users\\ADMIN\\Documents\\EDI PROJECT\\aegis\\data\\elliptic_txs_edgelist.csv",
+        "present": false,
+        "sha256": null,
+        "bytes": null
+      }
+    ],
+    "present": false,
+    "missing": [
+      "elliptic_txs_features.csv",
+      "elliptic_txs_classes.csv",
+      "elliptic_txs_edgelist.csv"
+    ],
+    "status": "not run",
+    "reason": "Expected local file(s) are absent. No download was attempted and no result is claimed."
+  }
+}
