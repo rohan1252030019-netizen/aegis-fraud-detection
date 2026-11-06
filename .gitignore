@@ -46,6 +46,13 @@ aegis.db
 uploads/*
 !uploads/.gitkeep
 
+# Local public datasets: never commit data files. Keep the README and the
+# bundled sample only. Public datasets are placed locally by an operator.
+data/*
+!data/README.md
+!data/sample/
+!data/sample/**
+
 # Runtime model registry (regenerated from model manifests)
 ml/models/model_registry.json
 

@@ -278,3 +278,64 @@ train/validation and public-dataset evidence.
 
 **C5. Remove graph from the score (Option D).** Not allowed. This proposals list
 keeps the engine. Deleting the engine remains out of scope.
+
+## 12. Phase 2.2 addendum — V3.1 tell removal and graph variants
+
+**Status:** diagnostic only. `ml/graph/engine.py` (`graph_rules_v1`) is unchanged
+and remains the byte-for-byte default. The variants below live in
+`ml/graph/engine_v2.py`, are selected only when `AEGIS_GRAPH_RULES` is set, and
+were not promoted.
+
+### 12.1 V3.1 generator and leak audit
+
+V3.1 (`ml/evaluation/generator_v3_1.py`, label
+`SYNTHETIC_BEHAVIOUR_DEFINED_V3_1`, data SHA-256
+`60a1367450b37af83280856771a509a60ddbd1864928fe682869ed1afe206454`) removes the
+V3 tells: opaque account/transaction/device identifiers, widened mule counts and
+amounts, mule cover income/spending, and legitimate decoys
+(`legit_bill_splitter`, `legit_refund_loop`, `legit_dormant_burst`, plus the
+existing merchant/payroll/shared-device hubs).
+
+The generator leak audit (`docs/evaluation/LEAK_AUDIT_V3_1.md`) scores train and
+validation only:
+
+| Audit | V3 | V3.1 |
+| :--- | ---: | ---: |
+| Features with univariate strength >= 0.95 | 8 | **0** |
+| Strongest feature | `activity_span_days` 1.0000 | `max_amount_ratio` 0.6712 |
+| Identifier-token leaks (constant `1.0`) | account/transaction/device ids carried label tokens | none |
+
+What the audit does **not** prove: it is single-feature only. A multivariate,
+sequence or graph-only tell is not excluded. V3.1 is a less-circular synthetic
+cohort, not a realistic one.
+
+### 12.2 V3.1 headline results (test scored once)
+
+| Method | PR-AUC (95% CI) | P@R50 (alerts; Wilson 95%) |
+| :--- | ---: | ---: |
+| AEGIS Fusion (deployed, calibrated) | 0.2399 [0.2105, 0.2741] | 26.03% (438; [22.1%, 30.3%]) |
+| AEGIS Graph (v1) | 0.2215 [0.1956, 0.2512] | 21.97% (519; [18.6%, 25.7%]) |
+| Plain Isolation Forest | 0.3625 [0.3047, 0.4272] | 28.64% (398; [24.4%, 33.3%]) |
+| Siloed Threshold | 0.3599 [0.3075, 0.4175] | 32.85% (347; [28.1%, 38.0%]) |
+| AEGIS Threat Memory | 0.3833 [0.3293, 0.4555] | 33.53% (340; [28.7%, 38.7%]) |
+| XGBoost (supervised upper bound) | 0.7935 [0.7437, 0.8381] | 85.07% (134; [78.1%, 90.1%]) |
+
+The graph is not useful on this cohort, and the deployed fusion does not beat the
+siloed rule or a plain Isolation Forest once the V3 tells are removed. The
+calibrated fusion selected 0 test alerts on validation-only evidence.
+
+### 12.3 Implemented variants (all config-flagged)
+
+| Variant | Mechanism | Default? |
+| :--- | :--- | :--- |
+| `v1` | `graph_rules_v1` from `ml/graph/engine.py`, unchanged | **yes** |
+| `c1` | Hub/merchant discrimination: require higher degree when counterparties repeat or amounts are hub-like | no |
+| `c2` | Fan-in/fan-out/conduit on unique counterparties inside rolling 24h/1h windows | no |
+| `c3` | Transaction-count-aware degrees: many transactions to few counterparties is its own pattern | no |
+| `v2` | c1 + c2 + c3 combined | no |
+| `c4` | Fusion graph weight learned on the **train** window only, grid 0.00-0.60 step 0.05 | no (evaluation only) |
+
+Scoring reconstructs v1's **uncapped** risk total from the published rule
+weights, then replaces only the degree-based components, so a saturated v1 score
+does not silently suppress the cycle/shared-device components. Any real change to
+graph rules needs patent attorney review and user approval.

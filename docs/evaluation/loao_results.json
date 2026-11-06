@@ -1,0 +1,5691 @@
+{
+  "generator": "v3_1",
+  "seed": 20260201,
+  "accounts": 900,
+  "mules": 228,
+  "end_time": "2026-11-05T00:00:00+00:00",
+  "provenance": {
+    "git": {
+      "commit": "903905316ed178ef19c22f51461b802407312e77",
+      "dirty_tracked_files": true
+    }
+  },
+  "folds": {
+    "fanin_sweep": {
+      "archetype": "fanin_sweep",
+      "data_sha256": "986e86608fd4033427cad08520157db38e9194bc81113ef5076db0fd683d7492",
+      "train_archetypes": [
+        "cycle_ring",
+        "fanout_dispersal",
+        "legit_bill_splitter",
+        "legit_business_disburser",
+        "legit_dormant_burst",
+        "legit_family_pool",
+        "legit_gig_worker",
+        "legit_merchant_hub",
+        "legit_payroll_hub",
+        "legit_refund_loop",
+        "legit_rent_collector",
+        "legit_routine",
+        "legit_shared_device",
+        "legit_subscription_payer",
+        "rapid_passthrough",
+        "velocity_no_topology"
+      ],
+      "test_archetype_counts": {
+        "cycle_ring": 38,
+        "fanin_sweep": 38,
+        "fanout_dispersal": 38,
+        "legit_bill_splitter": 56,
+        "legit_business_disburser": 56,
+        "legit_dormant_burst": 56,
+        "legit_family_pool": 56,
+        "legit_gig_worker": 56,
+        "legit_merchant_hub": 56,
+        "legit_payroll_hub": 56,
+        "legit_refund_loop": 56,
+        "legit_rent_collector": 56,
+        "legit_routine": 56,
+        "legit_shared_device": 56,
+        "legit_subscription_payer": 56,
+        "rapid_passthrough": 38,
+        "structuring_no_topology": 38,
+        "velocity_no_topology": 38
+      },
+      "heldout_test_accounts": 38,
+      "learned_graph_weights": {
+        "v1": 0.0,
+        "c1": 0.0,
+        "c2": 0.0,
+        "c3": 0.0,
+        "v2": 0.0
+      },
+      "methods": {
+        "Plain Isolation Forest": {
+          "validation": {
+            "AP": 0.26465713229536675,
+            "Recall": 0.004386,
+            "Alerts": 1
+          },
+          "test": {
+            "AP": 0.3095697791584233,
+            "AP_ci": [
+              0.272242,
+              0.363881
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 1,
+            "selected_k_test": 1
+          },
+          "heldout_archetype": {
+            "archetype": "fanin_sweep",
+            "positives": 38,
+            "alerts": 1,
+            "tp": 0,
+            "fp": 1,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.793451
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.039618,
+            "AP_ci": [
+              0.028685,
+              0.055418
+            ]
+          }
+        },
+        "AEGIS Temporal": {
+          "validation": {
+            "AP": 0.26930950661811637,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.2894942188129347,
+            "AP_ci": [
+              0.252334,
+              0.340844
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "fanin_sweep",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.096761,
+            "AP_ci": [
+              0.055163,
+              0.154423
+            ]
+          }
+        },
+        "AEGIS Behavioral (deployed B4)": {
+          "validation": {
+            "AP": 0.23663200158148934,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.27908748807626893,
+            "AP_ci": [
+              0.242334,
+              0.321779
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "fanin_sweep",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.057608,
+            "AP_ci": [
+              0.039325,
+              0.081594
+            ]
+          }
+        },
+        "AEGIS Behavioral (train-window refit)": {
+          "validation": {
+            "AP": 0.21635875775030172,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.2769927831555372,
+            "AP_ci": [
+              0.238088,
+              0.325786
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "fanin_sweep",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.049573,
+            "AP_ci": [
+              0.035252,
+              0.067991
+            ]
+          }
+        },
+        "AEGIS Threat Memory": {
+          "validation": {
+            "AP": 0.3362133223630306,
+            "Recall": 0.004386,
+            "Alerts": 1
+          },
+          "test": {
+            "AP": 0.33909718964526553,
+            "AP_ci": [
+              0.289541,
+              0.399272
+            ],
+            "Precision": 1.0,
+            "Recall": 0.0044,
+            "Alerts": 1,
+            "selected_k_test": 1
+          },
+          "heldout_archetype": {
+            "archetype": "fanin_sweep",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.100323,
+            "AP_ci": [
+              0.06991,
+              0.166551
+            ]
+          }
+        },
+        "AEGIS Fusion (deployed, calibrated)": {
+          "validation": {
+            "AP": 0.23963648669734863,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.2513497326424542,
+            "AP_ci": [
+              0.220183,
+              0.295459
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "fanin_sweep",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.071725,
+            "AP_ci": [
+              0.048562,
+              0.111847
+            ]
+          }
+        },
+        "XGBoost": {
+          "validation": {
+            "AP": 0.8721758884042236,
+            "Recall": 0.039474,
+            "Alerts": 9
+          },
+          "test": {
+            "AP": 0.7897817182132038,
+            "AP_ci": [
+              0.742388,
+              0.832275
+            ],
+            "Precision": 1.0,
+            "Recall": 0.0395,
+            "Alerts": 9,
+            "selected_k_test": 9
+          },
+          "heldout_archetype": {
+            "archetype": "fanin_sweep",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.51578,
+            "AP_ci": [
+              0.366005,
+              0.680946
+            ]
+          }
+        },
+        "Graph v1 alone": {
+          "validation": {
+            "AP": 0.22455165660688395,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.22165970933321882,
+            "AP_ci": [
+              0.195411,
+              0.252121
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "fanin_sweep",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.058224,
+            "AP_ci": [
+              0.040131,
+              0.080559
+            ]
+          }
+        },
+        "Graph c1 alone": {
+          "validation": {
+            "AP": 0.2231712207693549,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.22118789174948358,
+            "AP_ci": [
+              0.195244,
+              0.249999
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "fanin_sweep",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.059186,
+            "AP_ci": [
+              0.040726,
+              0.081666
+            ]
+          }
+        },
+        "Graph c2 alone": {
+          "validation": {
+            "AP": 0.23608176449499194,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.22939170713191484,
+            "AP_ci": [
+              0.201965,
+              0.26133
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "fanin_sweep",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.044655,
+            "AP_ci": [
+              0.031969,
+              0.05992
+            ]
+          }
+        },
+        "Graph c3 alone": {
+          "validation": {
+            "AP": 0.22291239400568696,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.22301172488760726,
+            "AP_ci": [
+              0.196517,
+              0.25503
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "fanin_sweep",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.056475,
+            "AP_ci": [
+              0.03887,
+              0.077813
+            ]
+          }
+        },
+        "Graph v2 alone": {
+          "validation": {
+            "AP": 0.24460448945669078,
+            "Recall": 0.017544,
+            "Alerts": 4
+          },
+          "test": {
+            "AP": 0.2529679462201941,
+            "AP_ci": [
+              0.222599,
+              0.287813
+            ],
+            "Precision": 1.0,
+            "Recall": 0.0175,
+            "Alerts": 4,
+            "selected_k_test": 4
+          },
+          "heldout_archetype": {
+            "archetype": "fanin_sweep",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.045109,
+            "AP_ci": [
+              0.032856,
+              0.061508
+            ]
+          }
+        },
+        "Signal: peer_deviation": {
+          "validation": {
+            "AP": 0.32670448516719147,
+            "Recall": 0.013158,
+            "Alerts": 4
+          },
+          "test": {
+            "AP": 0.3671753692579306,
+            "AP_ci": [
+              0.314084,
+              0.432536
+            ],
+            "Precision": 0.5,
+            "Recall": 0.0088,
+            "Alerts": 4,
+            "selected_k_test": 4
+          },
+          "heldout_archetype": {
+            "archetype": "fanin_sweep",
+            "positives": 38,
+            "alerts": 2,
+            "tp": 0,
+            "fp": 2,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.65762
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.056338,
+            "AP_ci": [
+              0.034156,
+              0.094055
+            ]
+          }
+        },
+        "Signal: self_history_deviation": {
+          "validation": {
+            "AP": 0.2247685083240687,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.21703251197095164,
+            "AP_ci": [
+              0.185577,
+              0.25188
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "fanin_sweep",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.044258,
+            "AP_ci": [
+              0.032079,
+              0.063766
+            ]
+          }
+        },
+        "Signal: counterparty_novelty": {
+          "validation": {
+            "AP": 0.31326339588852337,
+            "Recall": 0.004386,
+            "Alerts": 1
+          },
+          "test": {
+            "AP": 0.29857245768429247,
+            "AP_ci": [
+              0.256609,
+              0.343857
+            ],
+            "Precision": 1.0,
+            "Recall": 0.0044,
+            "Alerts": 1,
+            "selected_k_test": 1
+          },
+          "heldout_archetype": {
+            "archetype": "fanin_sweep",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.116175,
+            "AP_ci": [
+              0.078827,
+              0.157933
+            ]
+          }
+        },
+        "Signal: balance_flow_shape": {
+          "validation": {
+            "AP": 0.3562556116383013,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.3752658631126105,
+            "AP_ci": [
+              0.33005,
+              0.444746
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "fanin_sweep",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.127358,
+            "AP_ci": [
+              0.083196,
+              0.211348
+            ]
+          }
+        },
+        "Fusion with graph v1 (weight learned on train)": {
+          "validation": {
+            "AP": 0.282350523619341,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.3170695019286748,
+            "AP_ci": [
+              0.273578,
+              0.375087
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "fanin_sweep",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.127493,
+            "AP_ci": [
+              0.074844,
+              0.226107
+            ]
+          }
+        },
+        "Fusion with graph c1 (weight learned on train)": {
+          "validation": {
+            "AP": 0.282350523619341,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.3170695019286748,
+            "AP_ci": [
+              0.273578,
+              0.375087
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "fanin_sweep",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.127493,
+            "AP_ci": [
+              0.074844,
+              0.226107
+            ]
+          }
+        },
+        "Fusion with graph c2 (weight learned on train)": {
+          "validation": {
+            "AP": 0.282350523619341,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.3170695019286748,
+            "AP_ci": [
+              0.273578,
+              0.375087
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "fanin_sweep",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.127493,
+            "AP_ci": [
+              0.074844,
+              0.226107
+            ]
+          }
+        },
+        "Fusion with graph c3 (weight learned on train)": {
+          "validation": {
+            "AP": 0.282350523619341,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.3170695019286748,
+            "AP_ci": [
+              0.273578,
+              0.375087
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "fanin_sweep",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.127493,
+            "AP_ci": [
+              0.074844,
+              0.226107
+            ]
+          }
+        },
+        "Fusion with graph v2 (weight learned on train)": {
+          "validation": {
+            "AP": 0.282350523619341,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.3170695019286748,
+            "AP_ci": [
+              0.273578,
+              0.375087
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "fanin_sweep",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.127493,
+            "AP_ci": [
+              0.074844,
+              0.226107
+            ]
+          }
+        }
+      },
+      "signal_validation": {
+        "peer_deviation": {
+          "AP": 0.326704,
+          "recall_at_1pct": 0.013158,
+          "alerts": 9
+        },
+        "self_history_deviation": {
+          "AP": 0.224769,
+          "recall_at_1pct": 0.013158,
+          "alerts": 9
+        },
+        "counterparty_novelty": {
+          "AP": 0.313263,
+          "recall_at_1pct": 0.004386,
+          "alerts": 9
+        },
+        "balance_flow_shape": {
+          "AP": 0.356256,
+          "recall_at_1pct": 0.02193,
+          "alerts": 9
+        }
+      }
+    },
+    "rapid_passthrough": {
+      "archetype": "rapid_passthrough",
+      "data_sha256": "d9af42ba2a1fc2e1161a734f76399188314c76b01f4c2460e7271ee2e5db252e",
+      "train_archetypes": [
+        "cycle_ring",
+        "fanin_sweep",
+        "fanout_dispersal",
+        "legit_bill_splitter",
+        "legit_business_disburser",
+        "legit_dormant_burst",
+        "legit_family_pool",
+        "legit_gig_worker",
+        "legit_merchant_hub",
+        "legit_payroll_hub",
+        "legit_refund_loop",
+        "legit_rent_collector",
+        "legit_routine",
+        "legit_shared_device",
+        "legit_subscription_payer",
+        "velocity_no_topology"
+      ],
+      "test_archetype_counts": {
+        "cycle_ring": 38,
+        "fanin_sweep": 38,
+        "fanout_dispersal": 38,
+        "legit_bill_splitter": 56,
+        "legit_business_disburser": 56,
+        "legit_dormant_burst": 56,
+        "legit_family_pool": 56,
+        "legit_gig_worker": 56,
+        "legit_merchant_hub": 56,
+        "legit_payroll_hub": 56,
+        "legit_refund_loop": 56,
+        "legit_rent_collector": 56,
+        "legit_routine": 56,
+        "legit_shared_device": 56,
+        "legit_subscription_payer": 56,
+        "rapid_passthrough": 38,
+        "structuring_no_topology": 38,
+        "velocity_no_topology": 38
+      },
+      "heldout_test_accounts": 38,
+      "learned_graph_weights": {
+        "v1": 0.0,
+        "c1": 0.0,
+        "c2": 0.0,
+        "c3": 0.0,
+        "v2": 0.0
+      },
+      "methods": {
+        "Plain Isolation Forest": {
+          "validation": {
+            "AP": 0.28235098432071737,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.3697918230304931,
+            "AP_ci": [
+              0.316264,
+              0.428114
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "rapid_passthrough",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.039122,
+            "AP_ci": [
+              0.027861,
+              0.064102
+            ]
+          }
+        },
+        "AEGIS Temporal": {
+          "validation": {
+            "AP": 0.28319155736665824,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.283437324995508,
+            "AP_ci": [
+              0.24849,
+              0.328566
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "rapid_passthrough",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.072682,
+            "AP_ci": [
+              0.049655,
+              0.120312
+            ]
+          }
+        },
+        "AEGIS Behavioral (deployed B4)": {
+          "validation": {
+            "AP": 0.24867373325811504,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.3041639779147981,
+            "AP_ci": [
+              0.26562,
+              0.353088
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "rapid_passthrough",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.055144,
+            "AP_ci": [
+              0.040152,
+              0.07785
+            ]
+          }
+        },
+        "AEGIS Behavioral (train-window refit)": {
+          "validation": {
+            "AP": 0.2162172031883116,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.29366453873805143,
+            "AP_ci": [
+              0.252598,
+              0.347565
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "rapid_passthrough",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.043987,
+            "AP_ci": [
+              0.032316,
+              0.063316
+            ]
+          }
+        },
+        "AEGIS Threat Memory": {
+          "validation": {
+            "AP": 0.35136544732300934,
+            "Recall": 0.004386,
+            "Alerts": 1
+          },
+          "test": {
+            "AP": 0.3420899902733563,
+            "AP_ci": [
+              0.294564,
+              0.406545
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 1,
+            "selected_k_test": 1
+          },
+          "heldout_archetype": {
+            "archetype": "rapid_passthrough",
+            "positives": 38,
+            "alerts": 1,
+            "tp": 0,
+            "fp": 1,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.793451
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.077743,
+            "AP_ci": [
+              0.050993,
+              0.131055
+            ]
+          }
+        },
+        "AEGIS Fusion (deployed, calibrated)": {
+          "validation": {
+            "AP": 0.24473913497082153,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.24947649623610568,
+            "AP_ci": [
+              0.21921,
+              0.288395
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "rapid_passthrough",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.058412,
+            "AP_ci": [
+              0.041649,
+              0.087352
+            ]
+          }
+        },
+        "XGBoost": {
+          "validation": {
+            "AP": 0.8953204877121085,
+            "Recall": 0.039474,
+            "Alerts": 9
+          },
+          "test": {
+            "AP": 0.8055553869173374,
+            "AP_ci": [
+              0.764313,
+              0.847912
+            ],
+            "Precision": 1.0,
+            "Recall": 0.0395,
+            "Alerts": 9,
+            "selected_k_test": 9
+          },
+          "heldout_archetype": {
+            "archetype": "rapid_passthrough",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.662049,
+            "AP_ci": [
+              0.505959,
+              0.79943
+            ]
+          }
+        },
+        "Graph v1 alone": {
+          "validation": {
+            "AP": 0.2247086735173186,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.22503335500696825,
+            "AP_ci": [
+              0.196863,
+              0.253072
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "rapid_passthrough",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.064823,
+            "AP_ci": [
+              0.046125,
+              0.089289
+            ]
+          }
+        },
+        "Graph c1 alone": {
+          "validation": {
+            "AP": 0.22373673103375616,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.22301750034127923,
+            "AP_ci": [
+              0.193086,
+              0.249497
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "rapid_passthrough",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.06515,
+            "AP_ci": [
+              0.046293,
+              0.089945
+            ]
+          }
+        },
+        "Graph c2 alone": {
+          "validation": {
+            "AP": 0.24101344176281625,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.23128856904714398,
+            "AP_ci": [
+              0.204811,
+              0.263749
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "rapid_passthrough",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.043819,
+            "AP_ci": [
+              0.031843,
+              0.058977
+            ]
+          }
+        },
+        "Graph c3 alone": {
+          "validation": {
+            "AP": 0.22355570715012263,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.2233801291105989,
+            "AP_ci": [
+              0.194544,
+              0.251592
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "rapid_passthrough",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.063075,
+            "AP_ci": [
+              0.044902,
+              0.086684
+            ]
+          }
+        },
+        "Graph v2 alone": {
+          "validation": {
+            "AP": 0.2372320430839151,
+            "Recall": 0.004386,
+            "Alerts": 1
+          },
+          "test": {
+            "AP": 0.24326980855408092,
+            "AP_ci": [
+              0.21186,
+              0.276577
+            ],
+            "Precision": 1.0,
+            "Recall": 0.0044,
+            "Alerts": 1,
+            "selected_k_test": 1
+          },
+          "heldout_archetype": {
+            "archetype": "rapid_passthrough",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.048951,
+            "AP_ci": [
+              0.034927,
+              0.065256
+            ]
+          }
+        },
+        "Signal: peer_deviation": {
+          "validation": {
+            "AP": 0.33131598380570854,
+            "Recall": 0.030702,
+            "Alerts": 9
+          },
+          "test": {
+            "AP": 0.3983830059317308,
+            "AP_ci": [
+              0.344475,
+              0.46049
+            ],
+            "Precision": 0.5556,
+            "Recall": 0.0219,
+            "Alerts": 9,
+            "selected_k_test": 9
+          },
+          "heldout_archetype": {
+            "archetype": "rapid_passthrough",
+            "positives": 38,
+            "alerts": 4,
+            "tp": 0,
+            "fp": 4,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.489891
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.03726,
+            "AP_ci": [
+              0.028026,
+              0.052574
+            ]
+          }
+        },
+        "Signal: self_history_deviation": {
+          "validation": {
+            "AP": 0.21999124708538395,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.21549727109935743,
+            "AP_ci": [
+              0.183371,
+              0.2519
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "rapid_passthrough",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.051682,
+            "AP_ci": [
+              0.03479,
+              0.081702
+            ]
+          }
+        },
+        "Signal: counterparty_novelty": {
+          "validation": {
+            "AP": 0.3021610089711182,
+            "Recall": 0.004386,
+            "Alerts": 1
+          },
+          "test": {
+            "AP": 0.3099098011074138,
+            "AP_ci": [
+              0.264466,
+              0.352402
+            ],
+            "Precision": 1.0,
+            "Recall": 0.0044,
+            "Alerts": 1,
+            "selected_k_test": 1
+          },
+          "heldout_archetype": {
+            "archetype": "rapid_passthrough",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.11766,
+            "AP_ci": [
+              0.081533,
+              0.161944
+            ]
+          }
+        },
+        "Signal: balance_flow_shape": {
+          "validation": {
+            "AP": 0.3125794007277213,
+            "Recall": 0.013158,
+            "Alerts": 4
+          },
+          "test": {
+            "AP": 0.35629668685578836,
+            "AP_ci": [
+              0.310754,
+              0.425907
+            ],
+            "Precision": 0.5,
+            "Recall": 0.0088,
+            "Alerts": 4,
+            "selected_k_test": 4
+          },
+          "heldout_archetype": {
+            "archetype": "rapid_passthrough",
+            "positives": 38,
+            "alerts": 3,
+            "tp": 1,
+            "fp": 2,
+            "precision": 0.333333,
+            "precision_wilson_95": [
+              0.061492,
+              0.79234
+            ],
+            "recall": 0.026316,
+            "recall_wilson_95": [
+              0.004661,
+              0.134949
+            ],
+            "AP": 0.155849,
+            "AP_ci": [
+              0.107829,
+              0.239148
+            ]
+          }
+        },
+        "Fusion with graph v1 (weight learned on train)": {
+          "validation": {
+            "AP": 0.2937413985562336,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.31413081269198717,
+            "AP_ci": [
+              0.2788,
+              0.371994
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "rapid_passthrough",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.074323,
+            "AP_ci": [
+              0.052123,
+              0.118021
+            ]
+          }
+        },
+        "Fusion with graph c1 (weight learned on train)": {
+          "validation": {
+            "AP": 0.2937413985562336,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.31413081269198717,
+            "AP_ci": [
+              0.2788,
+              0.371994
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "rapid_passthrough",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.074323,
+            "AP_ci": [
+              0.052123,
+              0.118021
+            ]
+          }
+        },
+        "Fusion with graph c2 (weight learned on train)": {
+          "validation": {
+            "AP": 0.2937413985562336,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.31413081269198717,
+            "AP_ci": [
+              0.2788,
+              0.371994
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "rapid_passthrough",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.074323,
+            "AP_ci": [
+              0.052123,
+              0.118021
+            ]
+          }
+        },
+        "Fusion with graph c3 (weight learned on train)": {
+          "validation": {
+            "AP": 0.2937413985562336,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.31413081269198717,
+            "AP_ci": [
+              0.2788,
+              0.371994
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "rapid_passthrough",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.074323,
+            "AP_ci": [
+              0.052123,
+              0.118021
+            ]
+          }
+        },
+        "Fusion with graph v2 (weight learned on train)": {
+          "validation": {
+            "AP": 0.2937413985562336,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.31413081269198717,
+            "AP_ci": [
+              0.2788,
+              0.371994
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "rapid_passthrough",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.074323,
+            "AP_ci": [
+              0.052123,
+              0.118021
+            ]
+          }
+        }
+      },
+      "signal_validation": {
+        "peer_deviation": {
+          "AP": 0.331316,
+          "recall_at_1pct": 0.030702,
+          "alerts": 9
+        },
+        "self_history_deviation": {
+          "AP": 0.219991,
+          "recall_at_1pct": 0.013158,
+          "alerts": 9
+        },
+        "counterparty_novelty": {
+          "AP": 0.302161,
+          "recall_at_1pct": 0.008772,
+          "alerts": 9
+        },
+        "balance_flow_shape": {
+          "AP": 0.312579,
+          "recall_at_1pct": 0.013158,
+          "alerts": 9
+        }
+      }
+    },
+    "cycle_ring": {
+      "archetype": "cycle_ring",
+      "data_sha256": "5885150a28b4ab69ee1d0c72e02d9d013f88c59c411b5743a3bd1ce4dfd50e4f",
+      "train_archetypes": [
+        "fanin_sweep",
+        "fanout_dispersal",
+        "legit_bill_splitter",
+        "legit_business_disburser",
+        "legit_dormant_burst",
+        "legit_family_pool",
+        "legit_gig_worker",
+        "legit_merchant_hub",
+        "legit_payroll_hub",
+        "legit_refund_loop",
+        "legit_rent_collector",
+        "legit_routine",
+        "legit_shared_device",
+        "legit_subscription_payer",
+        "rapid_passthrough",
+        "velocity_no_topology"
+      ],
+      "test_archetype_counts": {
+        "cycle_ring": 38,
+        "fanin_sweep": 38,
+        "fanout_dispersal": 38,
+        "legit_bill_splitter": 56,
+        "legit_business_disburser": 56,
+        "legit_dormant_burst": 56,
+        "legit_family_pool": 56,
+        "legit_gig_worker": 56,
+        "legit_merchant_hub": 56,
+        "legit_payroll_hub": 56,
+        "legit_refund_loop": 56,
+        "legit_rent_collector": 56,
+        "legit_routine": 56,
+        "legit_shared_device": 56,
+        "legit_subscription_payer": 56,
+        "rapid_passthrough": 38,
+        "structuring_no_topology": 38,
+        "velocity_no_topology": 38
+      },
+      "heldout_test_accounts": 38,
+      "learned_graph_weights": {
+        "v1": 0.0,
+        "c1": 0.0,
+        "c2": 0.0,
+        "c3": 0.0,
+        "v2": 0.0
+      },
+      "methods": {
+        "Plain Isolation Forest": {
+          "validation": {
+            "AP": 0.2593844167972876,
+            "Recall": 0.008772,
+            "Alerts": 2
+          },
+          "test": {
+            "AP": 0.3474569051577895,
+            "AP_ci": [
+              0.291656,
+              0.4022
+            ],
+            "Precision": 0.5,
+            "Recall": 0.0044,
+            "Alerts": 2,
+            "selected_k_test": 2
+          },
+          "heldout_archetype": {
+            "archetype": "cycle_ring",
+            "positives": 38,
+            "alerts": 1,
+            "tp": 0,
+            "fp": 1,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.793451
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.103268,
+            "AP_ci": [
+              0.064803,
+              0.170023
+            ]
+          }
+        },
+        "AEGIS Temporal": {
+          "validation": {
+            "AP": 0.31489170518539367,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.28218907829272544,
+            "AP_ci": [
+              0.244437,
+              0.330027
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "cycle_ring",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.050407,
+            "AP_ci": [
+              0.035334,
+              0.070074
+            ]
+          }
+        },
+        "AEGIS Behavioral (deployed B4)": {
+          "validation": {
+            "AP": 0.26429913173357955,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.2726150933529756,
+            "AP_ci": [
+              0.23792,
+              0.314585
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "cycle_ring",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.03939,
+            "AP_ci": [
+              0.027961,
+              0.055369
+            ]
+          }
+        },
+        "AEGIS Behavioral (train-window refit)": {
+          "validation": {
+            "AP": 0.2401692280647515,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.28713681451462425,
+            "AP_ci": [
+              0.241729,
+              0.342181
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "cycle_ring",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.031371,
+            "AP_ci": [
+              0.02288,
+              0.043013
+            ]
+          }
+        },
+        "AEGIS Threat Memory": {
+          "validation": {
+            "AP": 0.31450511748843757,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.3517532288341497,
+            "AP_ci": [
+              0.30183,
+              0.419091
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "cycle_ring",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.161439,
+            "AP_ci": [
+              0.091803,
+              0.291906
+            ]
+          }
+        },
+        "AEGIS Fusion (deployed, calibrated)": {
+          "validation": {
+            "AP": 0.2502949207169976,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.24221370392363978,
+            "AP_ci": [
+              0.212915,
+              0.282115
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "cycle_ring",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.06397,
+            "AP_ci": [
+              0.045111,
+              0.091179
+            ]
+          }
+        },
+        "XGBoost": {
+          "validation": {
+            "AP": 0.9129914751066743,
+            "Recall": 0.039474,
+            "Alerts": 9
+          },
+          "test": {
+            "AP": 0.794124589114256,
+            "AP_ci": [
+              0.750944,
+              0.834527
+            ],
+            "Precision": 1.0,
+            "Recall": 0.0395,
+            "Alerts": 9,
+            "selected_k_test": 9
+          },
+          "heldout_archetype": {
+            "archetype": "cycle_ring",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.262072,
+            "AP_ci": [
+              0.166325,
+              0.399242
+            ]
+          }
+        },
+        "Graph v1 alone": {
+          "validation": {
+            "AP": 0.23312721425116859,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.2186166461692409,
+            "AP_ci": [
+              0.193141,
+              0.246739
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "cycle_ring",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.102374,
+            "AP_ci": [
+              0.06658,
+              0.14498
+            ]
+          }
+        },
+        "Graph c1 alone": {
+          "validation": {
+            "AP": 0.23539540878779006,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.2191356003531591,
+            "AP_ci": [
+              0.192071,
+              0.24573
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "cycle_ring",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.102811,
+            "AP_ci": [
+              0.067663,
+              0.145328
+            ]
+          }
+        },
+        "Graph c2 alone": {
+          "validation": {
+            "AP": 0.2230862340924344,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.23000182627539204,
+            "AP_ci": [
+              0.204224,
+              0.260058
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "cycle_ring",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.13064,
+            "AP_ci": [
+              0.085994,
+              0.188613
+            ]
+          }
+        },
+        "Graph c3 alone": {
+          "validation": {
+            "AP": 0.22937883976241918,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.21782081815345497,
+            "AP_ci": [
+              0.192815,
+              0.246344
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "cycle_ring",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.09834,
+            "AP_ci": [
+              0.063709,
+              0.14051
+            ]
+          }
+        },
+        "Graph v2 alone": {
+          "validation": {
+            "AP": 0.21408934795878035,
+            "Recall": 0.004386,
+            "Alerts": 1
+          },
+          "test": {
+            "AP": 0.23434390722850168,
+            "AP_ci": [
+              0.203322,
+              0.268795
+            ],
+            "Precision": 1.0,
+            "Recall": 0.0044,
+            "Alerts": 1,
+            "selected_k_test": 1
+          },
+          "heldout_archetype": {
+            "archetype": "cycle_ring",
+            "positives": 38,
+            "alerts": 1,
+            "tp": 1,
+            "fp": 0,
+            "precision": 1.0,
+            "precision_wilson_95": [
+              0.206549,
+              1.0
+            ],
+            "recall": 0.026316,
+            "recall_wilson_95": [
+              0.004661,
+              0.134949
+            ],
+            "AP": 0.155715,
+            "AP_ci": [
+              0.08965,
+              0.221347
+            ]
+          }
+        },
+        "Signal: peer_deviation": {
+          "validation": {
+            "AP": 0.3140187432125875,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.34265815196893473,
+            "AP_ci": [
+              0.293392,
+              0.396656
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "cycle_ring",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.051731,
+            "AP_ci": [
+              0.037385,
+              0.075017
+            ]
+          }
+        },
+        "Signal: self_history_deviation": {
+          "validation": {
+            "AP": 0.2070062895474375,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.21420198730324436,
+            "AP_ci": [
+              0.184081,
+              0.246166
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "cycle_ring",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.052036,
+            "AP_ci": [
+              0.03345,
+              0.09451
+            ]
+          }
+        },
+        "Signal: counterparty_novelty": {
+          "validation": {
+            "AP": 0.3519691441910211,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.30879203934276417,
+            "AP_ci": [
+              0.264511,
+              0.350092
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "cycle_ring",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.072639,
+            "AP_ci": [
+              0.047501,
+              0.108279
+            ]
+          }
+        },
+        "Signal: balance_flow_shape": {
+          "validation": {
+            "AP": 0.33021194087383987,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.37280788967088746,
+            "AP_ci": [
+              0.327174,
+              0.434586
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "cycle_ring",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.115898,
+            "AP_ci": [
+              0.078769,
+              0.179054
+            ]
+          }
+        },
+        "Fusion with graph v1 (weight learned on train)": {
+          "validation": {
+            "AP": 0.34347025759664906,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.3143678086571662,
+            "AP_ci": [
+              0.275698,
+              0.37143
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "cycle_ring",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.04788,
+            "AP_ci": [
+              0.034989,
+              0.066421
+            ]
+          }
+        },
+        "Fusion with graph c1 (weight learned on train)": {
+          "validation": {
+            "AP": 0.34347025759664906,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.3143678086571662,
+            "AP_ci": [
+              0.275698,
+              0.37143
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "cycle_ring",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.04788,
+            "AP_ci": [
+              0.034989,
+              0.066421
+            ]
+          }
+        },
+        "Fusion with graph c2 (weight learned on train)": {
+          "validation": {
+            "AP": 0.34347025759664906,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.3143678086571662,
+            "AP_ci": [
+              0.275698,
+              0.37143
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "cycle_ring",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.04788,
+            "AP_ci": [
+              0.034989,
+              0.066421
+            ]
+          }
+        },
+        "Fusion with graph c3 (weight learned on train)": {
+          "validation": {
+            "AP": 0.34347025759664906,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.3143678086571662,
+            "AP_ci": [
+              0.275698,
+              0.37143
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "cycle_ring",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.04788,
+            "AP_ci": [
+              0.034989,
+              0.066421
+            ]
+          }
+        },
+        "Fusion with graph v2 (weight learned on train)": {
+          "validation": {
+            "AP": 0.34347025759664906,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.3143678086571662,
+            "AP_ci": [
+              0.275698,
+              0.37143
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "cycle_ring",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.04788,
+            "AP_ci": [
+              0.034989,
+              0.066421
+            ]
+          }
+        }
+      },
+      "signal_validation": {
+        "peer_deviation": {
+          "AP": 0.314019,
+          "recall_at_1pct": 0.02193,
+          "alerts": 9
+        },
+        "self_history_deviation": {
+          "AP": 0.207006,
+          "recall_at_1pct": 0.0,
+          "alerts": 9
+        },
+        "counterparty_novelty": {
+          "AP": 0.351969,
+          "recall_at_1pct": 0.008772,
+          "alerts": 9
+        },
+        "balance_flow_shape": {
+          "AP": 0.330212,
+          "recall_at_1pct": 0.013158,
+          "alerts": 9
+        }
+      }
+    },
+    "fanout_dispersal": {
+      "archetype": "fanout_dispersal",
+      "data_sha256": "8c82f4b7f7a08e23cfc4186d4d66f3ed8aca54808418bfad606744dc0ba8f33a",
+      "train_archetypes": [
+        "cycle_ring",
+        "fanin_sweep",
+        "legit_bill_splitter",
+        "legit_business_disburser",
+        "legit_dormant_burst",
+        "legit_family_pool",
+        "legit_gig_worker",
+        "legit_merchant_hub",
+        "legit_payroll_hub",
+        "legit_refund_loop",
+        "legit_rent_collector",
+        "legit_routine",
+        "legit_shared_device",
+        "legit_subscription_payer",
+        "rapid_passthrough",
+        "velocity_no_topology"
+      ],
+      "test_archetype_counts": {
+        "cycle_ring": 38,
+        "fanin_sweep": 38,
+        "fanout_dispersal": 38,
+        "legit_bill_splitter": 56,
+        "legit_business_disburser": 56,
+        "legit_dormant_burst": 56,
+        "legit_family_pool": 56,
+        "legit_gig_worker": 56,
+        "legit_merchant_hub": 56,
+        "legit_payroll_hub": 56,
+        "legit_refund_loop": 56,
+        "legit_rent_collector": 56,
+        "legit_routine": 56,
+        "legit_shared_device": 56,
+        "legit_subscription_payer": 56,
+        "rapid_passthrough": 38,
+        "structuring_no_topology": 38,
+        "velocity_no_topology": 38
+      },
+      "heldout_test_accounts": 38,
+      "learned_graph_weights": {
+        "v1": 0.0,
+        "c1": 0.0,
+        "c2": 0.0,
+        "c3": 0.0,
+        "v2": 0.0
+      },
+      "methods": {
+        "Plain Isolation Forest": {
+          "validation": {
+            "AP": 0.2581302573928469,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.3216143888616863,
+            "AP_ci": [
+              0.277877,
+              0.378561
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "fanout_dispersal",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.05998,
+            "AP_ci": [
+              0.040898,
+              0.093473
+            ]
+          }
+        },
+        "AEGIS Temporal": {
+          "validation": {
+            "AP": 0.2608377903880041,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.27034008705326573,
+            "AP_ci": [
+              0.234915,
+              0.311574
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "fanout_dispersal",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.055842,
+            "AP_ci": [
+              0.039023,
+              0.086047
+            ]
+          }
+        },
+        "AEGIS Behavioral (deployed B4)": {
+          "validation": {
+            "AP": 0.21835245846912402,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.27825662108937466,
+            "AP_ci": [
+              0.240419,
+              0.319808
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "fanout_dispersal",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.096868,
+            "AP_ci": [
+              0.066527,
+              0.149798
+            ]
+          }
+        },
+        "AEGIS Behavioral (train-window refit)": {
+          "validation": {
+            "AP": 0.20100594067965907,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.28730894003873514,
+            "AP_ci": [
+              0.244903,
+              0.340059
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "fanout_dispersal",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.080092,
+            "AP_ci": [
+              0.053852,
+              0.139709
+            ]
+          }
+        },
+        "AEGIS Threat Memory": {
+          "validation": {
+            "AP": 0.34167095949535475,
+            "Recall": 0.004386,
+            "Alerts": 1
+          },
+          "test": {
+            "AP": 0.36684861418857784,
+            "AP_ci": [
+              0.307067,
+              0.428538
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 1,
+            "selected_k_test": 1
+          },
+          "heldout_archetype": {
+            "archetype": "fanout_dispersal",
+            "positives": 38,
+            "alerts": 1,
+            "tp": 0,
+            "fp": 1,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.793451
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.080778,
+            "AP_ci": [
+              0.053203,
+              0.119928
+            ]
+          }
+        },
+        "AEGIS Fusion (deployed, calibrated)": {
+          "validation": {
+            "AP": 0.23477068971070086,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.23839708310069374,
+            "AP_ci": [
+              0.209221,
+              0.273896
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "fanout_dispersal",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.055045,
+            "AP_ci": [
+              0.040293,
+              0.079615
+            ]
+          }
+        },
+        "XGBoost": {
+          "validation": {
+            "AP": 0.9063784773174576,
+            "Recall": 0.039474,
+            "Alerts": 9
+          },
+          "test": {
+            "AP": 0.7239983090612903,
+            "AP_ci": [
+              0.672796,
+              0.773694
+            ],
+            "Precision": 1.0,
+            "Recall": 0.0395,
+            "Alerts": 9,
+            "selected_k_test": 9
+          },
+          "heldout_archetype": {
+            "archetype": "fanout_dispersal",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.210144,
+            "AP_ci": [
+              0.116027,
+              0.382118
+            ]
+          }
+        },
+        "Graph v1 alone": {
+          "validation": {
+            "AP": 0.2328783802353867,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.22159791639125845,
+            "AP_ci": [
+              0.196083,
+              0.251545
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "fanout_dispersal",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.050964,
+            "AP_ci": [
+              0.035637,
+              0.069104
+            ]
+          }
+        },
+        "Graph c1 alone": {
+          "validation": {
+            "AP": 0.2316658499785193,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.2219943215385594,
+            "AP_ci": [
+              0.196549,
+              0.251966
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "fanout_dispersal",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.052336,
+            "AP_ci": [
+              0.036885,
+              0.071024
+            ]
+          }
+        },
+        "Graph c2 alone": {
+          "validation": {
+            "AP": 0.22934905189044213,
+            "Recall": 0.004386,
+            "Alerts": 1
+          },
+          "test": {
+            "AP": 0.22871323138637892,
+            "AP_ci": [
+              0.201663,
+              0.260515
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 1,
+            "selected_k_test": 1
+          },
+          "heldout_archetype": {
+            "archetype": "fanout_dispersal",
+            "positives": 38,
+            "alerts": 1,
+            "tp": 0,
+            "fp": 1,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.793451
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.048147,
+            "AP_ci": [
+              0.033548,
+              0.067121
+            ]
+          }
+        },
+        "Graph c3 alone": {
+          "validation": {
+            "AP": 0.23094447781581415,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.22050732901925485,
+            "AP_ci": [
+              0.195185,
+              0.250964
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "fanout_dispersal",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.049211,
+            "AP_ci": [
+              0.034342,
+              0.06647
+            ]
+          }
+        },
+        "Graph v2 alone": {
+          "validation": {
+            "AP": 0.23287379333076885,
+            "Recall": 0.004386,
+            "Alerts": 1
+          },
+          "test": {
+            "AP": 0.23916638843552077,
+            "AP_ci": [
+              0.208524,
+              0.270817
+            ],
+            "Precision": 1.0,
+            "Recall": 0.0044,
+            "Alerts": 1,
+            "selected_k_test": 1
+          },
+          "heldout_archetype": {
+            "archetype": "fanout_dispersal",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.044758,
+            "AP_ci": [
+              0.032761,
+              0.060336
+            ]
+          }
+        },
+        "Signal: peer_deviation": {
+          "validation": {
+            "AP": 0.2556170458159728,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.3367753357012339,
+            "AP_ci": [
+              0.288739,
+              0.385712
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "fanout_dispersal",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.074358,
+            "AP_ci": [
+              0.047656,
+              0.114878
+            ]
+          }
+        },
+        "Signal: self_history_deviation": {
+          "validation": {
+            "AP": 0.24110738927862646,
+            "Recall": 0.013158,
+            "Alerts": 4
+          },
+          "test": {
+            "AP": 0.20923904064470095,
+            "AP_ci": [
+              0.18075,
+              0.243341
+            ],
+            "Precision": 0.25,
+            "Recall": 0.0044,
+            "Alerts": 4,
+            "selected_k_test": 4
+          },
+          "heldout_archetype": {
+            "archetype": "fanout_dispersal",
+            "positives": 38,
+            "alerts": 3,
+            "tp": 0,
+            "fp": 3,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.561497
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.043625,
+            "AP_ci": [
+              0.031297,
+              0.061392
+            ]
+          }
+        },
+        "Signal: counterparty_novelty": {
+          "validation": {
+            "AP": 0.3198907977191793,
+            "Recall": 0.004386,
+            "Alerts": 1
+          },
+          "test": {
+            "AP": 0.30409537232421674,
+            "AP_ci": [
+              0.258199,
+              0.346599
+            ],
+            "Precision": 1.0,
+            "Recall": 0.0044,
+            "Alerts": 1,
+            "selected_k_test": 1
+          },
+          "heldout_archetype": {
+            "archetype": "fanout_dispersal",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.114572,
+            "AP_ci": [
+              0.078252,
+              0.158715
+            ]
+          }
+        },
+        "Signal: balance_flow_shape": {
+          "validation": {
+            "AP": 0.3605653667046318,
+            "Recall": 0.02193,
+            "Alerts": 7
+          },
+          "test": {
+            "AP": 0.33684724657745635,
+            "AP_ci": [
+              0.295728,
+              0.39856
+            ],
+            "Precision": 0.1429,
+            "Recall": 0.0044,
+            "Alerts": 7,
+            "selected_k_test": 7
+          },
+          "heldout_archetype": {
+            "archetype": "fanout_dispersal",
+            "positives": 38,
+            "alerts": 6,
+            "tp": 0,
+            "fp": 6,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.390334
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.089136,
+            "AP_ci": [
+              0.061261,
+              0.156664
+            ]
+          }
+        },
+        "Fusion with graph v1 (weight learned on train)": {
+          "validation": {
+            "AP": 0.267642802294682,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.29944558351499556,
+            "AP_ci": [
+              0.260533,
+              0.351386
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "fanout_dispersal",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.084348,
+            "AP_ci": [
+              0.059378,
+              0.132187
+            ]
+          }
+        },
+        "Fusion with graph c1 (weight learned on train)": {
+          "validation": {
+            "AP": 0.267642802294682,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.29944558351499556,
+            "AP_ci": [
+              0.260533,
+              0.351386
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "fanout_dispersal",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.084348,
+            "AP_ci": [
+              0.059378,
+              0.132187
+            ]
+          }
+        },
+        "Fusion with graph c2 (weight learned on train)": {
+          "validation": {
+            "AP": 0.267642802294682,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.29944558351499556,
+            "AP_ci": [
+              0.260533,
+              0.351386
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "fanout_dispersal",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.084348,
+            "AP_ci": [
+              0.059378,
+              0.132187
+            ]
+          }
+        },
+        "Fusion with graph c3 (weight learned on train)": {
+          "validation": {
+            "AP": 0.267642802294682,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.29944558351499556,
+            "AP_ci": [
+              0.260533,
+              0.351386
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "fanout_dispersal",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.084348,
+            "AP_ci": [
+              0.059378,
+              0.132187
+            ]
+          }
+        },
+        "Fusion with graph v2 (weight learned on train)": {
+          "validation": {
+            "AP": 0.267642802294682,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.29944558351499556,
+            "AP_ci": [
+              0.260533,
+              0.351386
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "fanout_dispersal",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.084348,
+            "AP_ci": [
+              0.059378,
+              0.132187
+            ]
+          }
+        }
+      },
+      "signal_validation": {
+        "peer_deviation": {
+          "AP": 0.255617,
+          "recall_at_1pct": 0.013158,
+          "alerts": 9
+        },
+        "self_history_deviation": {
+          "AP": 0.241107,
+          "recall_at_1pct": 0.013158,
+          "alerts": 9
+        },
+        "counterparty_novelty": {
+          "AP": 0.319891,
+          "recall_at_1pct": 0.013158,
+          "alerts": 9
+        },
+        "balance_flow_shape": {
+          "AP": 0.360565,
+          "recall_at_1pct": 0.026316,
+          "alerts": 9
+        }
+      }
+    },
+    "velocity_no_topology": {
+      "archetype": "velocity_no_topology",
+      "data_sha256": "949d72f5194b29e5ea7af93c679f43af25b58d26cb38778cfc17c669721b2a96",
+      "train_archetypes": [
+        "cycle_ring",
+        "fanin_sweep",
+        "fanout_dispersal",
+        "legit_bill_splitter",
+        "legit_business_disburser",
+        "legit_dormant_burst",
+        "legit_family_pool",
+        "legit_gig_worker",
+        "legit_merchant_hub",
+        "legit_payroll_hub",
+        "legit_refund_loop",
+        "legit_rent_collector",
+        "legit_routine",
+        "legit_shared_device",
+        "legit_subscription_payer",
+        "rapid_passthrough"
+      ],
+      "test_archetype_counts": {
+        "cycle_ring": 38,
+        "fanin_sweep": 38,
+        "fanout_dispersal": 38,
+        "legit_bill_splitter": 56,
+        "legit_business_disburser": 56,
+        "legit_dormant_burst": 56,
+        "legit_family_pool": 56,
+        "legit_gig_worker": 56,
+        "legit_merchant_hub": 56,
+        "legit_payroll_hub": 56,
+        "legit_refund_loop": 56,
+        "legit_rent_collector": 56,
+        "legit_routine": 56,
+        "legit_shared_device": 56,
+        "legit_subscription_payer": 56,
+        "rapid_passthrough": 38,
+        "structuring_no_topology": 38,
+        "velocity_no_topology": 38
+      },
+      "heldout_test_accounts": 38,
+      "learned_graph_weights": {
+        "v1": 0.0,
+        "c1": 0.0,
+        "c2": 0.0,
+        "c3": 0.0,
+        "v2": 0.0
+      },
+      "methods": {
+        "Plain Isolation Forest": {
+          "validation": {
+            "AP": 0.22598194338149225,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.34006990462429654,
+            "AP_ci": [
+              0.289827,
+              0.393666
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "velocity_no_topology",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.204613,
+            "AP_ci": [
+              0.137345,
+              0.332246
+            ]
+          }
+        },
+        "AEGIS Temporal": {
+          "validation": {
+            "AP": 0.28507529752393324,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.268021970247616,
+            "AP_ci": [
+              0.230902,
+              0.308353
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "velocity_no_topology",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.097865,
+            "AP_ci": [
+              0.064082,
+              0.138004
+            ]
+          }
+        },
+        "AEGIS Behavioral (deployed B4)": {
+          "validation": {
+            "AP": 0.267641668151833,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.30036199969555066,
+            "AP_ci": [
+              0.257317,
+              0.342823
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "velocity_no_topology",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.046501,
+            "AP_ci": [
+              0.031989,
+              0.068465
+            ]
+          }
+        },
+        "AEGIS Behavioral (train-window refit)": {
+          "validation": {
+            "AP": 0.21074829329621897,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.2799873744574874,
+            "AP_ci": [
+              0.239682,
+              0.325306
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "velocity_no_topology",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.063214,
+            "AP_ci": [
+              0.045707,
+              0.089192
+            ]
+          }
+        },
+        "AEGIS Threat Memory": {
+          "validation": {
+            "AP": 0.38996401969640127,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.3549598022709203,
+            "AP_ci": [
+              0.306037,
+              0.420203
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "velocity_no_topology",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.044021,
+            "AP_ci": [
+              0.032231,
+              0.060715
+            ]
+          }
+        },
+        "AEGIS Fusion (deployed, calibrated)": {
+          "validation": {
+            "AP": 0.27836989752025043,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.23613772786616963,
+            "AP_ci": [
+              0.205568,
+              0.272042
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "velocity_no_topology",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.040842,
+            "AP_ci": [
+              0.030237,
+              0.057075
+            ]
+          }
+        },
+        "XGBoost": {
+          "validation": {
+            "AP": 0.9240245339753228,
+            "Recall": 0.039474,
+            "Alerts": 9
+          },
+          "test": {
+            "AP": 0.6974086343416108,
+            "AP_ci": [
+              0.650078,
+              0.749522
+            ],
+            "Precision": 1.0,
+            "Recall": 0.0395,
+            "Alerts": 9,
+            "selected_k_test": 9
+          },
+          "heldout_archetype": {
+            "archetype": "velocity_no_topology",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.030842,
+            "AP_ci": [
+              0.022568,
+              0.042321
+            ]
+          }
+        },
+        "Graph v1 alone": {
+          "validation": {
+            "AP": 0.2533437560290619,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.22413638139603076,
+            "AP_ci": [
+              0.195965,
+              0.25317
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "velocity_no_topology",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.048558,
+            "AP_ci": [
+              0.034456,
+              0.06527
+            ]
+          }
+        },
+        "Graph c1 alone": {
+          "validation": {
+            "AP": 0.25621551704247625,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.22542941041135925,
+            "AP_ci": [
+              0.196691,
+              0.254326
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "velocity_no_topology",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.047233,
+            "AP_ci": [
+              0.033433,
+              0.06479
+            ]
+          }
+        },
+        "Graph c2 alone": {
+          "validation": {
+            "AP": 0.22566579811465043,
+            "Recall": 0.004386,
+            "Alerts": 1
+          },
+          "test": {
+            "AP": 0.2320061932510642,
+            "AP_ci": [
+              0.204591,
+              0.263078
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 1,
+            "selected_k_test": 1
+          },
+          "heldout_archetype": {
+            "archetype": "velocity_no_topology",
+            "positives": 38,
+            "alerts": 1,
+            "tp": 0,
+            "fp": 1,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.793451
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.066509,
+            "AP_ci": [
+              0.044334,
+              0.090222
+            ]
+          }
+        },
+        "Graph c3 alone": {
+          "validation": {
+            "AP": 0.24731483498368473,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.21861199596554612,
+            "AP_ci": [
+              0.191679,
+              0.246484
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "velocity_no_topology",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.045611,
+            "AP_ci": [
+              0.033453,
+              0.061494
+            ]
+          }
+        },
+        "Graph v2 alone": {
+          "validation": {
+            "AP": 0.22819090064985206,
+            "Recall": 0.004386,
+            "Alerts": 1
+          },
+          "test": {
+            "AP": 0.2262978038810677,
+            "AP_ci": [
+              0.199628,
+              0.255917
+            ],
+            "Precision": 1.0,
+            "Recall": 0.0044,
+            "Alerts": 1,
+            "selected_k_test": 1
+          },
+          "heldout_archetype": {
+            "archetype": "velocity_no_topology",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.098696,
+            "AP_ci": [
+              0.056121,
+              0.155874
+            ]
+          }
+        },
+        "Signal: peer_deviation": {
+          "validation": {
+            "AP": 0.2184013731676312,
+            "Recall": 0.004386,
+            "Alerts": 1
+          },
+          "test": {
+            "AP": 0.3825254216911234,
+            "AP_ci": [
+              0.3283,
+              0.429936
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 1,
+            "selected_k_test": 1
+          },
+          "heldout_archetype": {
+            "archetype": "velocity_no_topology",
+            "positives": 38,
+            "alerts": 1,
+            "tp": 0,
+            "fp": 1,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.793451
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.30073,
+            "AP_ci": [
+              0.20941,
+              0.419044
+            ]
+          }
+        },
+        "Signal: self_history_deviation": {
+          "validation": {
+            "AP": 0.21967797178536141,
+            "Recall": 0.008772,
+            "Alerts": 2
+          },
+          "test": {
+            "AP": 0.20517859415656908,
+            "AP_ci": [
+              0.175242,
+              0.238823
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 2,
+            "selected_k_test": 2
+          },
+          "heldout_archetype": {
+            "archetype": "velocity_no_topology",
+            "positives": 38,
+            "alerts": 2,
+            "tp": 0,
+            "fp": 2,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.65762
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.044985,
+            "AP_ci": [
+              0.032987,
+              0.063864
+            ]
+          }
+        },
+        "Signal: counterparty_novelty": {
+          "validation": {
+            "AP": 0.4237605511751564,
+            "Recall": 0.004386,
+            "Alerts": 1
+          },
+          "test": {
+            "AP": 0.2899779626688164,
+            "AP_ci": [
+              0.248124,
+              0.332488
+            ],
+            "Precision": 1.0,
+            "Recall": 0.0044,
+            "Alerts": 1,
+            "selected_k_test": 1
+          },
+          "heldout_archetype": {
+            "archetype": "velocity_no_topology",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.031257,
+            "AP_ci": [
+              0.023316,
+              0.042527
+            ]
+          }
+        },
+        "Signal: balance_flow_shape": {
+          "validation": {
+            "AP": 0.43863088586949667,
+            "Recall": 0.013158,
+            "Alerts": 4
+          },
+          "test": {
+            "AP": 0.3515389830323381,
+            "AP_ci": [
+              0.304481,
+              0.41682
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 4,
+            "selected_k_test": 4
+          },
+          "heldout_archetype": {
+            "archetype": "velocity_no_topology",
+            "positives": 38,
+            "alerts": 4,
+            "tp": 0,
+            "fp": 4,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.489891
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.037449,
+            "AP_ci": [
+              0.027693,
+              0.051875
+            ]
+          }
+        },
+        "Fusion with graph v1 (weight learned on train)": {
+          "validation": {
+            "AP": 0.3307035711112285,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.3034279069092567,
+            "AP_ci": [
+              0.262594,
+              0.356953
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "velocity_no_topology",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.064775,
+            "AP_ci": [
+              0.045701,
+              0.095711
+            ]
+          }
+        },
+        "Fusion with graph c1 (weight learned on train)": {
+          "validation": {
+            "AP": 0.3307035711112285,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.3034279069092567,
+            "AP_ci": [
+              0.262594,
+              0.356953
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "velocity_no_topology",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.064775,
+            "AP_ci": [
+              0.045701,
+              0.095711
+            ]
+          }
+        },
+        "Fusion with graph c2 (weight learned on train)": {
+          "validation": {
+            "AP": 0.3307035711112285,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.3034279069092567,
+            "AP_ci": [
+              0.262594,
+              0.356953
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "velocity_no_topology",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.064775,
+            "AP_ci": [
+              0.045701,
+              0.095711
+            ]
+          }
+        },
+        "Fusion with graph c3 (weight learned on train)": {
+          "validation": {
+            "AP": 0.3307035711112285,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.3034279069092567,
+            "AP_ci": [
+              0.262594,
+              0.356953
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "velocity_no_topology",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.064775,
+            "AP_ci": [
+              0.045701,
+              0.095711
+            ]
+          }
+        },
+        "Fusion with graph v2 (weight learned on train)": {
+          "validation": {
+            "AP": 0.3307035711112285,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.3034279069092567,
+            "AP_ci": [
+              0.262594,
+              0.356953
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "velocity_no_topology",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.064775,
+            "AP_ci": [
+              0.045701,
+              0.095711
+            ]
+          }
+        }
+      },
+      "signal_validation": {
+        "peer_deviation": {
+          "AP": 0.218401,
+          "recall_at_1pct": 0.013158,
+          "alerts": 9
+        },
+        "self_history_deviation": {
+          "AP": 0.219678,
+          "recall_at_1pct": 0.017544,
+          "alerts": 9
+        },
+        "counterparty_novelty": {
+          "AP": 0.423761,
+          "recall_at_1pct": 0.013158,
+          "alerts": 9
+        },
+        "balance_flow_shape": {
+          "AP": 0.438631,
+          "recall_at_1pct": 0.017544,
+          "alerts": 9
+        }
+      }
+    },
+    "structuring_no_topology": {
+      "archetype": "structuring_no_topology",
+      "data_sha256": "f08d9c6c7e9e7374925fee73a04fe1dc964a8830579b0c170ccf5d6f54d109b4",
+      "train_archetypes": [
+        "cycle_ring",
+        "fanin_sweep",
+        "fanout_dispersal",
+        "legit_bill_splitter",
+        "legit_business_disburser",
+        "legit_dormant_burst",
+        "legit_family_pool",
+        "legit_gig_worker",
+        "legit_merchant_hub",
+        "legit_payroll_hub",
+        "legit_refund_loop",
+        "legit_rent_collector",
+        "legit_routine",
+        "legit_shared_device",
+        "legit_subscription_payer",
+        "rapid_passthrough",
+        "velocity_no_topology"
+      ],
+      "test_archetype_counts": {
+        "cycle_ring": 38,
+        "fanin_sweep": 38,
+        "fanout_dispersal": 38,
+        "legit_bill_splitter": 56,
+        "legit_business_disburser": 56,
+        "legit_dormant_burst": 56,
+        "legit_family_pool": 56,
+        "legit_gig_worker": 56,
+        "legit_merchant_hub": 56,
+        "legit_payroll_hub": 56,
+        "legit_refund_loop": 56,
+        "legit_rent_collector": 56,
+        "legit_routine": 56,
+        "legit_shared_device": 56,
+        "legit_subscription_payer": 56,
+        "rapid_passthrough": 38,
+        "structuring_no_topology": 38,
+        "velocity_no_topology": 38
+      },
+      "heldout_test_accounts": 38,
+      "learned_graph_weights": {
+        "v1": 0.0,
+        "c1": 0.0,
+        "c2": 0.0,
+        "c3": 0.0,
+        "v2": 0.0
+      },
+      "methods": {
+        "Plain Isolation Forest": {
+          "validation": {
+            "AP": 0.26117189968623244,
+            "Recall": 0.008772,
+            "Alerts": 2
+          },
+          "test": {
+            "AP": 0.32969728562061695,
+            "AP_ci": [
+              0.276537,
+              0.38465
+            ],
+            "Precision": 0.5,
+            "Recall": 0.0044,
+            "Alerts": 2,
+            "selected_k_test": 2
+          },
+          "heldout_archetype": {
+            "archetype": "structuring_no_topology",
+            "positives": 38,
+            "alerts": 2,
+            "tp": 1,
+            "fp": 1,
+            "precision": 0.5,
+            "precision_wilson_95": [
+              0.094531,
+              0.905469
+            ],
+            "recall": 0.026316,
+            "recall_wilson_95": [
+              0.004661,
+              0.134949
+            ],
+            "AP": 0.262778,
+            "AP_ci": [
+              0.186783,
+              0.409765
+            ]
+          }
+        },
+        "AEGIS Temporal": {
+          "validation": {
+            "AP": 0.2833600710825357,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.2910102180054231,
+            "AP_ci": [
+              0.250728,
+              0.342656
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "structuring_no_topology",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.105271,
+            "AP_ci": [
+              0.069995,
+              0.158486
+            ]
+          }
+        },
+        "AEGIS Behavioral (deployed B4)": {
+          "validation": {
+            "AP": 0.23284165746704444,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.2790579678708458,
+            "AP_ci": [
+              0.240563,
+              0.318363
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "structuring_no_topology",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.162166,
+            "AP_ci": [
+              0.120626,
+              0.233103
+            ]
+          }
+        },
+        "AEGIS Behavioral (train-window refit)": {
+          "validation": {
+            "AP": 0.21063237498921034,
+            "Recall": 0.004386,
+            "Alerts": 1
+          },
+          "test": {
+            "AP": 0.2864342133572345,
+            "AP_ci": [
+              0.23873,
+              0.333914
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 1,
+            "selected_k_test": 1
+          },
+          "heldout_archetype": {
+            "archetype": "structuring_no_topology",
+            "positives": 38,
+            "alerts": 1,
+            "tp": 0,
+            "fp": 1,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.793451
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.323667,
+            "AP_ci": [
+              0.234519,
+              0.502011
+            ]
+          }
+        },
+        "AEGIS Threat Memory": {
+          "validation": {
+            "AP": 0.3395267661362456,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.367164341987177,
+            "AP_ci": [
+              0.315288,
+              0.428966
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "structuring_no_topology",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.107921,
+            "AP_ci": [
+              0.058537,
+              0.216328
+            ]
+          }
+        },
+        "AEGIS Fusion (deployed, calibrated)": {
+          "validation": {
+            "AP": 0.24541618723088213,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.2610381253793011,
+            "AP_ci": [
+              0.227422,
+              0.301849
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "structuring_no_topology",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.068918,
+            "AP_ci": [
+              0.048191,
+              0.108397
+            ]
+          }
+        },
+        "XGBoost": {
+          "validation": {
+            "AP": 0.8624979184580537,
+            "Recall": 0.039474,
+            "Alerts": 9
+          },
+          "test": {
+            "AP": 0.8356322221074602,
+            "AP_ci": [
+              0.79756,
+              0.871018
+            ],
+            "Precision": 1.0,
+            "Recall": 0.0395,
+            "Alerts": 9,
+            "selected_k_test": 9
+          },
+          "heldout_archetype": {
+            "archetype": "structuring_no_topology",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.238534,
+            "AP_ci": [
+              0.128072,
+              0.384821
+            ]
+          }
+        },
+        "Graph v1 alone": {
+          "validation": {
+            "AP": 0.2238961718513442,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.22683184008732926,
+            "AP_ci": [
+              0.198657,
+              0.255578
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "structuring_no_topology",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.049291,
+            "AP_ci": [
+              0.034733,
+              0.070308
+            ]
+          }
+        },
+        "Graph c1 alone": {
+          "validation": {
+            "AP": 0.2231394534997442,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.22633975941221207,
+            "AP_ci": [
+              0.197318,
+              0.255496
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "structuring_no_topology",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.048896,
+            "AP_ci": [
+              0.034065,
+              0.070117
+            ]
+          }
+        },
+        "Graph c2 alone": {
+          "validation": {
+            "AP": 0.2295243382390061,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.2235230314922828,
+            "AP_ci": [
+              0.195777,
+              0.253708
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "structuring_no_topology",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.046855,
+            "AP_ci": [
+              0.034455,
+              0.066942
+            ]
+          }
+        },
+        "Graph c3 alone": {
+          "validation": {
+            "AP": 0.22322498523786208,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.22434334074215778,
+            "AP_ci": [
+              0.196444,
+              0.252308
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "structuring_no_topology",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.048885,
+            "AP_ci": [
+              0.03479,
+              0.069877
+            ]
+          }
+        },
+        "Graph v2 alone": {
+          "validation": {
+            "AP": 0.23164703974634665,
+            "Recall": 0.008772,
+            "Alerts": 2
+          },
+          "test": {
+            "AP": 0.22591799169405488,
+            "AP_ci": [
+              0.198086,
+              0.259869
+            ],
+            "Precision": 1.0,
+            "Recall": 0.0088,
+            "Alerts": 2,
+            "selected_k_test": 2
+          },
+          "heldout_archetype": {
+            "archetype": "structuring_no_topology",
+            "positives": 38,
+            "alerts": 1,
+            "tp": 1,
+            "fp": 0,
+            "precision": 1.0,
+            "precision_wilson_95": [
+              0.206549,
+              1.0
+            ],
+            "recall": 0.026316,
+            "recall_wilson_95": [
+              0.004661,
+              0.134949
+            ],
+            "AP": 0.069367,
+            "AP_ci": [
+              0.034765,
+              0.130751
+            ]
+          }
+        },
+        "Signal: peer_deviation": {
+          "validation": {
+            "AP": 0.300338456138437,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.37545951509285774,
+            "AP_ci": [
+              0.31781,
+              0.43023
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "structuring_no_topology",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.351139,
+            "AP_ci": [
+              0.265907,
+              0.46843
+            ]
+          }
+        },
+        "Signal: self_history_deviation": {
+          "validation": {
+            "AP": 0.2181314123893718,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.2058725413331936,
+            "AP_ci": [
+              0.178242,
+              0.239025
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "structuring_no_topology",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.041663,
+            "AP_ci": [
+              0.030407,
+              0.060377
+            ]
+          }
+        },
+        "Signal: counterparty_novelty": {
+          "validation": {
+            "AP": 0.32554168869238953,
+            "Recall": 0.004386,
+            "Alerts": 1
+          },
+          "test": {
+            "AP": 0.3071859368092284,
+            "AP_ci": [
+              0.264443,
+              0.352048
+            ],
+            "Precision": 1.0,
+            "Recall": 0.0044,
+            "Alerts": 1,
+            "selected_k_test": 1
+          },
+          "heldout_archetype": {
+            "archetype": "structuring_no_topology",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.03937,
+            "AP_ci": [
+              0.028952,
+              0.054117
+            ]
+          }
+        },
+        "Signal: balance_flow_shape": {
+          "validation": {
+            "AP": 0.34627777961285133,
+            "Recall": 0.02193,
+            "Alerts": 7
+          },
+          "test": {
+            "AP": 0.35972400256371273,
+            "AP_ci": [
+              0.310724,
+              0.423218
+            ],
+            "Precision": 0.2857,
+            "Recall": 0.0088,
+            "Alerts": 7,
+            "selected_k_test": 7
+          },
+          "heldout_archetype": {
+            "archetype": "structuring_no_topology",
+            "positives": 38,
+            "alerts": 6,
+            "tp": 1,
+            "fp": 5,
+            "precision": 0.166667,
+            "precision_wilson_95": [
+              0.030053,
+              0.563503
+            ],
+            "recall": 0.026316,
+            "recall_wilson_95": [
+              0.004661,
+              0.134949
+            ],
+            "AP": 0.118291,
+            "AP_ci": [
+              0.081076,
+              0.205362
+            ]
+          }
+        },
+        "Fusion with graph v1 (weight learned on train)": {
+          "validation": {
+            "AP": 0.29759198524491093,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.32888601211623225,
+            "AP_ci": [
+              0.283846,
+              0.391776
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "structuring_no_topology",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.10247,
+            "AP_ci": [
+              0.07009,
+              0.159934
+            ]
+          }
+        },
+        "Fusion with graph c1 (weight learned on train)": {
+          "validation": {
+            "AP": 0.29759198524491093,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.32888601211623225,
+            "AP_ci": [
+              0.283846,
+              0.391776
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "structuring_no_topology",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.10247,
+            "AP_ci": [
+              0.07009,
+              0.159934
+            ]
+          }
+        },
+        "Fusion with graph c2 (weight learned on train)": {
+          "validation": {
+            "AP": 0.29759198524491093,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.32888601211623225,
+            "AP_ci": [
+              0.283846,
+              0.391776
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "structuring_no_topology",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.10247,
+            "AP_ci": [
+              0.07009,
+              0.159934
+            ]
+          }
+        },
+        "Fusion with graph c3 (weight learned on train)": {
+          "validation": {
+            "AP": 0.29759198524491093,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.32888601211623225,
+            "AP_ci": [
+              0.283846,
+              0.391776
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "structuring_no_topology",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.10247,
+            "AP_ci": [
+              0.07009,
+              0.159934
+            ]
+          }
+        },
+        "Fusion with graph v2 (weight learned on train)": {
+          "validation": {
+            "AP": 0.29759198524491093,
+            "Recall": 0.0,
+            "Alerts": 0
+          },
+          "test": {
+            "AP": 0.32888601211623225,
+            "AP_ci": [
+              0.283846,
+              0.391776
+            ],
+            "Precision": 0.0,
+            "Recall": 0.0,
+            "Alerts": 0,
+            "selected_k_test": 0
+          },
+          "heldout_archetype": {
+            "archetype": "structuring_no_topology",
+            "positives": 38,
+            "alerts": 0,
+            "tp": 0,
+            "fp": 0,
+            "precision": 0.0,
+            "precision_wilson_95": [
+              0.0,
+              0.0
+            ],
+            "recall": 0.0,
+            "recall_wilson_95": [
+              0.0,
+              0.09181
+            ],
+            "AP": 0.10247,
+            "AP_ci": [
+              0.07009,
+              0.159934
+            ]
+          }
+        }
+      },
+      "signal_validation": {
+        "peer_deviation": {
+          "AP": 0.300338,
+          "recall_at_1pct": 0.02193,
+          "alerts": 9
+        },
+        "self_history_deviation": {
+          "AP": 0.218131,
+          "recall_at_1pct": 0.008772,
+          "alerts": 9
+        },
+        "counterparty_novelty": {
+          "AP": 0.325542,
+          "recall_at_1pct": 0.004386,
+          "alerts": 9
+        },
+        "balance_flow_shape": {
+          "AP": 0.346278,
+          "recall_at_1pct": 0.02193,
+          "alerts": 9
+        }
+      }
+    }
+  },
+  "summary": {
+    "AEGIS Behavioral (deployed B4)": {
+      "folds": 6,
+      "mean_AP": 0.07628,
+      "min_AP": 0.03939,
+      "max_AP": 0.162166,
+      "mean_recall": 0.0,
+      "min_recall": 0.0,
+      "max_recall": 0.0
+    },
+    "AEGIS Behavioral (train-window refit)": {
+      "folds": 6,
+      "mean_AP": 0.098651,
+      "min_AP": 0.031371,
+      "max_AP": 0.323667,
+      "mean_recall": 0.0,
+      "min_recall": 0.0,
+      "max_recall": 0.0
+    },
+    "AEGIS Fusion (deployed, calibrated)": {
+      "folds": 6,
+      "mean_AP": 0.059819,
+      "min_AP": 0.040842,
+      "max_AP": 0.071725,
+      "mean_recall": 0.0,
+      "min_recall": 0.0,
+      "max_recall": 0.0
+    },
+    "AEGIS Temporal": {
+      "folds": 6,
+      "mean_AP": 0.079805,
+      "min_AP": 0.050407,
+      "max_AP": 0.105271,
+      "mean_recall": 0.0,
+      "min_recall": 0.0,
+      "max_recall": 0.0
+    },
+    "AEGIS Threat Memory": {
+      "folds": 6,
+      "mean_AP": 0.095371,
+      "min_AP": 0.044021,
+      "max_AP": 0.161439,
+      "mean_recall": 0.0,
+      "min_recall": 0.0,
+      "max_recall": 0.0
+    },
+    "Fusion with graph c1 (weight learned on train)": {
+      "folds": 6,
+      "mean_AP": 0.083548,
+      "min_AP": 0.04788,
+      "max_AP": 0.127493,
+      "mean_recall": 0.0,
+      "min_recall": 0.0,
+      "max_recall": 0.0
+    },
+    "Fusion with graph c2 (weight learned on train)": {
+      "folds": 6,
+      "mean_AP": 0.083548,
+      "min_AP": 0.04788,
+      "max_AP": 0.127493,
+      "mean_recall": 0.0,
+      "min_recall": 0.0,
+      "max_recall": 0.0
+    },
+    "Fusion with graph c3 (weight learned on train)": {
+      "folds": 6,
+      "mean_AP": 0.083548,
+      "min_AP": 0.04788,
+      "max_AP": 0.127493,
+      "mean_recall": 0.0,
+      "min_recall": 0.0,
+      "max_recall": 0.0
+    },
+    "Fusion with graph v1 (weight learned on train)": {
+      "folds": 6,
+      "mean_AP": 0.083548,
+      "min_AP": 0.04788,
+      "max_AP": 0.127493,
+      "mean_recall": 0.0,
+      "min_recall": 0.0,
+      "max_recall": 0.0
+    },
+    "Fusion with graph v2 (weight learned on train)": {
+      "folds": 6,
+      "mean_AP": 0.083548,
+      "min_AP": 0.04788,
+      "max_AP": 0.127493,
+      "mean_recall": 0.0,
+      "min_recall": 0.0,
+      "max_recall": 0.0
+    },
+    "Graph c1 alone": {
+      "folds": 6,
+      "mean_AP": 0.062602,
+      "min_AP": 0.047233,
+      "max_AP": 0.102811,
+      "mean_recall": 0.0,
+      "min_recall": 0.0,
+      "max_recall": 0.0
+    },
+    "Graph c2 alone": {
+      "folds": 6,
+      "mean_AP": 0.063437,
+      "min_AP": 0.043819,
+      "max_AP": 0.13064,
+      "mean_recall": 0.0,
+      "min_recall": 0.0,
+      "max_recall": 0.0
+    },
+    "Graph c3 alone": {
+      "folds": 6,
+      "mean_AP": 0.060266,
+      "min_AP": 0.045611,
+      "max_AP": 0.09834,
+      "mean_recall": 0.0,
+      "min_recall": 0.0,
+      "max_recall": 0.0
+    },
+    "Graph v1 alone": {
+      "folds": 6,
+      "mean_AP": 0.062372,
+      "min_AP": 0.048558,
+      "max_AP": 0.102374,
+      "mean_recall": 0.0,
+      "min_recall": 0.0,
+      "max_recall": 0.0
+    },
+    "Graph v2 alone": {
+      "folds": 6,
+      "mean_AP": 0.077099,
+      "min_AP": 0.044758,
+      "max_AP": 0.155715,
+      "mean_recall": 0.008772,
+      "min_recall": 0.0,
+      "max_recall": 0.026316
+    },
+    "Plain Isolation Forest": {
+      "folds": 6,
+      "mean_AP": 0.11823,
+      "min_AP": 0.039122,
+      "max_AP": 0.262778,
+      "mean_recall": 0.004386,
+      "min_recall": 0.0,
+      "max_recall": 0.026316
+    },
+    "Signal: balance_flow_shape": {
+      "folds": 6,
+      "mean_AP": 0.10733,
+      "min_AP": 0.037449,
+      "max_AP": 0.155849,
+      "mean_recall": 0.008772,
+      "min_recall": 0.0,
+      "max_recall": 0.026316
+    },
+    "Signal: counterparty_novelty": {
+      "folds": 6,
+      "mean_AP": 0.081946,
+      "min_AP": 0.031257,
+      "max_AP": 0.11766,
+      "mean_recall": 0.0,
+      "min_recall": 0.0,
+      "max_recall": 0.0
+    },
+    "Signal: peer_deviation": {
+      "folds": 6,
+      "mean_AP": 0.145259,
+      "min_AP": 0.03726,
+      "max_AP": 0.351139,
+      "mean_recall": 0.0,
+      "min_recall": 0.0,
+      "max_recall": 0.0
+    },
+    "Signal: self_history_deviation": {
+      "folds": 6,
+      "mean_AP": 0.046375,
+      "min_AP": 0.041663,
+      "max_AP": 0.052036,
+      "mean_recall": 0.0,
+      "min_recall": 0.0,
+      "max_recall": 0.0
+    },
+    "XGBoost": {
+      "folds": 6,
+      "mean_AP": 0.319904,
+      "min_AP": 0.030842,
+      "max_AP": 0.662049,
+      "mean_recall": 0.0,
+      "min_recall": 0.0,
+      "max_recall": 0.0
+    }
+  }
+}

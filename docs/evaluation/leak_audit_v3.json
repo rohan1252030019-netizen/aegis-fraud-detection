@@ -1,0 +1,619 @@
+{
+  "generator": "v3",
+  "seed": 20260201,
+  "accounts": 900,
+  "mules": 228,
+  "audit_windows": [
+    "train",
+    "validation"
+  ],
+  "provenance": {
+    "generated_at": "2026-11-06 14:29:14 India Standard Time",
+    "git": {
+      "commit": "903905316ed178ef19c22f51461b802407312e77",
+      "dirty_tracked_files": true
+    },
+    "data_sha256": "d872ab7d908576a1a5afeb52a7f20d88275b765c6917ed170e240b871fe9946e"
+  },
+  "feature_auc": {
+    "tx_count": {
+      "auc": 0.447678,
+      "strength": 0.552322,
+      "direction": "lower_is_mule"
+    },
+    "avg_amount": {
+      "auc": 0.747881,
+      "strength": 0.747881,
+      "direction": "higher_is_mule"
+    },
+    "amount_std": {
+      "auc": 0.404421,
+      "strength": 0.595579,
+      "direction": "lower_is_mule"
+    },
+    "send_recv_ratio": {
+      "auc": 0.99938,
+      "strength": 0.99938,
+      "direction": "higher_is_mule"
+    },
+    "unique_counterparties": {
+      "auc": 0.25031,
+      "strength": 0.74969,
+      "direction": "lower_is_mule"
+    },
+    "tx_velocity_per_day": {
+      "auc": 0.922541,
+      "strength": 0.922541,
+      "direction": "higher_is_mule"
+    },
+    "max_amount_ratio": {
+      "auc": 0.141446,
+      "strength": 0.858554,
+      "direction": "lower_is_mule"
+    },
+    "weekend_tx_ratio": {
+      "auc": 0.064685,
+      "strength": 0.935315,
+      "direction": "lower_is_mule"
+    },
+    "activity_span_days": {
+      "auc": 0.0,
+      "strength": 1.0,
+      "direction": "lower_is_mule"
+    },
+    "median_gap_minutes": {
+      "auc": 0.0,
+      "strength": 1.0,
+      "direction": "lower_is_mule"
+    },
+    "min_gap_minutes": {
+      "auc": 0.106477,
+      "strength": 0.893523,
+      "direction": "lower_is_mule"
+    },
+    "distinct_hours": {
+      "auc": 0.096327,
+      "strength": 0.903673,
+      "direction": "lower_is_mule"
+    },
+    "night_tx_ratio": {
+      "auc": 0.340022,
+      "strength": 0.659978,
+      "direction": "lower_is_mule"
+    },
+    "weekend_fraction": {
+      "auc": 0.064685,
+      "strength": 0.935315,
+      "direction": "lower_is_mule"
+    },
+    "round_amount_fraction": {
+      "auc": 0.600877,
+      "strength": 0.600877,
+      "direction": "higher_is_mule"
+    },
+    "same_amount_fraction": {
+      "auc": 0.592686,
+      "strength": 0.592686,
+      "direction": "higher_is_mule"
+    },
+    "amount_cv": {
+      "auc": 0.018459,
+      "strength": 0.981541,
+      "direction": "lower_is_mule"
+    },
+    "amount_p95_over_median": {
+      "auc": 0.0,
+      "strength": 1.0,
+      "direction": "lower_is_mule"
+    },
+    "in_out_amount_ratio": {
+      "auc": 0.00062,
+      "strength": 0.99938,
+      "direction": "lower_is_mule"
+    },
+    "net_flow_ratio": {
+      "auc": 0.00062,
+      "strength": 0.99938,
+      "direction": "lower_is_mule"
+    },
+    "send_fraction": {
+      "auc": 0.408538,
+      "strength": 0.591462,
+      "direction": "lower_is_mule"
+    },
+    "tx_per_counterparty": {
+      "auc": 0.565241,
+      "strength": 0.565241,
+      "direction": "higher_is_mule"
+    },
+    "counterparty_per_tx": {
+      "auc": 0.434759,
+      "strength": 0.565241,
+      "direction": "lower_is_mule"
+    },
+    "burstiness": {
+      "auc": 0.007026,
+      "strength": 0.992974,
+      "direction": "lower_is_mule"
+    },
+    "timestamp_second_zero_fraction": {
+      "auc": 0.454926,
+      "strength": 0.545074,
+      "direction": "lower_is_mule"
+    },
+    "device_id_labelled": {
+      "auc": 0.399123,
+      "strength": 0.600877,
+      "direction": "lower_is_mule"
+    },
+    "in_degree": {
+      "auc": 0.419773,
+      "strength": 0.580227,
+      "direction": "lower_is_mule"
+    },
+    "out_degree": {
+      "auc": 0.180371,
+      "strength": 0.819629,
+      "direction": "lower_is_mule"
+    },
+    "in_transactions": {
+      "auc": 0.419773,
+      "strength": 0.580227,
+      "direction": "lower_is_mule"
+    },
+    "out_transactions": {
+      "auc": 0.344479,
+      "strength": 0.655521,
+      "direction": "lower_is_mule"
+    },
+    "unique_senders": {
+      "auc": 0.419773,
+      "strength": 0.580227,
+      "direction": "lower_is_mule"
+    },
+    "unique_receivers": {
+      "auc": 0.180371,
+      "strength": 0.819629,
+      "direction": "lower_is_mule"
+    },
+    "out_repeat_ratio": {
+      "auc": 0.565241,
+      "strength": 0.565241,
+      "direction": "higher_is_mule"
+    },
+    "shared_device_accounts": {
+      "auc": 0.635234,
+      "strength": 0.635234,
+      "direction": "higher_is_mule"
+    }
+  },
+  "feature_ranking": [
+    {
+      "feature": "activity_span_days",
+      "auc": 0.0,
+      "strength": 1.0,
+      "direction": "lower_is_mule"
+    },
+    {
+      "feature": "amount_p95_over_median",
+      "auc": 0.0,
+      "strength": 1.0,
+      "direction": "lower_is_mule"
+    },
+    {
+      "feature": "median_gap_minutes",
+      "auc": 0.0,
+      "strength": 1.0,
+      "direction": "lower_is_mule"
+    },
+    {
+      "feature": "in_out_amount_ratio",
+      "auc": 0.00062,
+      "strength": 0.99938,
+      "direction": "lower_is_mule"
+    },
+    {
+      "feature": "net_flow_ratio",
+      "auc": 0.00062,
+      "strength": 0.99938,
+      "direction": "lower_is_mule"
+    },
+    {
+      "feature": "send_recv_ratio",
+      "auc": 0.99938,
+      "strength": 0.99938,
+      "direction": "higher_is_mule"
+    },
+    {
+      "feature": "burstiness",
+      "auc": 0.007026,
+      "strength": 0.992974,
+      "direction": "lower_is_mule"
+    },
+    {
+      "feature": "amount_cv",
+      "auc": 0.018459,
+      "strength": 0.981541,
+      "direction": "lower_is_mule"
+    },
+    {
+      "feature": "weekend_fraction",
+      "auc": 0.064685,
+      "strength": 0.935315,
+      "direction": "lower_is_mule"
+    },
+    {
+      "feature": "weekend_tx_ratio",
+      "auc": 0.064685,
+      "strength": 0.935315,
+      "direction": "lower_is_mule"
+    },
+    {
+      "feature": "tx_velocity_per_day",
+      "auc": 0.922541,
+      "strength": 0.922541,
+      "direction": "higher_is_mule"
+    },
+    {
+      "feature": "distinct_hours",
+      "auc": 0.096327,
+      "strength": 0.903673,
+      "direction": "lower_is_mule"
+    },
+    {
+      "feature": "min_gap_minutes",
+      "auc": 0.106477,
+      "strength": 0.893523,
+      "direction": "lower_is_mule"
+    },
+    {
+      "feature": "max_amount_ratio",
+      "auc": 0.141446,
+      "strength": 0.858554,
+      "direction": "lower_is_mule"
+    },
+    {
+      "feature": "out_degree",
+      "auc": 0.180371,
+      "strength": 0.819629,
+      "direction": "lower_is_mule"
+    },
+    {
+      "feature": "unique_receivers",
+      "auc": 0.180371,
+      "strength": 0.819629,
+      "direction": "lower_is_mule"
+    },
+    {
+      "feature": "unique_counterparties",
+      "auc": 0.25031,
+      "strength": 0.74969,
+      "direction": "lower_is_mule"
+    },
+    {
+      "feature": "avg_amount",
+      "auc": 0.747881,
+      "strength": 0.747881,
+      "direction": "higher_is_mule"
+    },
+    {
+      "feature": "night_tx_ratio",
+      "auc": 0.340022,
+      "strength": 0.659978,
+      "direction": "lower_is_mule"
+    },
+    {
+      "feature": "out_transactions",
+      "auc": 0.344479,
+      "strength": 0.655521,
+      "direction": "lower_is_mule"
+    },
+    {
+      "feature": "shared_device_accounts",
+      "auc": 0.635234,
+      "strength": 0.635234,
+      "direction": "higher_is_mule"
+    },
+    {
+      "feature": "device_id_labelled",
+      "auc": 0.399123,
+      "strength": 0.600877,
+      "direction": "lower_is_mule"
+    },
+    {
+      "feature": "round_amount_fraction",
+      "auc": 0.600877,
+      "strength": 0.600877,
+      "direction": "higher_is_mule"
+    },
+    {
+      "feature": "amount_std",
+      "auc": 0.404421,
+      "strength": 0.595579,
+      "direction": "lower_is_mule"
+    },
+    {
+      "feature": "same_amount_fraction",
+      "auc": 0.592686,
+      "strength": 0.592686,
+      "direction": "higher_is_mule"
+    },
+    {
+      "feature": "send_fraction",
+      "auc": 0.408538,
+      "strength": 0.591462,
+      "direction": "lower_is_mule"
+    },
+    {
+      "feature": "in_degree",
+      "auc": 0.419773,
+      "strength": 0.580227,
+      "direction": "lower_is_mule"
+    },
+    {
+      "feature": "in_transactions",
+      "auc": 0.419773,
+      "strength": 0.580227,
+      "direction": "lower_is_mule"
+    },
+    {
+      "feature": "unique_senders",
+      "auc": 0.419773,
+      "strength": 0.580227,
+      "direction": "lower_is_mule"
+    },
+    {
+      "feature": "counterparty_per_tx",
+      "auc": 0.434759,
+      "strength": 0.565241,
+      "direction": "lower_is_mule"
+    },
+    {
+      "feature": "out_repeat_ratio",
+      "auc": 0.565241,
+      "strength": 0.565241,
+      "direction": "higher_is_mule"
+    },
+    {
+      "feature": "tx_per_counterparty",
+      "auc": 0.565241,
+      "strength": 0.565241,
+      "direction": "higher_is_mule"
+    },
+    {
+      "feature": "tx_count",
+      "auc": 0.447678,
+      "strength": 0.552322,
+      "direction": "lower_is_mule"
+    },
+    {
+      "feature": "timestamp_second_zero_fraction",
+      "auc": 0.454926,
+      "strength": 0.545074,
+      "direction": "lower_is_mule"
+    }
+  ],
+  "high_leak_features": [
+    {
+      "feature": "activity_span_days",
+      "auc": 0.0,
+      "strength": 1.0,
+      "direction": "lower_is_mule",
+      "explanation": "Mule activity is compressed into a short burst, legitimate activity spans most of the week."
+    },
+    {
+      "feature": "amount_p95_over_median",
+      "auc": 0.0,
+      "strength": 1.0,
+      "direction": "lower_is_mule",
+      "explanation": "Generator convention; inspect the feature definition."
+    },
+    {
+      "feature": "median_gap_minutes",
+      "auc": 0.0,
+      "strength": 1.0,
+      "direction": "lower_is_mule",
+      "explanation": "Archetype events are emitted at fixed minute offsets."
+    },
+    {
+      "feature": "in_out_amount_ratio",
+      "auc": 0.00062,
+      "strength": 0.99938,
+      "direction": "lower_is_mule",
+      "explanation": "Near pass-through archetypes send almost exactly what they receive."
+    },
+    {
+      "feature": "net_flow_ratio",
+      "auc": 0.00062,
+      "strength": 0.99938,
+      "direction": "lower_is_mule",
+      "explanation": "Mule accounts are net pass-through, legitimate accounts retain salary."
+    },
+    {
+      "feature": "send_recv_ratio",
+      "auc": 0.99938,
+      "strength": 0.99938,
+      "direction": "higher_is_mule",
+      "explanation": "Mule archetypes are built as near pass-through, so sent/received amount separates them from salaried accounts."
+    },
+    {
+      "feature": "burstiness",
+      "auc": 0.007026,
+      "strength": 0.992974,
+      "direction": "lower_is_mule",
+      "explanation": "Fixed inter-arrival spacing makes mule sequences more regular than ordinary spending."
+    },
+    {
+      "feature": "amount_cv",
+      "auc": 0.018459,
+      "strength": 0.981541,
+      "direction": "lower_is_mule",
+      "explanation": "Same as amount_std: the amount distribution shape follows the archetype."
+    }
+  ],
+  "constant_features": [
+    {
+      "feature": "account_id_labelled",
+      "value": 1.0,
+      "id_token_feature": true,
+      "leak": true,
+      "note": "Account id embeds a MULE/LEGIT token, so an id-aware model can read the label."
+    },
+    {
+      "feature": "tx_id_labelled_fraction",
+      "value": 1.0,
+      "id_token_feature": true,
+      "leak": true,
+      "note": "Transaction ids embed MULE/LEGIT/archetype words."
+    },
+    {
+      "feature": "in_repeat_ratio",
+      "value": 0.0,
+      "id_token_feature": false,
+      "leak": false,
+      "note": "Archetype counterparties repeat at a fixed rate."
+    },
+    {
+      "feature": "round_1000_fraction",
+      "value": 0.0,
+      "id_token_feature": false,
+      "leak": false,
+      "note": "Large mule funding transfers are round thousands; legitimate salaries are not."
+    },
+    {
+      "feature": "shared_devices",
+      "value": 1.0,
+      "id_token_feature": false,
+      "leak": false,
+      "note": "Device sharing is assigned per archetype, not by observed behaviour."
+    }
+  ],
+  "id_token_leaks": [
+    {
+      "feature": "account_id_labelled",
+      "value": 1.0,
+      "id_token_feature": true,
+      "leak": true,
+      "note": "Account id embeds a MULE/LEGIT token, so an id-aware model can read the label."
+    },
+    {
+      "feature": "tx_id_labelled_fraction",
+      "value": 1.0,
+      "id_token_feature": true,
+      "leak": true,
+      "note": "Transaction ids embed MULE/LEGIT/archetype words."
+    }
+  ],
+  "engine_scores": {
+    "AEGIS Behavioral": {
+      "train": {
+        "auc": 0.738973,
+        "strength": 0.738973,
+        "direction": "higher_is_mule",
+        "explanation": "Isolation Forest behavioural score built from the same eight features."
+      },
+      "validation": {
+        "auc": 0.739848,
+        "strength": 0.739848,
+        "direction": "higher_is_mule",
+        "explanation": "Isolation Forest behavioural score built from the same eight features."
+      },
+      "explanation": "Isolation Forest behavioural score built from the same eight features."
+    },
+    "AEGIS Fusion": {
+      "train": {
+        "auc": 0.914927,
+        "strength": 0.914927,
+        "direction": "higher_is_mule",
+        "explanation": "Weighted combination of the engines above."
+      },
+      "validation": {
+        "auc": 0.923709,
+        "strength": 0.923709,
+        "direction": "higher_is_mule",
+        "explanation": "Weighted combination of the engines above."
+      },
+      "explanation": "Weighted combination of the engines above."
+    },
+    "AEGIS Graph": {
+      "train": {
+        "auc": 0.644241,
+        "strength": 0.644241,
+        "direction": "higher_is_mule",
+        "explanation": "Topology rules built from the same degree shapes."
+      },
+      "validation": {
+        "auc": 0.651136,
+        "strength": 0.651136,
+        "direction": "higher_is_mule",
+        "explanation": "Topology rules built from the same degree shapes."
+      },
+      "explanation": "Topology rules built from the same degree shapes."
+    },
+    "AEGIS Temporal": {
+      "train": {
+        "auc": 0.979545,
+        "strength": 0.979545,
+        "direction": "higher_is_mule",
+        "explanation": "Rule engine with fixed velocity/structuring thresholds that match the archetype design."
+      },
+      "validation": {
+        "auc": 0.978521,
+        "strength": 0.978521,
+        "direction": "higher_is_mule",
+        "explanation": "Rule engine with fixed velocity/structuring thresholds that match the archetype design."
+      },
+      "explanation": "Rule engine with fixed velocity/structuring thresholds that match the archetype design."
+    },
+    "AEGIS Threat Memory": {
+      "train": {
+        "auc": 0.861199,
+        "strength": 0.861199,
+        "direction": "higher_is_mule",
+        "explanation": "Synthetic seed records and generated account fingerprints."
+      },
+      "validation": {
+        "auc": 0.860798,
+        "strength": 0.860798,
+        "direction": "higher_is_mule",
+        "explanation": "Synthetic seed records and generated account fingerprints."
+      },
+      "explanation": "Synthetic seed records and generated account fingerprints."
+    },
+    "Plain Isolation Forest": {
+      "train": {
+        "auc": 0.880646,
+        "strength": 0.880646,
+        "direction": "higher_is_mule",
+        "explanation": "Unsupervised model fitted on the same behavioural features that encode the archetypes."
+      },
+      "validation": {
+        "auc": 0.887368,
+        "strength": 0.887368,
+        "direction": "higher_is_mule",
+        "explanation": "Unsupervised model fitted on the same behavioural features that encode the archetypes."
+      },
+      "explanation": "Unsupervised model fitted on the same behavioural features that encode the archetypes."
+    },
+    "XGBoost": {
+      "train": {
+        "auc": 1.0,
+        "strength": 1.0,
+        "direction": "higher_is_mule",
+        "explanation": "Supervised model fitted on the generated labels; it can combine the generator's archetype conventions."
+      },
+      "validation": {
+        "auc": 1.0,
+        "strength": 1.0,
+        "direction": "higher_is_mule",
+        "explanation": "Supervised model fitted on the generated labels; it can combine the generator's archetype conventions."
+      },
+      "explanation": "Supervised model fitted on the generated labels; it can combine the generator's archetype conventions."
+    }
+  },
+  "notes": [
+    "The audit uses train + validation only; the test window is not scored.",
+    "High AUC is a generator tell, not evidence of real-world detection.",
+    "XGBoost is a supervised upper bound fitted on generated labels."
+  ]
+}

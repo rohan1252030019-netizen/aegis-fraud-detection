@@ -1,4 +1,4 @@
-# Local public datasets (Phase 2.1e)
+# Local public datasets (Phase 2.2)
 
 AEGIS runs air-gapped. This directory is the **only** place the public-dataset
 evaluator reads from. `scripts/evaluate_public.py` never downloads anything: if a
@@ -9,6 +9,17 @@ Place files here with the exact names below. The evaluator records a SHA-256 for
 each file it reads. Hashes are intentionally left as `not present` in this repo
 until an operator places the file; do not copy a hash from a website, compute it
 locally.
+
+### Licence-caution legend
+
+| Flag | Meaning for this repository |
+| :--- | :--- |
+| **SA** | ShareAlike / data-sharing terms. Adapted material or redistribution may carry obligations. |
+| **NC** | NonCommercial. Commercial use, including product training, is restricted. |
+| **ND** | NoDerivatives. Distribution of adapted material is restricted. |
+
+Every row below **needs legal review before any commercial or bank-facing use**.
+A permissive-sounding source page is not a legal opinion.
 
 PowerShell:
 
@@ -30,12 +41,12 @@ print(sha256(Path("data/HI-Small_Trans.csv").read_bytes()).hexdigest())
 
 **Expected file names** (place any subset; each is evaluated independently):
 
-| Dataset id | Exact file name | Source | Licence stated on the source page |
-| :--- | :--- | :--- | :--- |
-| `ibm_aml_hi_small` | `HI-Small_Trans.csv` | <https://github.com/IBM/AML-Data> | Community Data License Agreement - Sharing - Version 1.0 (CDLA-Sharing-1.0), <https://cdla.dev/sharing-1-0/> |
-| `ibm_aml_hi_medium` | `HI-Medium_Trans.csv` | <https://github.com/IBM/AML-Data> | same as above |
-| `ibm_aml_li_small` | `LI-Small_Trans.csv` | <https://github.com/IBM/AML-Data> | same as above |
-| `ibm_aml_li_medium` | `LI-Medium_Trans.csv` | <https://github.com/IBM/AML-Data> | same as above |
+| Dataset id | Exact file name | Source | Licence stated on the source page | Caution | SHA-256 (record at run time) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `ibm_aml_hi_small` | `HI-Small_Trans.csv` | <https://github.com/IBM/AML-Data> | Community Data License Agreement - Sharing - Version 1.0 (CDLA-Sharing-1.0), <https://cdla.dev/sharing-1-0/> | **SA** — data-sharing terms; legal review before commercial or bank-facing use | `not present` |
+| `ibm_aml_hi_medium` | `HI-Medium_Trans.csv` | <https://github.com/IBM/AML-Data> | same as above | **SA** — same | `not present` |
+| `ibm_aml_li_small` | `LI-Small_Trans.csv` | <https://github.com/IBM/AML-Data> | same as above | **SA** — same | `not present` |
+| `ibm_aml_li_medium` | `LI-Medium_Trans.csv` | <https://github.com/IBM/AML-Data> | same as above | **SA** — same | `not present` |
 
 **SHA-256:** `not present` for every file above until an operator places it.
 
@@ -59,9 +70,9 @@ review**.
 
 **Expected file name:**
 
-| Dataset id | Exact file name | Source | Licence stated on the source page |
-| :--- | :--- | :--- | :--- |
-| `paysim` | `PS_20174392719_1491204439457_log.csv` | <https://www.kaggle.com/datasets/ealaxi/paysim1> | CC BY-SA 4.0, <https://creativecommons.org/licenses/by-sa/4.0/> |
+| Dataset id | Exact file name | Source | Licence stated on the source page | Caution | SHA-256 (record at run time) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `paysim` | `PS_20174392719_1491204439457_log.csv` | <https://www.kaggle.com/datasets/ealaxi/paysim1> | CC BY-SA 4.0, <https://creativecommons.org/licenses/by-sa/4.0/> | **SA** — share-alike; attribution required; legal review before commercial or bank-facing use | `not present` |
 
 **SHA-256:** `not present` until the file is placed.
 
@@ -83,11 +94,11 @@ adapted material. Any redistribution **needs compliance/legal review**.
 
 **Expected file names:**
 
-| Dataset id | Exact file name | Source | Licence stated on the source page |
-| :--- | :--- | :--- | :--- |
-| `elliptic` | `elliptic_txs_features.csv` | <https://www.kaggle.com/datasets/ellipticco/elliptic-data-set> | Attribution-NonCommercial-NoDerivatives 4.0 International (CC BY-NC-ND 4.0), <https://creativecommons.org/licenses/by-nc-nd/4.0/> |
-| `elliptic` | `elliptic_txs_classes.csv` | same | same |
-| `elliptic` | `elliptic_txs_edgelist.csv` | same | same |
+| Dataset id | Exact file name | Source | Licence stated on the source page | Caution | SHA-256 (record at run time) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `elliptic` | `elliptic_txs_features.csv` | <https://www.kaggle.com/datasets/ellipticco/elliptic-data-set> | Attribution-NonCommercial-NoDerivatives 4.0 International (CC BY-NC-ND 4.0), <https://creativecommons.org/licenses/by-nc-nd/4.0/> | **NC + ND** — no commercial use, no derivatives; legal review before any bank-facing use | `not present` |
+| `elliptic` | `elliptic_txs_classes.csv` | same | same | **NC + ND** — same | `not present` |
+| `elliptic` | `elliptic_txs_edgelist.csv` | same | same | **NC + ND** — same | `not present` |
 
 **SHA-256:** `not present` for all three files until placed.
 
@@ -116,3 +127,16 @@ commercial claim without explicit permission. **Needs compliance/legal review.**
   time, so they are **not** account-disjoint. The report says so.
 * No public-dataset number in this repository may be quoted as a production or
   regulatory result. All interpretation **needs compliance/legal review**.
+
+## Hash and repository rules
+
+* Every SHA-256 in this table is `not present` until an operator places the file
+  and computes the hash locally. Never copy a hash from a website, a forum or a
+  package listing; a copied hash is not provenance.
+* Record the computed hash in this table and in
+  `docs/evaluation/public_datasets.json` in the same change.
+* `.gitignore` excludes `data/*` except `data/README.md` and `data/sample/`.
+  Dataset files must never be committed. If a file was already tracked before
+  this rule, remove it from the index in a separate, reviewed change.
+* Do not place a public dataset next to a synthetic cohort and report one merged
+  number. Synthetic and public results are labelled separately.
