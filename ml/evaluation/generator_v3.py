@@ -506,8 +506,9 @@ def _validate(cohort: GeneratedCohort) -> None:
     }:
         raise AssertionError("unseen archetype must contain only mule labels")
     if cohort.unseen_accounts:
+        expected_archetype = cohort.unseen_archetype or UNSEEN_ARCHETYPE
         for account in cohort.unseen_accounts:
-            if cohort.archetypes[account] != UNSEEN_ARCHETYPE:
+            if cohort.archetypes[account] != expected_archetype:
                 raise AssertionError("unseen account has the wrong archetype")
 
     for row in frame.itertuples(index=False):
