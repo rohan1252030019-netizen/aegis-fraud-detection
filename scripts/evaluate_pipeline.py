@@ -1,5 +1,5 @@
 """
-AEGIS - Phase 2.1 quantitative evaluation (SYNTHETIC, DETECTOR-ALIGNED).
+AEGIS - Phase 2.1/2.2 quantitative evaluation (SYNTHETIC).
 
 Protocol:
 - Three chronological windows with disjoint account namespaces:
@@ -255,6 +255,7 @@ def build_time_split(
     now: datetime | None = None,
     lookback_days: float = 7.0,
     generator: str = "v3",
+    holdout_archetype: str | None = None,
 ) -> dict[str, Any]:
     """Build train/validation/test cohorts with disjoint accounts and time.
 
@@ -262,11 +263,14 @@ def build_time_split(
     archetype out of train and validation and injects it into test only.
     ``generator="v2"`` keeps the earlier detector-aligned generator available for
     reproducing historical artifacts and for backward-compatible tests.
+    ``generator="v3_1"`` is the Phase 2.2 tell-reduced generator. Passing
+    ``holdout_archetype`` additionally excludes that archetype from train and
+    validation and forces it into the test window (leave-one-archetype-out).
     """
     if mules >= accounts:
         raise ValueError("mules must be fewer than accounts")
-    if generator not in {"v2", "v3"}:
-        raise ValueError("generator must be 'v2' or 'v3'")
+    if generator not in {"v2", "v3", "v3_1"}:
+        raise ValueError("generator must be 'v2', 'v3' or 'v3_1'")
     now = now or datetime.now(timezone.utc)
     legit = accounts - mules
     splits = {
@@ -277,6 +281,8 @@ def build_time_split(
     namespaces = {"train": "TR3", "validation": "VA3", "test": "TE3"}
     if generator == "v2":
         namespaces = {"train": "TR2", "validation": "VA2", "test": "TE2"}
+    elif generator == "v3_1":
+        namespaces = {"train": "TR31", "validation": "VA31", "test": "TE31"}
     seeds = {"train": seed, "validation": seed + 1, "test": seed + 2}
     frames: dict[str, pd.DataFrame] = {}
     truths: dict[str, dict[str, bool]] = {}
@@ -299,6 +305,39 @@ def build_time_split(
             archetypes[name] = meta["archetypes"]
             unseen_accounts[name] = list(meta["unseen_accounts"])
             unseen_archetype = meta["unseen_archetype"]
+        elif generator == "v3_1":
+            from ml.evaluation.generator_v3_1 import (
+                ALL_ARCHETYPES,
+                SEEN_ARCHETYPES,
+                UNSEEN_ARCHETYPE,
+                generate_v31_dataset,
+            )
+
+            if name == "test":
+                allowed = list(ALL_ARCHETYPES)
+                force = holdout_archetype or UNSEEN_ARCHETYPE
+                heldout = holdout_archetype or UNSEEN_ARCHETYPE
+            else:
+                excluded = holdout_archetype or UNSEEN_ARCHETYPE
+                allowed = [item for item in SEEN_ARCHETYPES if item != excluded]
+                if holdout_archetype and holdout_archetype not in SEEN_ARCHETYPES:
+                    allowed = [item for item in ALL_ARCHETYPES if item != excluded and item != UNSEEN_ARCHETYPE]
+                force = None
+                heldout = None
+            df, truth, meta = generate_v31_dataset(
+                num_legit=legit,
+                num_mule=mules,
+                seed=seeds[name],
+                end_time=end_time,
+                namespace=namespaces[name],
+                lookback_days=lookback_days,
+                archetypes=allowed,
+                force_archetype=force,
+                heldout_archetype=heldout,
+            )
+            archetypes[name] = meta["archetypes"]
+            unseen_accounts[name] = list(meta["unseen_accounts"])
+            unseen_archetype = meta["unseen_archetype"] or unseen_archetype
         else:
             df, truth = generate_benchmark_dataset(
                 num_legit=legit,
@@ -321,9 +360,9 @@ def build_time_split(
         raise AssertionError("train/validation accounts overlap")
     if not set(truths["validation"]).isdisjoint(set(truths["test"])):
         raise AssertionError("validation/test accounts overlap")
-    if generator == "v3" and unseen_accounts["train"]:
+    if generator in {"v3", "v3_1"} and unseen_accounts["train"]:
         raise AssertionError("unseen archetype leaked into the training window")
-    if generator == "v3" and unseen_accounts["validation"]:
+    if generator in {"v3", "v3_1"} and unseen_accounts["validation"]:
         raise AssertionError("unseen archetype leaked into the validation window")
 
     return {
@@ -1162,22 +1201,22 @@ def render_markdown(results: dict[str, Any]) -> str:
 
     circularity = "\n".join(f"- {item}" for item in results.get("circularity", []))
 
-    return f"""# AEGIS Synthetic Evaluation & Benchmark Report (Phase 2.1)
+    return f"""# AEGIS Synthetic Evaluation & Benchmark Report (Phase {protocol.get('evaluation_version', '2.1')})
 
 **Dataset label**: `{protocol['dataset_label']}` — generated data only, not customer data  
 **Evaluation date**: {provenance['generated_at']}  
-**Generator**: `scripts/evaluate_pipeline.py`  
+**Generator**: `{protocol.get('generator', 'v2')}` (run via `scripts/evaluate_pipeline.py`)  
 **Git commit**: `{provenance['git']['commit']}` (tracked files dirty: {provenance['git'].get('dirty_tracked_files')})  
 **Data SHA-256**: `{provenance['data_sha256']}`  
 **Seed**: `{protocol['seed']}`  
 **Specification reference**: VIT FF No. 180 (Section 3 Performance Metrics) and Patent Claims 1-8
 
-> **Status: synthetic benchmark, not independent validation.** V3 defines mule
-> archetypes by behaviour and holds one archetype out of train/validation, but the
-> cohort is still generated, not a bank sample. These numbers describe pipeline
-> behaviour on generated data, not real-world fraud-detection performance. No
-> production, regulatory or sub-100 ms claim is made. Legal/regulatory
-> interpretation needs compliance/legal review.
+> **Status: synthetic benchmark, not independent validation.** The generator
+> defines mule archetypes by behaviour; V3.1 additionally removes the identifier
+> and timing tells found in V3. The cohort is still generated, not a bank sample.
+> These numbers describe pipeline behaviour on generated data, not real-world
+> fraud-detection performance. No production, regulatory or sub-100 ms claim is
+> made. Legal/regulatory interpretation needs compliance/legal review.
 
 ---
 
@@ -1439,10 +1478,11 @@ python scripts/render_evaluation.py --artifact {results['artifact_path']}
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
-def _build_artifact_path(output: str | None) -> Path:
+def _build_artifact_path(output: str | None, generator: str = "v3") -> Path:
     if output:
         return Path(output).resolve()
-    return (ROOT / "docs" / "evaluation" / "phase2_1_artifact.json").resolve()
+    filename = "phase2_2_artifact.json" if generator == "v3_1" else "phase2_1_artifact.json"
+    return (ROOT / "docs" / "evaluation" / filename).resolve()
 
 
 def run_evaluation(
@@ -1456,6 +1496,8 @@ def run_evaluation(
     report_path: Path | None = None,
     end_time: datetime | None = None,
     progress: bool = True,
+    generator: str = "v3",
+    holdout_archetype: str | None = None,
 ) -> dict[str, Any]:
     started = time.monotonic()
     # A frozen window end makes (seed, end_time) a complete dataset description.
@@ -1465,12 +1507,17 @@ def run_evaluation(
         accounts=accounts,
         mules=mules,
         now=now,
+        generator=generator,
+        holdout_archetype=holdout_archetype,
     )
     frames = split["frames"]
     truths = split["truths"]
 
     print("=" * 72)
-    print("AEGIS PHASE 2.1 EVALUATION (SYNTHETIC, NOT INDEPENDENT VALIDATION)")
+    print(
+        f"AEGIS PHASE {'2.2' if generator == 'v3_1' else '2.1'} EVALUATION "
+        "(SYNTHETIC, NOT INDEPENDENT VALIDATION)"
+    )
     print("=" * 72)
     print(
         f"Train: {len(truths['train'])} accounts / {len(frames['train'])} tx "
@@ -1910,10 +1957,16 @@ def run_evaluation(
         },
     }
 
+    dataset_label = {
+        "v2": "SYNTHETIC_DETECTOR_ALIGNED_V2",
+        "v3": DATASET_LABEL,
+        "v3_1": "SYNTHETIC_BEHAVIOUR_DEFINED_V3_1",
+    }.get(generator, DATASET_LABEL)
     protocol = {
-        "dataset_label": DATASET_LABEL,
-        "evaluation_version": EVALUATION_VERSION,
+        "dataset_label": dataset_label,
+        "evaluation_version": "2.2" if generator == "v3_1" else EVALUATION_VERSION,
         "generator": split.get("generator", "v2"),
+        "holdout_archetype": holdout_archetype,
         "unseen_archetype": split.get("unseen_archetype") or None,
         "unseen_test_accounts": len(split.get("unseen_accounts", {}).get("test", [])),
         "split_type": "three chronological windows with disjoint account namespaces",
@@ -2027,6 +2080,19 @@ def main() -> int:
     parser.add_argument("--accounts", type=int, default=DEFAULT_ACCOUNTS)
     parser.add_argument("--mules", type=int, default=DEFAULT_MULES)
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
+    parser.add_argument(
+        "--generator",
+        type=str,
+        default="v3",
+        choices=["v2", "v3", "v3_1"],
+        help="Synthetic generator. v3 is Phase 2.1; v3_1 is the Phase 2.2 tell-reduced generator.",
+    )
+    parser.add_argument(
+        "--holdout-archetype",
+        type=str,
+        default=None,
+        help="Generator v3_1 only: exclude this archetype from train/validation and force it into test.",
+    )
     parser.add_argument("--bootstrap", type=int, default=DEFAULT_BOOTSTRAP)
     parser.add_argument("--paired-bootstrap", type=int, default=2000)
     parser.add_argument(
@@ -2059,8 +2125,10 @@ def main() -> int:
         seed=args.seed,
         bootstrap_iterations=args.bootstrap,
         paired_iterations=args.paired_bootstrap,
-        output_path=_build_artifact_path(args.output),
+        output_path=_build_artifact_path(args.output, args.generator),
         end_time=_parse_end_time(args.end_time),
+        generator=args.generator,
+        holdout_archetype=args.holdout_archetype,
     )
     return 0
 

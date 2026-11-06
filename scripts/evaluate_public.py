@@ -622,7 +622,7 @@ def _evaluate_windows(
 
 def _render_markdown(results: dict[str, Any]) -> str:
     lines = [
-        "# Public-Dataset Evaluation (Phase 2.1e)",
+        "# Public-Dataset Evaluation (Phase 2.2)",
         "",
         "All datasets are read from local files under `data/`. Nothing is downloaded.",
         "A missing file is reported as **not run**; it is never replaced by synthetic data.",
@@ -630,8 +630,10 @@ def _render_markdown(results: dict[str, Any]) -> str:
         "because account ids persist across time in these datasets.",
         "",
         "Legal/regulatory use of any row below needs compliance/legal review. PaySim is",
-        "CC BY-SA 4.0; Elliptic is CC BY-NC-ND 4.0 (non-commercial, no derivatives); IBM",
-        "AML data is CDLA-Sharing-1.0. See `data/README.md` for the exact file list.",
+        "CC BY-SA 4.0 (**SA**: share-alike); Elliptic is CC BY-NC-ND 4.0 (**NC + ND**:",
+        "non-commercial, no derivatives); IBM AML data is CDLA-Sharing-1.0 (**SA**:",
+        "data-sharing terms). Every row needs legal review before any commercial or",
+        "bank-facing use. See `data/README.md` for the exact file list and caution flags.",
         "",
     ]
     for name, entry in results.items():
