@@ -33,6 +33,7 @@ from ml.preprocessing.pipeline import DataQualityPipeline, PreprocessingReport
 from ml.temporal.engine import TemporalAnalysisEngine
 from ml.behavioral.detector import BehavioralAnomalyDetector
 from ml.graph.engine import FinancialGraphEngine
+from ml.graph.engine_v2 import FinancialGraphEngineV2, configured_variant
 from ml.fusion.engine import EvidenceFusionEngine
 from ml.fusion.evidence import UnifiedRiskProfile, EvidenceItem
 from ml.explainability.engine import SHAPExplainabilityEngine
@@ -66,7 +67,12 @@ class AegisPipelineOrchestrator:
         self.preprocessor = DataQualityPipeline()
         self.temporal_engine = TemporalAnalysisEngine()
         self.behavioral_detector = behavioral_detector or BehavioralAnomalyDetector()
-        self.graph_engine = FinancialGraphEngine()
+        self.graph_rule_version = configured_variant()
+        self.graph_engine = (
+            FinancialGraphEngineV2(self.graph_rule_version)
+            if self.graph_rule_version != "v1"
+            else FinancialGraphEngine()
+        )
         self.fusion_engine = EvidenceFusionEngine()
         self.shap_engine = SHAPExplainabilityEngine(self.behavioral_detector)
         self.verifier = FormalVerificationEngine()
