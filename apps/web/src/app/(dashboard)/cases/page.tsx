@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useRef } from "react";
 import { api, getErrorMessage, isDemoMode } from "@/lib/api";
+import { escapeHtml, sanitizeCsvCell } from "@/lib/sanitize";
 import { MOCK_CASES, MOCK_INVESTIGATION_RESULT } from "@/lib/mockData";
 import { PIPELINE_STAGES } from "@/lib/pipelineStages";
 import {
@@ -76,12 +77,23 @@ interface InvestigationJob {
 
 const DEFAULT_STAGES = PIPELINE_STAGES.map(({ stage, label }) => ({ stage, label }));
 
+function extractAccountIdFromCase(c: CaseItem | null): string {
+  if (!c) return "";
+  const combined = `${c.title || ""} ${c.description || ""}`;
+  const match = combined.match(/\b((?:ACC|PG_ACC)[A-Za-z0-9_-]*)\b/);
+  return match ? match[1] : "";
+}
+
 export default function CasesPage() {
   const demo = isDemoMode();
   const [cases, setCases] = useState<CaseItem[]>(demo ? (MOCK_CASES as any) : []);
   const [selectedCase, setSelectedCase] = useState<CaseItem | null>(
     demo ? (MOCK_CASES[0] as any) : null
   );
+  const [targetAccountId, setTargetAccountId] = useState<string>(
+    demo ? "ACC_1025" : ""
+  );
+  const [jobHistory, setJobHistory] = useState<InvestigationJob[]>([]);
   const [investigating, setInvestigating] = useState(false);
   const [activeJob, setActiveJob] = useState<InvestigationJob | null>(null);
   const [investigationData, setInvestigationData] = useState<any>(
@@ -117,13 +129,22 @@ export default function CasesPage() {
 
   async function loadCases() {
     try {
-      const res = await api.get("/cases");
-      if (res.data?.items && res.data.items.length > 0) {
-        setCases(res.data.items);
-        setSelectedCase(res.data.items[0]);
+      const [res, jobsRes] = await Promise.allSettled([
+        api.get("/cases"),
+        api.get("/cases/investigations?limit=15"),
+      ]);
+      if (jobsRes.status === "fulfilled" && jobsRes.value?.data?.items) {
+        setJobHistory(jobsRes.value.data.items);
+      }
+      if (res.status === "fulfilled" && res.value.data?.items && res.value.data.items.length > 0) {
+        setCases(res.value.data.items);
+        const first = res.value.data.items[0];
+        setSelectedCase(first);
+        setTargetAccountId((prev) => prev || extractAccountIdFromCase(first) || "ACC_1025");
       } else if (isDemoMode()) {
         setCases(MOCK_CASES as any);
         setSelectedCase(MOCK_CASES[0] as any);
+        setTargetAccountId("ACC_1025");
       } else {
         setCases([]);
         setSelectedCase(null);
@@ -142,7 +163,13 @@ export default function CasesPage() {
     }
   }
 
-  async function triggerInvestigation(caseId: string, accountId: string = "ACC_1025") {
+  async function triggerInvestigation(caseId: string, accountId?: string) {
+    const resolvedAccount = (
+      accountId ||
+      targetAccountId ||
+      extractAccountIdFromCase(selectedCase) ||
+      "ACC_1025"
+    ).trim();
     clearTimers();
     setInvestigating(true);
     setError("");
@@ -158,7 +185,7 @@ export default function CasesPage() {
 
     try {
       // 1. Initiate asynchronous AEGIS investigation job
-      const startRes = await api.post(`/cases/${caseId}/investigate/${accountId}`);
+      const startRes = await api.post(`/cases/${caseId}/investigate/${encodeURIComponent(resolvedAccount)}`);
       const initialJob: InvestigationJob = startRes.data;
       setActiveJob(initialJob);
 
@@ -214,7 +241,7 @@ export default function CasesPage() {
         decision: decision,
         notes: `Investigator recorded ${decision} after reviewing rule-based evidence checks, SHAP drivers, and threat memory.`,
       });
-      setFeedbackSuccess(`Case decision recorded: ${decision}. Threat Memory vector database updated.`);
+      setFeedbackSuccess(`Case decision recorded: ${decision}. Threat memory updated.`);
       loadCases();
     } catch (err) {
       setError(getErrorMessage(err));
@@ -241,25 +268,25 @@ Case Reference: ${selectedCase?.case_number || "AEGIS-CASE-001"}
 
 1. RISK CLASSIFICATION & EXECUTIVE SUMMARY
 --------------------------------------------------------------------------------
-Risk Level: ${investigationData.risk_profile?.risk_level || "CRITICAL"}
-Composite Score: ${investigationData.risk_profile?.composite_score || "N/A"}/100
-Classification: ${investigationData.risk_profile?.classification || "Mule Syndicate Aggregator"}
+Risk Level: ${investigationData.risk_profile?.risk_level || "not reported"}
+Composite Score: ${investigationData.risk_profile?.composite_score ?? "not reported"}/100
+Classification: ${investigationData.risk_profile?.classification || "not reported"}
 Confidence: ${Math.round((investigationData.risk_profile?.confidence || 0) * 100)}%
 Total Monotonic Execution Time: ${investigationData.total_execution_ms}ms
 
 2. LOCAL INTELLIGENCE BRIEF (Ollama / Llama 3)
 --------------------------------------------------------------------------------
-Model: ${investigationData.investigation_brief?.model || "Llama 3 8B (On-Premise)"}
-Provider: ${investigationData.investigation_brief?.provider || "Local Secure LLM"}
+Model: ${investigationData.investigation_brief?.model || "not reported"}
+Provider: ${investigationData.investigation_brief?.provider || "not reported"}
 
 ${investigationData.investigation_brief?.narrative || "No narrative available."}
 
 3. RULE-BASED EVIDENCE VERIFICATION
 --------------------------------------------------------------------------------
-Overall Status: ${investigationData.formal_verification?.overall_status || "VERIFIED"}
-Checks Passed: ${investigationData.formal_verification?.passed_checks || 5}
-Checks Failed: ${investigationData.formal_verification?.failed_checks || 0}
-Summary: ${investigationData.formal_verification?.summary || "Rule-based ledger checks passed for the cited evidence."}
+Overall Status: ${investigationData.formal_verification?.overall_status || "not reported"}
+Checks Passed: ${investigationData.formal_verification?.passed_checks ?? "not reported"}
+Checks Failed: ${investigationData.formal_verification?.failed_checks ?? "not reported"}
+Summary: ${investigationData.formal_verification?.summary || "No verification summary reported."}
 
 Verification Checks:
 ${(investigationData.formal_verification?.checks || [])
@@ -271,8 +298,9 @@ ${(investigationData.formal_verification?.checks || [])
 
 4. SHAP EXPLAINABILITY & FEATURE ATTRIBUTION
 --------------------------------------------------------------------------------
-Model: ${investigationData.explainability?.model_used || "TreeExplainer (XGBoost/LightGBM)"}
-Narrative: ${investigationData.explainability?.narrative || "Attribution of key behavioral indicators."}
+Model: ${investigationData.explainability?.model_used || "not reported"}
+Status: ${investigationData.explainability?.explanation_status || "not reported"}
+Narrative: ${investigationData.explainability?.narrative || "No attribution narrative reported."}
 
 Top Risk Contributors:
 ${(investigationData.explainability?.contributions || [])
@@ -339,50 +367,50 @@ Audit Grounding: Rule-based ledger checks across 12 pipeline stages; analyst rev
       ["Generated At", new Date().toISOString()],
       ["Case Reference", selectedCase?.case_number || "CASE-001"],
       ["Target Account ID", investigationData.account_id],
-      ["Risk Level", investigationData.risk_profile?.risk_level || "CRITICAL"],
-      ["Composite Risk Score", String(investigationData.risk_profile?.composite_score || 0)],
-      ["Classification", investigationData.risk_profile?.classification || "Mule Syndicate Aggregator"],
+      ["Risk Level", investigationData.risk_profile?.risk_level || "not reported"],
+      ["Composite Risk Score", String(investigationData.risk_profile?.composite_score ?? "not reported")],
+      ["Classification", investigationData.risk_profile?.classification || "not reported"],
       ["Confidence", `${Math.round((investigationData.risk_profile?.confidence || 0) * 100)}%`],
       ["Total Execution Time (ms)", String(investigationData.total_execution_ms || 0)],
       [],
       ["SECTION 1: RULE-BASED EVIDENCE VERIFICATION"],
       ["Check Name", "Status", "Invariant Details"],
       ...(investigationData.formal_verification?.checks || []).map((c: any) => [
-        `"${c.check_name}"`,
-        `"${c.status}"`,
-        `"${(c.details || "").replace(/"/g, '""')}"`,
+        sanitizeCsvCell(c.check_name),
+        sanitizeCsvCell(c.status),
+        sanitizeCsvCell(c.details || ""),
       ]),
       [],
       ["SECTION 2: SHAP FEATURE ATTRIBUTION (EXPLAINABILITY)"],
       ["Feature Name", "Contribution Weight", "Impact"],
       ...(investigationData.explainability?.contributions || []).map((c: any) => [
-        `"${c.feature}"`,
-        String(c.contribution),
-        c.contribution > 0 ? "Elevates Mule Risk" : "Reduces Risk",
+        sanitizeCsvCell(c.feature),
+        sanitizeCsvCell(c.contribution),
+        sanitizeCsvCell(c.contribution > 0 ? "Elevates Mule Risk" : "Reduces Risk"),
       ]),
       [],
       ["SECTION 3: THREAT MEMORY SYNDICATE CORROBORATION"],
       ["Pattern ID", "Similarity Score", "Topology", "Historical Resolution", "Analyst Notes"],
       ...(investigationData.threat_memory_matches || []).map((m: any) => [
-        `"${m.pattern_id}"`,
-        `${Math.round(m.similarity_score * 100)}%`,
-        `"${(m.topology_description || "").replace(/"/g, '""')}"`,
-        `"${m.confirmed_status}"`,
-        `"${(m.analyst_notes || "").replace(/"/g, '""')}"`,
+        sanitizeCsvCell(m.pattern_id),
+        sanitizeCsvCell(`${Math.round(m.similarity_score * 100)}%`),
+        sanitizeCsvCell(m.topology_description || ""),
+        sanitizeCsvCell(m.confirmed_status),
+        sanitizeCsvCell(m.analyst_notes || ""),
       ]),
       [],
       ["SECTION 4: 12-STAGE PIPELINE EXECUTION TRACE"],
       ["Stage", "Status", "Duration (ms)", "Input Records", "Output Records"],
       ...(investigationData.pipeline_trace || []).map((s: any) => [
-        `"${s.stage}"`,
-        `"${s.status}"`,
-        String(s.duration_ms ?? 0),
-        String(s.input_count ?? 0),
-        String(s.output_count ?? 0),
+        sanitizeCsvCell(s.stage),
+        sanitizeCsvCell(s.status),
+        sanitizeCsvCell(s.duration_ms ?? 0),
+        sanitizeCsvCell(s.input_count ?? 0),
+        sanitizeCsvCell(s.output_count ?? 0),
       ]),
     ];
 
-    const csvContent = rows.map((r) => r.join(",")).join("\r\n");
+    const csvContent = rows.map((r) => r.map((cell) => sanitizeCsvCell(cell)).join(",")).join("\r\n");
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -400,7 +428,7 @@ Audit Grounding: Rule-based ledger checks across 12 pipeline stages; analyst rev
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>AEGIS Mule Account SAR Report - ${investigationData.account_id}</title>
+  <title>AEGIS Mule Account SAR Report - ${escapeHtml(investigationData.account_id)}</title>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 40px; }
     .container { max-width: 900px; margin: 0 auto; background: #1e293b; border-radius: 12px; padding: 32px; border: 1px solid #334155; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
@@ -425,23 +453,23 @@ Audit Grounding: Rule-based ledger checks across 12 pipeline stages; analyst rev
       <div>
         <h1>AEGIS Anti-Money Laundering Dossier</h1>
         <p style="margin:0; color:#94a3b8; font-size:13px;">Suspicious Activity Report (SAR) • Evidence checked against ledger records</p>
-        <p style="margin:6px 0 0 0; font-size:12px; color:#64748b;">Target Account: <strong style="color:#ffffff;">${investigationData.account_id}</strong> | Case: ${selectedCase?.case_number || "CASE-001"}</p>
+        <p style="margin:6px 0 0 0; font-size:12px; color:#64748b;">Target Account: <strong style="color:#ffffff;">${escapeHtml(investigationData.account_id)}</strong> | Case: ${escapeHtml(selectedCase?.case_number || "CASE-001")}</p>
       </div>
       <div class="score-box">
-        <div class="score-num">${investigationData.risk_profile?.composite_score || 0}/100</div>
-        <div style="font-size:11px; color:#94a3b8;">Composite Risk Score</div>
-        <div style="margin-top:6px;"><span class="badge badge-critical">${investigationData.risk_profile?.risk_level || "CRITICAL"}</span></div>
+        <div class="score-num">${escapeHtml(investigationData.risk_profile?.composite_score ?? "—")}/100</div>
+        <div style="font-size:11px; color:#94a3b8;">Composite Risk Index (${escapeHtml(investigationData.risk_profile?.score_type || "UNVALIDATED_RISK_INDEX")})</div>
+        <div style="margin-top:6px;"><span class="badge badge-critical">${escapeHtml(investigationData.risk_profile?.risk_level || "not reported")}</span></div>
       </div>
     </div>
 
-    <h2>1. Local Intelligence Executive Brief (Llama 3 8B)</h2>
+    <h2>1. Local Intelligence Brief</h2>
     <div class="brief-box">
-      <strong>Model:</strong> ${investigationData.investigation_brief?.model || "Llama 3 8B (On-Premise)"}<br/><br/>
-      ${investigationData.investigation_brief?.narrative || "No narrative available."}
+      <strong>Model:</strong> ${escapeHtml(investigationData.investigation_brief?.model || "not reported")}<br/><br/>
+      ${escapeHtml(investigationData.investigation_brief?.narrative || "No narrative available.")}
     </div>
 
     <h2>2. Rule-Based Evidence Verification</h2>
-    <p style="font-size:13px; color:#94a3b8;">Status: <span class="badge badge-sound">${investigationData.formal_verification?.overall_status || "VERIFIED"}</span> (${investigationData.formal_verification?.passed_checks || 5} checks passed)</p>
+    <p style="font-size:13px; color:#94a3b8;">Status: <span class="badge badge-sound">${escapeHtml(investigationData.formal_verification?.overall_status || "not reported")}</span> (${escapeHtml(investigationData.formal_verification?.passed_checks ?? "not reported")} checks passed)</p>
     <table>
       <thead>
         <tr><th>Verification Check</th><th>Result</th><th>Ledger Check Details</th></tr>
@@ -449,9 +477,9 @@ Audit Grounding: Rule-based ledger checks across 12 pipeline stages; analyst rev
       <tbody>
         ${(investigationData.formal_verification?.checks || []).map((c: any) => `
           <tr>
-            <td style="font-family:monospace; font-weight:600; color:#93c5fd;">${c.check_name}</td>
-            <td style="color:#34d399; font-weight:bold;">${c.status}</td>
-            <td>${c.details}</td>
+            <td style="font-family:monospace; font-weight:600; color:#93c5fd;">${escapeHtml(c.check_name)}</td>
+            <td style="color:#34d399; font-weight:bold;">${escapeHtml(c.status)}</td>
+            <td>${escapeHtml(c.details)}</td>
           </tr>
         `).join("")}
       </tbody>
@@ -465,9 +493,9 @@ Audit Grounding: Rule-based ledger checks across 12 pipeline stages; analyst rev
       <tbody>
         ${(investigationData.explainability?.contributions || []).map((c: any) => `
           <tr>
-            <td style="font-family:monospace;">${c.feature}</td>
-            <td style="color:#38bdf8; font-weight:bold;">+${c.contribution}</td>
-            <td>Elevates mule probability</td>
+            <td style="font-family:monospace;">${escapeHtml(c.feature)}</td>
+            <td style="color:#38bdf8; font-weight:bold;">${c.contribution > 0 ? "+" : ""}${escapeHtml(c.contribution)}</td>
+            <td>${c.contribution > 0 ? "Raises the risk index" : "Lowers the risk index"}</td>
           </tr>
         `).join("")}
       </tbody>
@@ -481,10 +509,10 @@ Audit Grounding: Rule-based ledger checks across 12 pipeline stages; analyst rev
       <tbody>
         ${(investigationData.threat_memory_matches || []).map((m: any) => `
           <tr>
-            <td style="font-family:monospace; color:#fbbf24;">${m.pattern_id}</td>
+            <td style="font-family:monospace; color:#fbbf24;">${escapeHtml(m.pattern_id)}</td>
             <td>${Math.round(m.similarity_score * 100)}%</td>
-            <td>${m.topology_description}</td>
-            <td>${m.confirmed_status} (${m.analyst_notes})</td>
+            <td>${escapeHtml(m.topology_description)}</td>
+            <td>${escapeHtml(m.confirmed_status)} (${escapeHtml(m.analyst_notes)})</td>
           </tr>
         `).join("")}
       </tbody>
@@ -515,25 +543,25 @@ Audit Grounding: Rule-based ledger checks across 12 pipeline stages; analyst rev
 **Target Account ID:** \`${investigationData.account_id}\`  
 **Case Number:** \`${selectedCase?.case_number || "AEGIS-CASE-001"}\`  
 **Generated At:** ${new Date().toISOString()}  
-**Composite Risk Score:** \`${investigationData.risk_profile?.composite_score || "N/A"} / 100\` (${investigationData.risk_profile?.risk_level || "CRITICAL"})  
-**Classification:** ${investigationData.risk_profile?.classification || "Mule Syndicate Aggregator"}  
+**Composite Risk Score:** \`${investigationData.risk_profile?.composite_score ?? "not reported"} / 100\` (${investigationData.risk_profile?.risk_level || "not reported"})  
+**Classification:** ${investigationData.risk_profile?.classification || "not reported"}  
 **Confidence:** ${Math.round((investigationData.risk_profile?.confidence || 0) * 100)}%  
 **Monotonic Execution Time:** ${investigationData.total_execution_ms}ms  
 
 ---
 
-## 1. Local Intelligence Brief (Ollama / Llama 3 8B)
-> **Provider:** ${investigationData.investigation_brief?.provider || "Local Secure LLM"}  
-> **Model:** ${investigationData.investigation_brief?.model || "Llama 3 8B (On-Premise)"}  
+## 1. Local Intelligence Brief
+> **Provider:** ${investigationData.investigation_brief?.provider || "not reported"}  
+> **Model:** ${investigationData.investigation_brief?.model || "not reported"}  
 
 ${investigationData.investigation_brief?.narrative || "No narrative available."}
 
 ---
 
 ## 2. Rule-Based Evidence Verification
-- **Overall Status:** \`${investigationData.formal_verification?.overall_status || "VERIFIED"}\`
-- **Checks Passed:** ${investigationData.formal_verification?.passed_checks || 5} / 5
-- **Summary:** ${investigationData.formal_verification?.summary || "Rule-based ledger checks passed for the cited evidence."}
+- **Overall Status:** \`${investigationData.formal_verification?.overall_status || "not reported"}\`
+- **Checks Passed:** ${investigationData.formal_verification?.passed_checks ?? "not reported"}
+- **Summary:** ${investigationData.formal_verification?.summary || "No verification summary reported."}
 
 | Verification Check | Status | Ledger Details |
 |---|---|---|
@@ -544,13 +572,14 @@ ${(investigationData.formal_verification?.checks || [])
 ---
 
 ## 3. SHAP Explainability & Risk Attribution
-- **Model Used:** \`${investigationData.explainability?.model_used || "TreeExplainer"}\`
-- **Narrative:** ${investigationData.explainability?.narrative || "Feature contributions to risk."}
+- **Model Used:** \`${investigationData.explainability?.model_used || "not reported"}\`
+- **Explanation Status:** \`${investigationData.explainability?.explanation_status || "not reported"}\`
+- **Narrative:** ${investigationData.explainability?.narrative || "No attribution narrative reported."}
 
 | Feature Driver | Contribution Weight | Impact |
 |---|---|---|
 ${(investigationData.explainability?.contributions || [])
-  .map((c: any) => `| \`${c.feature}\` | \`+${c.contribution}\` | Elevates Mule Risk |`)
+  .map((c: any) => `| \`${c.feature}\` | \`${c.contribution > 0 ? "+" : ""}${c.contribution}\` | ${c.contribution > 0 ? "Raises the risk index" : "Lowers the risk index"} |`)
   .join("\n")}
 
 ---
@@ -594,7 +623,7 @@ ${(investigationData.threat_memory_matches || [])
     const html = `<!DOCTYPE html>
 <html>
 <head>
-  <title>AEGIS Suspicious Activity Report (SAR) - ${investigationData.account_id}</title>
+  <title>AEGIS Suspicious Activity Report (SAR) - ${escapeHtml(investigationData.account_id)}</title>
   <style>
     @page { size: A4; margin: 15mm; }
     body { font-family: 'Helvetica Neue', Arial, sans-serif; color: #111827; background: #fff; margin: 0; padding: 10px; font-size: 12px; }
@@ -620,36 +649,36 @@ ${(investigationData.threat_memory_matches || [])
       <div class="title">AEGIS ANTI-MONEY LAUNDERING (AML) DOSSIER</div>
       <div class="subtitle">Suspicious Activity Report (SAR) • Evidence Checked Against Ledger Records</div>
       <div style="margin-top: 6px; font-size: 11px;">
-        <strong>Target Account:</strong> ${investigationData.account_id} &nbsp;|&nbsp;
-        <strong>Case:</strong> ${selectedCase?.case_number || "AEGIS-CASE-001"} &nbsp;|&nbsp;
-        <strong>Generated:</strong> ${new Date().toLocaleDateString()}
+        <strong>Target Account:</strong> ${escapeHtml(investigationData.account_id)} &nbsp;|&nbsp;
+        <strong>Case:</strong> ${escapeHtml(selectedCase?.case_number || "AEGIS-CASE-001")} &nbsp;|&nbsp;
+        <strong>Generated:</strong> ${escapeHtml(new Date().toLocaleDateString())}
       </div>
     </div>
     <div class="score-card">
-      <div class="score-val">${investigationData.risk_profile?.composite_score || 0}/100</div>
-      <div style="font-size: 10px; color: #6b7280;">Composite Risk</div>
-      <div style="margin-top: 4px;"><span class="badge badge-critical">${investigationData.risk_profile?.risk_level || "CRITICAL"}</span></div>
+      <div class="score-val">${escapeHtml(investigationData.risk_profile?.composite_score ?? "—")}/100</div>
+      <div style="font-size: 10px; color: #6b7280;">Composite Risk Index</div>
+      <div style="margin-top: 4px;"><span class="badge badge-critical">${escapeHtml(investigationData.risk_profile?.risk_level || "not reported")}</span></div>
     </div>
   </div>
 
-  <h2>1. Local Intelligence Executive Summary (Llama 3 8B)</h2>
+  <h2>1. Local Intelligence Executive Summary</h2>
   <div class="box">
-    ${investigationData.investigation_brief?.narrative || "No narrative available."}
+    ${escapeHtml(investigationData.investigation_brief?.narrative || "No narrative available.")}
   </div>
 
   <h2>2. Rule-Based Evidence Verification</h2>
   <p style="margin: 4px 0; font-size: 11px;">
-    <strong>Verification Status:</strong> <span class="badge badge-pass">${investigationData.formal_verification?.overall_status || "VERIFIED"}</span>
-    (${investigationData.formal_verification?.passed_checks || 5} of 5 Verification Checks Passed)
+    <strong>Verification Status:</strong> <span class="badge badge-pass">${escapeHtml(investigationData.formal_verification?.overall_status || "not reported")}</span>
+    (${escapeHtml(investigationData.formal_verification?.passed_checks ?? "not reported")} checks passed)
   </p>
   <table>
     <thead><tr><th>Verification Check</th><th>Status</th><th>Ledger Details</th></tr></thead>
     <tbody>
       ${(investigationData.formal_verification?.checks || []).map((c: any) => `
         <tr>
-          <td><strong>${c.check_name}</strong></td>
-          <td><span class="badge badge-pass">${c.status}</span></td>
-          <td>${c.details}</td>
+          <td><strong>${escapeHtml(c.check_name)}</strong></td>
+          <td><span class="badge badge-pass">${escapeHtml(c.status)}</span></td>
+          <td>${escapeHtml(c.details)}</td>
         </tr>
       `).join("")}
     </tbody>
@@ -661,9 +690,9 @@ ${(investigationData.threat_memory_matches || [])
     <tbody>
       ${(investigationData.explainability?.contributions || []).map((c: any) => `
         <tr>
-          <td><code>${c.feature}</code></td>
-          <td><strong>+${c.contribution}</strong></td>
-          <td>Primary risk driver elevating mule classification</td>
+          <td><code>${escapeHtml(c.feature)}</code></td>
+          <td><strong>${c.contribution > 0 ? "+" : ""}${escapeHtml(c.contribution)}</strong></td>
+          <td>${c.contribution > 0 ? "Raises the risk index" : "Lowers the risk index"}</td>
         </tr>
       `).join("")}
     </tbody>
@@ -675,10 +704,10 @@ ${(investigationData.threat_memory_matches || [])
     <tbody>
       ${(investigationData.threat_memory_matches || []).map((m: any) => `
         <tr>
-          <td><strong>${m.pattern_id}</strong></td>
+          <td><strong>${escapeHtml(m.pattern_id)}</strong></td>
           <td>${Math.round(m.similarity_score * 100)}%</td>
-          <td>${m.topology_description}</td>
-          <td>${m.confirmed_status} (${m.analyst_notes})</td>
+          <td>${escapeHtml(m.topology_description)}</td>
+          <td>${escapeHtml(m.confirmed_status)} (${escapeHtml(m.analyst_notes)})</td>
         </tr>
       `).join("")}
     </tbody>
@@ -740,13 +769,21 @@ ${(investigationData.threat_memory_matches || [])
                 <span>{isCancelling ? "Cancelling..." : "Cancel Investigation"}</span>
               </button>
             ) : (
-              <button
-                onClick={() => triggerInvestigation(selectedCase.case_number, "ACC_1025")}
-                className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-medium transition-colors shadow-sm"
-              >
-                <Play className="w-4 h-4 fill-current" />
-                <span>{investigationData ? "Re-run Investigation" : "Run Full AEGIS Investigation"}</span>
-              </button>
+              <div className="flex items-center gap-2">
+                <input
+                  value={targetAccountId}
+                  onChange={(e) => setTargetAccountId(e.target.value)}
+                  placeholder="Target Account ID (e.g. ACC_...)"
+                  className="px-2.5 py-2 bg-slate-950 border border-slate-700 rounded-lg text-xs font-mono text-white w-44"
+                />
+                <button
+                  onClick={() => triggerInvestigation(selectedCase.case_number, targetAccountId || extractAccountIdFromCase(selectedCase) || undefined)}
+                  className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-medium transition-colors shadow-sm"
+                >
+                  <Play className="w-4 h-4 fill-current" />
+                  <span>{investigationData ? "Re-run Investigation" : "Run Full AEGIS Investigation"}</span>
+                </button>
+              </div>
             )}
           </div>
         )}
@@ -782,6 +819,7 @@ ${(investigationData.threat_memory_matches || [])
                   onClick={() => {
                     if (investigating) return;
                     setSelectedCase(c);
+                    setTargetAccountId(extractAccountIdFromCase(c) || "ACC_1025");
                     setInvestigationData(null);
                     setActiveJob(null);
                   }}
@@ -821,7 +859,7 @@ ${(investigationData.threat_memory_matches || [])
                       Multi-Layer Investigation Pipeline
                     </span>
                     <span className="px-2 py-0.5 text-xs font-mono font-bold bg-blue-500/10 text-blue-400 border border-blue-500/20 rounded">
-                      Target: {activeJob?.account_id || "ACC_1025"}
+                      Target: {activeJob?.account_id || targetAccountId || "Unassigned"}
                     </span>
                   </div>
                   <h2 className="text-lg font-bold text-white mt-1">
@@ -855,7 +893,7 @@ ${(investigationData.threat_memory_matches || [])
 
                   {activeJob?.status === "FAILED" && (
                     <button
-                      onClick={() => selectedCase && triggerInvestigation(selectedCase.case_number, "ACC_1025")}
+                      onClick={() => selectedCase && triggerInvestigation(selectedCase.case_number, activeJob.account_id || targetAccountId)}
                       className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-medium transition-colors"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
@@ -865,7 +903,7 @@ ${(investigationData.threat_memory_matches || [])
 
                   {activeJob?.status === "CANCELLED" && (
                     <button
-                      onClick={() => selectedCase && triggerInvestigation(selectedCase.case_number, "ACC_1025")}
+                      onClick={() => selectedCase && triggerInvestigation(selectedCase.case_number, activeJob.account_id || targetAccountId)}
                       className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-medium transition-colors"
                     >
                       <Play className="w-3.5 h-3.5 fill-current" />
@@ -1071,7 +1109,7 @@ ${(investigationData.threat_memory_matches || [])
                   </button>
                   {selectedCase && (
                     <button
-                      onClick={() => triggerInvestigation(selectedCase.case_number, "ACC_1025")}
+                      onClick={() => triggerInvestigation(selectedCase.case_number, investigationData.account_id || targetAccountId)}
                       className="flex items-center gap-1.5 px-2.5 py-1 bg-emerald-800/50 hover:bg-emerald-800 text-emerald-200 rounded border border-emerald-600/40 text-xs font-medium transition-colors"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
@@ -1080,6 +1118,17 @@ ${(investigationData.threat_memory_matches || [])
                   )}
                 </div>
               </div>
+
+              {jobHistory.length > 0 && (
+                <div className="text-[11px] text-slate-400 flex flex-wrap items-center gap-2 bg-slate-900/60 border border-slate-800/80 rounded-lg px-3 py-2">
+                  <span className="uppercase tracking-wider font-semibold text-slate-500">Recent Worker Jobs:</span>
+                  {jobHistory.slice(0, 4).map((jh) => (
+                    <span key={jh.job_id} className="font-mono px-2 py-0.5 rounded bg-slate-950 border border-slate-800">
+                      {jh.account_id} · {jh.status}
+                    </span>
+                  ))}
+                </div>
+              )}
 
               {/* Risk Banner */}
               <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -1094,18 +1143,128 @@ ${(investigationData.threat_memory_matches || [])
                     </span>
                   </div>
                   <p className="text-xs text-slate-400 mt-1">
-                    {investigationData.risk_profile?.classification} • Confidence:{" "}
-                    {Math.round(investigationData.risk_profile?.confidence * 100)}%
+                    {investigationData.risk_profile?.classification || "not classified"} • Confidence:{" "}
+                    {Math.round((investigationData.risk_profile?.confidence || 0) * 100)}%
+                  </p>
+                  <p className="text-[11px] text-amber-300/90 mt-1.5 font-mono">
+                    {investigationData.risk_profile?.score_type || "UNVALIDATED_RISK_INDEX"} •{" "}
+                    Calibration: {investigationData.risk_profile?.calibration_status || "UNAVAILABLE"} —{" "}
+                    {investigationData.risk_profile?.calibration_reason || investigationData.risk_profile?.calibration_note}
                   </p>
                 </div>
                 <div className="text-right sm:border-l sm:border-slate-800 sm:pl-6">
                   <div className="text-3xl font-extrabold text-white">
-                    {investigationData.risk_profile?.composite_score}
+                    {investigationData.risk_profile?.composite_score ?? "—"}
                     <span className="text-sm font-normal text-slate-400">/100</span>
                   </div>
-                  <span className="text-[11px] text-slate-400">Composite Risk Score</span>
+                  <span className="text-[11px] text-slate-400">Composite Risk Index</span>
                 </div>
               </div>
+
+              {/* Fusion Evidence: coverage, per-layer contributions, calibration */}
+              {investigationData.risk_profile && (
+                <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-semibold text-white flex items-center gap-2">
+                      <Layers className="w-4 h-4 text-violet-400" />
+                      Evidence Fusion
+                    </h3>
+                    <span className="text-[10px] font-mono text-slate-400">
+                      coverage{" "}
+                      {Math.round((investigationData.risk_profile.layer_coverage ?? 1) * 100)}%
+                      {investigationData.risk_profile.engine_disagreement !== undefined &&
+                        ` • disagreement ${investigationData.risk_profile.engine_disagreement}`}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                    <div className="space-y-1.5">
+                      <div className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">
+                        Per-layer contribution
+                      </div>
+                      {(investigationData.risk_profile.layer_contributions
+                        ? Object.entries(investigationData.risk_profile.layer_contributions)
+                        : Object.entries(
+                            investigationData.risk_profile.layer_scores || {}
+                          ).map(([k, v]: any) => [k, v.contribution])
+                      ).map(([layer, contribution]: any) => (
+                        <div
+                          key={layer}
+                          className="flex items-center justify-between border-b border-slate-800/50 py-1"
+                        >
+                          <span className="text-slate-300 font-mono">{layer}</span>
+                          <span className="text-violet-300 font-mono">
+                            {Number(contribution ?? 0).toFixed(2)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="space-y-2">
+                      <div className="text-[11px] text-slate-400">
+                        Raw weighted score:{" "}
+                        <span className="text-slate-200 font-mono">
+                          {investigationData.risk_profile.raw_weighted_score ?? "n/a"}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-400">
+                        Missing layers:{" "}
+                        {investigationData.risk_profile.missing_layers?.length ? (
+                          <span className="text-amber-300 font-mono">
+                            {investigationData.risk_profile.missing_layers.join(", ")}
+                          </span>
+                        ) : (
+                          <span className="text-emerald-300 font-mono">none</span>
+                        )}
+                      </div>
+                      <div className="text-[11px] text-slate-400">
+                        Probability calibrated:{" "}
+                        <span
+                          className={
+                            investigationData.risk_profile.probability_calibrated
+                              ? "text-emerald-300"
+                              : "text-amber-300"
+                          }
+                        >
+                          {investigationData.risk_profile.probability_calibrated
+                            ? "yes"
+                            : "no"}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-400 italic">
+                        {investigationData.risk_profile.calibration_note ||
+                          "The composite score is an evidence-weighted risk index, not a calibrated probability of fraud."}
+                      </p>
+                    </div>
+                  </div>
+                  {investigationData.intelligence_v2 && (
+                    <div className="border-t border-slate-800/70 pt-3 mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-[11px]">
+                      <div>
+                        <span className="text-slate-500 block">Primary Detector V2</span>
+                        <span className="text-cyan-300 font-mono">
+                          {investigationData.intelligence_v2.active_primary_model} (v{investigationData.intelligence_v2.model_version})
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500 block">V2 Composite / Score Type</span>
+                        <span className="text-white font-mono">
+                          {investigationData.intelligence_v2.composite_v2_score}/100 · {investigationData.intelligence_v2.score_type}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500 block">Uncertainty & Contradiction</span>
+                        <span className={investigationData.intelligence_v2.contradictory_evidence ? "text-amber-300 font-mono" : "text-slate-300 font-mono"}>
+                          uncertainty={investigationData.intelligence_v2.uncertainty} · contradictory={investigationData.intelligence_v2.contradictory_evidence ? "YES" : "NO"}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500 block">Human Review Trigger</span>
+                        <span className={investigationData.intelligence_v2.human_review_recommended ? "text-rose-300 font-mono" : "text-emerald-300 font-mono"}>
+                          {investigationData.intelligence_v2.human_review_recommended ? "RECOMMENDED" : "ROUTINE"} — {investigationData.intelligence_v2.human_review_reason}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Pipeline Execution Trace (12 Distinct Stages with Real Timings) */}
               <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-3">
@@ -1186,10 +1345,34 @@ ${(investigationData.threat_memory_matches || [])
                       SHAP Explainability
                     </h3>
                     <span className="text-[10px] text-slate-400 font-mono">
-                      {investigationData.explainability?.model_used || "TreeExplainer"}
+                      {investigationData.explainability?.model_used || "not reported"}
                     </span>
                   </div>
+                  <div className="flex items-center gap-2 text-[10px]">
+                    <span
+                      className={`px-2 py-0.5 rounded font-mono font-bold border ${
+                        investigationData.explainability?.explanation_status === "VERIFIED"
+                          ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+                          : "bg-amber-500/10 text-amber-400 border-amber-500/20"
+                      }`}
+                    >
+                      {investigationData.explainability?.explanation_status || "UNKNOWN"}
+                    </span>
+                    {investigationData.explainability?.additivity_verified !== undefined && (
+                      <span className="text-slate-400 font-mono">
+                        additivity{" "}
+                        {investigationData.explainability.additivity_verified
+                          ? `verified (err ${investigationData.explainability.additivity_error ?? 0})`
+                          : "not verified"}
+                      </span>
+                    )}
+                  </div>
                   <p className="text-xs text-slate-400">{investigationData.explainability?.narrative}</p>
+                  {investigationData.explainability?.fallback_reason && (
+                    <p className="text-[10px] text-amber-300/80 italic">
+                      {investigationData.explainability.fallback_reason}
+                    </p>
+                  )}
                   <div className="space-y-1.5 text-xs">
                     {investigationData.explainability?.contributions?.slice(0, 4).map((c: any) => (
                       <div key={c.feature} className="flex items-center justify-between py-1 border-b border-slate-800/50">

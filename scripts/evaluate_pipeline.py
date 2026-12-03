@@ -43,7 +43,6 @@ sys.path.insert(0, str(ROOT / "apps" / "api"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from app.services.pipeline_orchestrator import (  # noqa: E402
-    AegisPipelineOrchestrator,
     PipelineContext,
     pipeline_orchestrator,
 )
@@ -54,7 +53,6 @@ from ml.behavioral.detector import (  # noqa: E402
 from ml.evaluation.calibration import (  # noqa: E402
     fit_calibrator,
     select_operating_point_by_budget,
-    select_operating_threshold,
     threshold_sensitivity,
     thresholds_for_alert_rates,
     top_k_predictions,
@@ -2119,7 +2117,7 @@ def main() -> int:
         args.bootstrap = 200
         args.paired_bootstrap = 300
 
-    results = run_evaluation(
+    run_evaluation(
         accounts=args.accounts,
         mules=args.mules,
         seed=args.seed,

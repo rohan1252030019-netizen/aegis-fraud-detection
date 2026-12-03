@@ -58,3 +58,28 @@ Missing files: `PS_20174392719_1491204439457_log.csv`
 **Reason:** Expected local file(s) are absent. No download was attempted and no result is claimed.
 
 Missing files: `elliptic_txs_features.csv`, `elliptic_txs_classes.csv`, `elliptic_txs_edgelist.csv`
+
+## `ieee_cis`
+
+**Status:** `not run`
+
+**Reason:** Expected local file(s) are absent. No download was attempted and no result is claimed.
+
+Missing files: `train_transaction.csv`
+
+## `creditcard_fraud`
+
+**Status:** `run`
+
+Transactions train/validation/test: 6000 / 2000 / 2000. Test accounts: 120 (13 positive, 10.83%).
+
+| Method | PR-AUC (95% CI) | P@R50 (alerts; Wilson) | R@P90 (alerts; Wilson) | PPV@1% | Alerts |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| **Plain Isolation Forest** | 0.1291 [0.0673, 0.2705] | 7.00% (n=100; 3.4%-13.7%) | n/a | n/a | 0 |
+| **XGBoost** | 0.1256 [0.0583, 0.2667] | 14.29% (n=49; 7.1%-26.7%) | 7.69% (n=1; 1.4%-33.3%) | n/a | 0 |
+| **AEGIS Temporal** | 0.1083 [0.0583, 0.1667] | 15.56% (n=45; 7.7%-28.8%) | n/a | n/a | 0 |
+| **AEGIS Behavioral (train-window refit)** | 0.1375 [0.0737, 0.2754] | 8.05% (n=87; 4.0%-15.7%) | n/a | n/a | 0 |
+| **AEGIS Graph** | 0.1083 [0.0583, 0.1667] | 15.56% (n=45; 7.7%-28.8%) | n/a | n/a | 0 |
+| **AEGIS Threat Memory** | 0.0982 [0.0583, 0.1520] | 10.14% (n=69; 5.0%-19.5%) | n/a | n/a | 0 |
+| **AEGIS Fusion (deployed, calibrated)** | 0.0941 [0.0508, 0.1441] | 10.14% (n=69; 5.0%-19.5%) | n/a | n/a | 0 |
+| **AEGIS Fusion (train-window refit, calibrated)** | 0.1302 [0.0736, 0.2607] | 8.05% (n=87; 4.0%-15.7%) | n/a | n/a | 0 |

@@ -13,12 +13,16 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import evaluate_public  # noqa: E402
 from evaluate_public import (  # noqa: E402
     file_status,
+    load_creditcard,
     load_elliptic,
     load_ibm_aml,
+    load_ieee_cis,
     load_paysim,
     time_split,
+    truth_creditcard,
     truth_elliptic,
     truth_ibm_aml,
+    truth_ieee_cis,
     truth_paysim,
 )
 
@@ -128,3 +132,38 @@ def test_elliptic_loader_keeps_unknown_nodes_as_graph_context(tmp_path):
     # Unknown node 3 stays in the graph but is not a scored account.
     assert "3" not in truth
     assert truth["1"] is True
+
+
+def test_ieee_cis_and_creditcard_preserve_transaction_prediction_units(tmp_path):
+    ieee_path = tmp_path / "train_transaction.csv"
+    pd.DataFrame(
+        [
+            [1001, 0, 86400, 120.5, 9500, "W", "gmail.com"],
+            [1002, 1, 86500, 450.0, 9500, "C", "yahoo.com"],
+            [1003, 0, 86600, 25.0, 4120, "H", "gmail.com"],
+        ],
+        columns=["TransactionID", "isFraud", "TransactionDT", "TransactionAmt", "card1", "ProductCD", "P_emaildomain"],
+    ).to_csv(ieee_path, index=False)
+    ieee_df = load_ieee_cis(ieee_path)
+    assert len(ieee_df) == 3
+    # Same card1 BIN does NOT merge TX_1001 and TX_1002 into one fraudulent entity
+    ieee_truth = truth_ieee_cis(ieee_df)
+    assert ieee_truth["TX_1001"] is False
+    assert ieee_truth["TX_1002"] is True
+
+    cc_path = tmp_path / "creditcard.csv"
+    pd.DataFrame(
+        [
+            [0.0, 1.2, -0.5, 149.62, 0],
+            [10.0, -2.1, 0.8, 2.69, 1],
+            [20.0, 0.4, -0.1, 378.66, 0],
+        ],
+        columns=["Time", "V1", "V2", "Amount", "Class"],
+    ).to_csv(cc_path, index=False)
+    cc_df = load_creditcard(cc_path)
+    assert "V1" in cc_df.columns and "V2" in cc_df.columns
+    assert cc_df["transaction_id"].is_unique
+    cc_truth = truth_creditcard(cc_df)
+    assert cc_truth["ULB_0"] is False
+    assert cc_truth["ULB_1"] is True
+    assert cc_truth["ULB_2"] is False

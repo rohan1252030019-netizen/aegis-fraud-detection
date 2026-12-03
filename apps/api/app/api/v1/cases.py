@@ -1,13 +1,17 @@
 """AEGIS - Investigation Cases & Decision Management API"""
 from __future__ import annotations
-from datetime import datetime, timezone
+
+import asyncio
 import re
 import uuid
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 import pandas as pd
-from fastapi import APIRouter, Depends, Query, HTTPException, Body
 from pydantic import BaseModel
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import settings
 from app.core.dependencies import (
     CurrentAuth,
     DossierAuth,
@@ -15,10 +19,18 @@ from app.core.dependencies import (
     require_org,
 )
 from app.db.database import get_db
-from app.models.audit import Case, Alert
-from app.models.transaction import Account, Transaction
-from app.services.pipeline_orchestrator import pipeline_orchestrator
+from app.models.audit import Case
+from app.models.transaction import Transaction
+from app.services.audit_log import append_event
+from app.services.ingestion import apply_investigation_risk_to_account
 from app.services.investigation_manager import investigation_manager
+from app.services.investigation_store import (
+    list_investigations,
+    persist_investigation,
+    to_timeline_entry,
+)
+from app.services.pipeline_orchestrator import pipeline_orchestrator
+from app.services.transaction_loader import load_account_subgraph_transactions
 from ml.behavioral.detector import BEHAVIORAL_FEATURES
 from ml.threat_memory.store import ThreatPatternRecord
 
@@ -190,22 +202,60 @@ async def get_case(case_id: str, auth: CurrentAuth, db: AsyncSession = Depends(g
     }
 
 
+@router.get("/cases/investigations")
+async def list_investigation_jobs(
+    auth: DossierAuth,
+    limit: int = Query(25, ge=1, le=200),
+    status: str | None = None,
+):
+    """List durable investigation jobs for the caller's tenant."""
+    org_id = require_org(auth)
+    items = await investigation_manager.list_jobs(org_id, limit=limit, status=status)
+    return {"items": items, "total": len(items)}
+
+
 @router.post("/cases/{case_id}/investigate/{account_id}")
 async def start_investigation_job(
     case_id: str,
     account_id: str,
+    request: Request,
     auth: WriteAuth,
     db: AsyncSession = Depends(get_db),
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
 ):
     """
-    Initiates an asynchronous AEGIS multi-layer investigation job.
-    Returns immediately with job_id and initial stage states for real-time progress tracking.
+    Initiates a durable asynchronous AEGIS multi-layer investigation job.
+    Returns immediately with job_id, execution backend, and initial stage states.
     """
     org_id = require_org(auth)
     await _load_case_for_org(db, case_id, org_id)
     await _require_account_in_tenant(db, account_id, org_id)
-    job = investigation_manager.create_and_start_job(case_id, account_id, org_id)
-    return job.to_dict()
+    correlation_id = getattr(request.state, "correlation_id", None)
+    await append_event(
+        db,
+        org_id=org_id,
+        actor_id=str(auth.user.id),
+        actor_email=auth.user.email,
+        action="INVESTIGATION_STARTED",
+        entity_type="INVESTIGATION",
+        entity_id=f"{case_id}:{account_id}",
+        payload={
+            "case_id": case_id,
+            "account_id": account_id,
+            "idempotency_key": idempotency_key,
+        },
+        correlation_id=correlation_id,
+        description="Investigator submitted a background investigation job.",
+    )
+    job_dict = await investigation_manager.submit_job(
+        db=db,
+        case_id=case_id,
+        account_id=account_id,
+        org_id=org_id,
+        idempotency_key=idempotency_key,
+        correlation_id=correlation_id,
+    )
+    return job_dict
 
 
 @router.get("/cases/investigations/{job_id}")
@@ -213,8 +263,13 @@ async def get_investigation_job(
     job_id: str,
     auth: DossierAuth,
 ):
-    """Returns the real-time stage progress, timings, and result of an investigation job."""
-    job = investigation_manager.get_job(job_id)
+    """Returns the real-time stage progress, timings, and result of an investigation job.
+
+    Jobs are also persisted, so a job started before a restart is returned from
+    the database with ``live: false`` and an explicit terminal status instead
+    of a misleading 404.
+    """
+    job = await investigation_manager.get_job(job_id)
     if not job or job.org_id != require_org(auth):
         raise HTTPException(404, f"Investigation job {job_id} not found")
     return job.to_dict()
@@ -224,15 +279,38 @@ async def get_investigation_job(
 async def cancel_investigation_job(
     job_id: str,
     auth: WriteAuth,
+    db: AsyncSession = Depends(get_db),
 ):
     """Safely cancels an in-flight investigation job."""
-    job = investigation_manager.get_job(job_id)
-    if not job or job.org_id != require_org(auth):
+    org_id = require_org(auth)
+    job = await investigation_manager.get_job(job_id)
+    if not job or job.org_id != org_id:
         raise HTTPException(404, f"Investigation job {job_id} not found")
-    success = investigation_manager.cancel_job(job_id)
-    if not success:
-        raise HTTPException(404, f"Investigation job {job_id} not found")
-    return {"job_id": job_id, "status": "CANCELLED", "message": "Investigation successfully cancelled."}
+    cancelled = await investigation_manager.cancel_job(job_id)
+    if not cancelled:
+        raise HTTPException(
+            409,
+            f"Investigation job {job_id} is already {job.status} and cannot be cancelled.",
+        )
+    refreshed = await investigation_manager.get_job(job_id)
+    final_status = refreshed.status if refreshed else "CANCELLED"
+    await append_event(
+        db,
+        org_id=org_id,
+        actor_id=str(auth.user.id),
+        actor_email=auth.user.email,
+        action="INVESTIGATION_CANCELLED",
+        entity_type="INVESTIGATION",
+        entity_id=job_id,
+        payload={"case_id": job.case_id, "account_id": job.account_id, "status": final_status},
+        description="Investigator cancelled a background investigation.",
+    )
+    await db.commit()
+    return {
+        "job_id": job_id,
+        "status": final_status,
+        "message": "Investigation cancellation recorded.",
+    }
 
 
 @router.get("/cases/{case_id}/investigate/{account_id}")
@@ -243,34 +321,40 @@ async def run_investigation(
     db: AsyncSession = Depends(get_db),
 ):
     """
-    Executes the full end-to-end AEGIS pipeline synchronously (fallback).
+    Executes bounded-subgraph AEGIS pipeline investigation off the event loop (sync endpoint fallback).
     """
     org_id = require_org(auth)
     await _load_case_for_org(db, case_id, org_id)
     await _require_account_in_tenant(db, account_id, org_id)
 
-    txs_res = await db.execute(
-        select(Transaction)
-        .where(Transaction.org_id == org_id)
-        .limit(2000)
+    df, subgraph_meta = await load_account_subgraph_transactions(
+        db, org_id, account_id, max_rows=settings.INVESTIGATION_MAX_TX_ROWS
     )
-    txs = txs_res.scalars().all()
 
-    df = pd.DataFrame([
-        {
-            "transaction_id": t.transaction_id,
-            "sender_account_id": t.sender_account_id,
-            "receiver_account_id": t.receiver_account_id,
-            "amount": float(t.amount),
-            "currency": t.currency,
-            "transaction_type": t.transaction_type,
-            "timestamp": t.timestamp.isoformat() if t.timestamp else "",
-        }
-        for t in txs
-    ])
-
-    results = orchestrator.run_account_investigation(account_id, df)
+    results = await asyncio.to_thread(orchestrator.run_account_investigation, account_id, df)
     results["case_id"] = case_id
+    results["subgraph_scope"] = subgraph_meta
+    record = await persist_investigation(db, org_id, results, case_id=case_id)
+    await apply_investigation_risk_to_account(db, org_id, account_id, results)
+    await append_event(
+        db,
+        org_id=org_id,
+        actor_id=str(auth.user.id),
+        actor_email=auth.user.email,
+        action="INVESTIGATION_COMPLETED",
+        entity_type="INVESTIGATION",
+        entity_id=record.investigation_id,
+        payload={
+            "case_id": case_id,
+            "account_id": account_id,
+            "composite_score": results.get("risk_profile", {}).get("composite_score"),
+            "risk_level": results.get("risk_profile", {}).get("risk_level"),
+            "mode": "synchronous",
+        },
+        description="Synchronous investigation completed.",
+    )
+    await db.commit()
+    results["investigation_id"] = record.investigation_id
     return results
 
 
@@ -319,6 +403,25 @@ async def submit_case_feedback(
     )
     threat_store.add_threat_pattern(record)
 
+    await append_event(
+        db,
+        org_id=org_id,
+        actor_id=str(auth.user.id),
+        actor_email=auth.user.email,
+        action="CASE_DECISION",
+        entity_type="CASE",
+        entity_id=case.case_number,
+        payload={
+            "decision": payload.decision,
+            "account_id": account_id,
+            "pattern_id": record.pattern_id,
+            "analyst_name": payload.analyst_name,
+            "notes_present": bool(payload.notes),
+        },
+        description="Investigator recorded a case decision.",
+    )
+    await db.commit()
+
     return {
         "case_id": case_id,
         "account_id": account_id,
@@ -346,25 +449,11 @@ async def run_what_if_analysis(
     await _load_case_for_org(db, case_id, org_id)
     await _require_account_in_tenant(db, account_id, org_id)
 
-    txs_res = await db.execute(
-        select(Transaction)
-        .where(Transaction.org_id == org_id)
-        .limit(1000)
+    df, subgraph_meta = await load_account_subgraph_transactions(
+        db, org_id, account_id, max_rows=settings.WHATIF_MAX_TX_ROWS
     )
-    txs = txs_res.scalars().all()
-    df = pd.DataFrame([
-        {
-            "transaction_id": t.transaction_id,
-            "sender_account_id": t.sender_account_id,
-            "receiver_account_id": t.receiver_account_id,
-            "amount": float(t.amount),
-            "currency": t.currency,
-            "timestamp": t.timestamp.isoformat() if t.timestamp else "",
-        }
-        for t in txs
-    ])
 
-    base = orchestrator.run_account_investigation(account_id, df)
+    base = await asyncio.to_thread(orchestrator.run_account_investigation, account_id, df)
     base_score = base["risk_profile"]["composite_score"]
 
     # Compute counterfactual score by zeroing out ablated components
@@ -372,7 +461,8 @@ async def run_what_if_analysis(
     a_val = 0.0 if "BEHAVIORAL" in payload.ablations else base["behavioral_evidence"]["score"]
     g_val = 0.0 if "GRAPH" in payload.ablations else base["graph_evidence"]["score"]
 
-    fused_counterfactual = orchestrator.fusion_engine.fuse(
+    fused_counterfactual = await asyncio.to_thread(
+        orchestrator.fusion_engine.fuse,
         account_id=account_id,
         temporal_score=t_val,
         behavioral_score=a_val,
@@ -387,6 +477,7 @@ async def run_what_if_analysis(
         "counterfactual_composite_score": fused_counterfactual.composite_score,
         "delta": delta,
         "ablations_applied": payload.ablations,
+        "subgraph_scope": subgraph_meta,
         "analysis": (
             f"Ablating {', '.join(payload.ablations)} changes composite risk from {base_score} "
             f"to {fused_counterfactual.composite_score} ({delta:+0.1f} pts)."
@@ -407,36 +498,30 @@ async def get_risk_timeline(
     org_id = require_org(auth)
     await _load_case_for_org(db, case_id, org_id)
 
-    txs_res = await db.execute(
-        select(Transaction).where(
-            Transaction.org_id == org_id,
-            (Transaction.sender_account_id == account_id)
-            | (Transaction.receiver_account_id == account_id),
-        ).order_by(Transaction.timestamp.asc()).limit(30)
-    )
-    txs = txs_res.scalars().all()
+    records = await list_investigations(db, org_id, account_id, limit=200)
+    if not records:
+        return {
+            "account_id": account_id,
+            "insufficient_data": True,
+            "reason": (
+                "No persisted investigation history exists for this account. "
+                "Run an investigation to create a real risk timeline."
+            ),
+            "timeline_events": [],
+            "initial_risk": None,
+            "final_risk": None,
+        }
 
     timeline = []
-    accumulated_risk = 10.0
-    for idx, t in enumerate(txs):
-        amt = float(t.amount)
-        if amt > 5000.0:
-            accumulated_risk = min(95.0, accumulated_risk + 18.0)
-        else:
-            accumulated_risk = min(95.0, accumulated_risk + 3.0)
-
-        timeline.append({
-            "timestamp": t.timestamp.isoformat() if t.timestamp else "",
-            "transaction_id": t.transaction_id,
-            "amount": amt,
-            "is_outgoing": t.sender_account_id == account_id,
-            "calculated_risk_at_step": round(accumulated_risk, 1),
-            "event": f"Transfer of ${amt} {'to ' + t.receiver_account_id if t.sender_account_id == account_id else 'from ' + t.sender_account_id}",
-        })
+    previous: float | None = None
+    for record in records:
+        timeline.append(to_timeline_entry(record, previous))
+        previous = record.composite_score
 
     return {
         "account_id": account_id,
+        "insufficient_data": False,
         "timeline_events": timeline,
-        "initial_risk": 10.0,
-        "final_risk": round(accumulated_risk, 1),
+        "initial_risk": records[0].composite_score,
+        "final_risk": records[-1].composite_score,
     }

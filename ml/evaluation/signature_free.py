@@ -11,7 +11,7 @@ to choose one. A signal that does not help is marked experimental.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Iterable, Mapping
+from typing import Iterable
 
 import numpy as np
 import pandas as pd

@@ -139,7 +139,7 @@ class DatasetSchemaAdapter:
 
         # Check for ISO 20022 / Swift banking alias format
         banking_sender = any(re.match(r"^(sender|from_account|debtor)", c) for c in clean_cols)
-        banking_receiver = any(rematch := re.match(r"^(receiver|to_account|creditor|beneficiary)", c) for c in clean_cols)
+        banking_receiver = any(re.match(r"^(receiver|to_account|creditor|beneficiary)", c) for c in clean_cols)
         if banking_sender and banking_receiver:
             return "EXTERNAL_BANKING_LEDGER"
 

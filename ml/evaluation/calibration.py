@@ -481,3 +481,48 @@ def threshold_sensitivity(
             }
         )
     return rows
+
+
+def reliability_diagram_bins(
+    labels: Sequence[int] | np.ndarray,
+    probabilities: Sequence[float] | np.ndarray,
+    *,
+    n_bins: int = 10,
+) -> list[dict[str, Any]]:
+    """Compute equal-width reliability diagram bins over [0, 1]."""
+    y = np.asarray(labels, dtype=float).reshape(-1)
+    p = np.clip(np.asarray(probabilities, dtype=float).reshape(-1), 0.0, 1.0)
+    edges = np.linspace(0.0, 1.0, max(2, int(n_bins)) + 1)
+    bins: list[dict[str, Any]] = []
+    for i in range(len(edges) - 1):
+        lo, hi = float(edges[i]), float(edges[i + 1])
+        mask = (p >= lo) & (p <= hi if i == len(edges) - 2 else p < hi)
+        cnt = int(mask.sum())
+        bins.append(
+            {
+                "bin_low": round(lo, 4),
+                "bin_high": round(hi, 4),
+                "count": cnt,
+                "mean_confidence": round(float(p[mask].mean()), 6) if cnt else None,
+                "empirical_rate": round(float(y[mask].mean()), 6) if cnt else None,
+            }
+        )
+    return bins
+
+
+def expected_calibration_error(
+    labels: Sequence[int] | np.ndarray,
+    probabilities: Sequence[float] | np.ndarray,
+    *,
+    n_bins: int = 10,
+) -> float:
+    """Compute Expected Calibration Error (ECE) weighted by bin frequency."""
+    y = np.asarray(labels, dtype=float).reshape(-1)
+    n = len(y)
+    if n == 0:
+        return 0.0
+    ece = 0.0
+    for b in reliability_diagram_bins(y, probabilities, n_bins=n_bins):
+        if b["count"] > 0:
+            ece += (b["count"] / n) * abs(b["empirical_rate"] - b["mean_confidence"])
+    return round(float(ece), 6)

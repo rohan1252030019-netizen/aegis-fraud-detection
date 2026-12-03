@@ -1,0 +1,36 @@
+# AEGIS Known Limitations & Scientific Boundaries (`v2.0.0-rc.1`)
+
+**Last Updated:** December 3, 2026
+
+---
+
+## 1. Closed Stabilization Items in `v2.0.0-rc.1`
+- **Host / Container Dependency & Artifact Alignment (`PASS`):** Upgraded `docker/api/Dockerfile` from `python:3.11-slim` (`sklearn 1.7.2`) to `python:3.13-slim` matching exact host versions (`scikit-learn==1.9.0`, `numpy==2.5.1`, `xgboost==3.4.1`, `shap==0.52.0`, `torch==2.11.0+cpu`), stamped `"dependencies"` in `ml/model_store.py`, enforced `INCOMPATIBLE_RUNTIME` rejection on version mismatches, and verified `0.0` prediction diff and zero `InconsistentVersionWarning` between host and container.
+- **Docker Compose Healthchecks & Copy-Up Race (`PASS`):** Added `.dockerignore`, cleaned baked runtime directories in Dockerfile, and added service-specific healthchecks across `migrate` (`disabled`), `api`, `worker` (`celery inspect ping`), `beat` (`/proc` Beat cmdline + Redis ping), and `web` (`fetch http://127.0.0.1:3000/login`). Verified live `SIGKILL` worker crash recovery, Redis broker restart outbox recovery, and graceful restart persistence across all 7 containers.
+- **Python Security Scan & Bandit Remediation (`PASS` / `PARTIAL`):** Resolved 33 pre-alignment CVEs across 5 Python packages (`python-multipart`, `starlette`, `cryptography`, `pydantic-settings`, `python-dotenv`) and resolved both Bandit `B310` (`urlopen`) findings in `ml/llm/client.py` via scheme validation + `httpx.Client` (`0 High / 0 Medium` remaining across `18,273 LOC`).
+
+---
+
+## 2. Open Blockers & Permanent / Release-Scope Limitations
+
+1. **No Licensed Real-World Money-Mule Corpora Present (`BLOCKED`):**
+   - `IBM AML`, `PaySim`, `Elliptic Bitcoin`, and `IEEE-CIS` remain absent (`not run` in `docs/evaluation/public_datasets.json`) because Kaggle authentication / license clicks are required (`docs/OWNER_ACTIONS.md`).
+   - All account-level & graph-level mule detection benchmarks come strictly from synthetic generators (`V3.1`, `V4`). **Synthetic metrics must never be quoted as production banking accuracy.**
+2. **ULB Credit Card Dataset Scope Boundary:**
+   - Evaluated `data/creditcard.csv` (`284,807` genuine rows, `0.1317%` test fraud prevalence, **majority-class baseline accuracy `99.8683%`**). This validates **single-transaction tabular scoring** (`xgboost_reg ROC=0.9788, PR=0.7699, FP/1k=10.97`) and missing-modality graceful fallback — it **does NOT test multi-transaction account aggregation, graph transfer topology, or sequence models**, and `EvidenceFusionV2` does not outperform single XGBoost on ULB (`PR=0.7698` vs `0.7699`).
+3. **Cross-Generator Generalization Gap (`V4 -> V3.1` Negative Transfer):**
+   - Models trained on wide-margin `V4` degrade substantially when evaluated on harder `V3.1` (`sup_xgboost_reg ROC=0.5693`, `sup_random_forest_d12 ROC=0.6785`, `PR=0.3259`), whereas `V3.1 -> V4` transfers well (`RF d8 ROC=0.9325`, `GAT ROC=0.9720`). Domain shift sensitivity remains significant; institution-specific recalibration is mandatory.
+4. **Raw GNN Probabilities Remain Uncalibrated (`ECE = 0.23–0.25`):**
+   - On `V4`, `gnn_gat` reaches `ROC=0.9978` but has `ECE=0.2349` (`gnn_graphsage ECE=0.2450`, `gnn_gcn ECE=0.2383`). Raw GNN outputs must never be presented as calibrated probabilities without validation post-hoc scaling.
+5. **Temporal Transformer V1 Remains `NOT_PROMOTED`:**
+   - `ml/models/temporal_transformer.pt` scores `test ROC=0.7131, PR=0.4295` on grounded V3.1 (`< 0.50` PR gate) and remains excluded from live scoring (`used_in_fused_score: false`, `AEGIS_ENABLE_TRANSFORMER_FUSION=false`).
+6. **Contradictory Evidence Fusion Degradation:**
+   - Under `6_contradictory_evidence` on `V4` (`cross_generator_and_fusion_report.json`), `EvidenceFusionV2` drops `-0.1090` `ROC-AUC` (`0.8722 -> 0.7632`) relative to Primary Champion Alone, while remaining dramatically safer than Legacy Static V1 (`ROC=0.0296`).
+7. **Audit Anchoring Uses Writable Local Filesystem (`object_lock_s3` `BLOCKED`):**
+   - `LocalFileAnchorBackend` (`local_file`) reliably catches database/manifest tail truncation (`test_audit_anchoring_hardening.py`), **but relies on mutable filesystem storage (`audit_anchors`) rather than immutable hardware S3 Object Lock WORM storage**, which requires AWS infrastructure provisioning (`docs/OWNER_ACTIONS.md`).
+8. **Upstream Unpatched & Breaking-Major Dependencies (`PARTIAL`):**
+   - Python: `python-jose==3.5.0` (`CVE-2026-85394`, mitigated via explicit `HS256` algorithm restriction) and transitive `ecdsa==0.19.2` (`CVE-2024-23342`, unused in HS256 JWT / Ed25519 audit signing) have no upstream fixed version.
+   - Web JS: `npm audit --omit=dev` retains `3` advisories (`next@14.2.35`, `postcss`, `zod@3.25.76`) pending Next 16 / Zod v4 breaking upgrades (`images: { unoptimized: true }` active).
+   - Host CLI Scanners: `trivy`, `gitleaks`, and `semgrep` are absent on this host workstation (`BLOCKED`).
+9. **Leakage Audit Scope Boundary:**
+   - Verified `0.0` future-cutoff difference, label permutation collapse (`ROC=0.4755` V4 / `0.5856` V3.1), zero cross-split entity overlap across `FeatureExtractorV2`, and chronological adapters in `evaluate_public.py`. Does not certify external custom ETL pipelines authored downstream.

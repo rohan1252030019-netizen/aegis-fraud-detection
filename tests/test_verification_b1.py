@@ -182,3 +182,39 @@ def test_rejected_evidence_withholds_dossier_even_with_grounded_narrative():
 
     assert result["dossier_status"] == "WITHHELD"
     assert profile.confidence <= 0.49
+
+
+def test_llm_client_ssrf_controls_block_metadata_untrusted_and_rebinding(monkeypatch):
+    import pytest
+    from ml.llm.client import validate_llm_endpoint
+
+    # Scheme & credentials & query/fragment guards
+    with pytest.raises(ValueError, match="http:// or https://"):
+        OllamaIntelligenceClient(base_url="file:///etc/passwd")
+    with pytest.raises(ValueError, match="credentials"):
+        OllamaIntelligenceClient(base_url="http://user:pass@localhost:11434")
+    with pytest.raises(ValueError, match="query"):
+        OllamaIntelligenceClient(base_url="http://localhost:11434?redirect=evil")
+
+    # Cloud metadata & unauthorized private IPs & untrusted external hosts blocked
+    with pytest.raises(ValueError, match="disallowed IP"):
+        OllamaIntelligenceClient(base_url="http://169.254.169.254")
+    with pytest.raises(ValueError, match="disallowed IP"):
+        OllamaIntelligenceClient(base_url="http://10.0.0.5:11434")
+    with pytest.raises(ValueError, match="allowlist"):
+        OllamaIntelligenceClient(base_url="http://evil.attacker.example:11434")
+
+    # DNS rebinding defense: hostname resolves dynamically to metadata IP at request time
+    import socket
+    monkeypatch.setattr(
+        socket,
+        "getaddrinfo",
+        lambda *_a, **_kw: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("169.254.169.254", 11434))],
+    )
+    with pytest.raises(ValueError, match="blocked IP"):
+        validate_llm_endpoint("http://localhost:11434", resolve_dns=True)
+
+    # Loopback literal pins safely when allowed
+    parsed, ips = validate_llm_endpoint("http://127.0.0.1:11434", resolve_dns=True)
+    assert parsed.hostname == "127.0.0.1"
+    assert ips == ["127.0.0.1"]

@@ -16,7 +16,6 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -88,7 +87,7 @@ def _render(report: dict) -> str:
         "",
         f"**Generator:** `{report['generator']}`  ",
         f"**Data SHA-256:** `{report['provenance']['data_sha256']}`  ",
-        f"**Audit windows:** train + validation only (test not scored)  ",
+        "**Audit windows:** train + validation only (test not scored)  ",
         f"**Seed:** `{report['seed']}`  ",
         "",
         "A feature with high univariate AUC means the synthetic label can be",

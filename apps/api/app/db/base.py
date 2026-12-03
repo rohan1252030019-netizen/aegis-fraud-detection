@@ -1,10 +1,7 @@
 """AEGIS - SQLAlchemy Base Declarative Model"""
 from datetime import datetime
-from uuid import uuid4
 from sqlalchemy import DateTime, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
-from sqlalchemy.dialects.postgresql import UUID
-import uuid
 
 
 class Base(DeclarativeBase):

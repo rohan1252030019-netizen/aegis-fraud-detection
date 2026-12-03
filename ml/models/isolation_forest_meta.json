@@ -3,8 +3,18 @@
   "version": "1.0.0",
   "model_type": "scikit-learn IsolationForest",
   "artifact": "isolation_forest.joblib",
-  "sha256": "823b0296c4a84dcb1414baeab85dccefda8894bb0b790acc58b7e2b7ed8f7776",
-  "created_at": "2026-11-04T19:37:43.434885+00:00",
+  "sha256": "4f090ee9721c648cf246dc6a9f1c68f343049a13c9df3fb1f08128caa00064cc",
+  "created_at": "2026-12-03T09:26:39.367659+00:00",
+  "dependencies": {
+    "python": "3.13.14",
+    "numpy": "2.5.1",
+    "pandas": "3.0.3",
+    "scikit_learn": "1.9.0",
+    "xgboost": "3.4.1",
+    "shap": "0.52.0",
+    "joblib": "1.5.3",
+    "torch": "2.11.0+cu128"
+  },
   "training": {
     "dataset_name": "synthetic_seed_v1",
     "samples": 209,
@@ -18,7 +28,7 @@
       "max_amount_ratio",
       "weekend_tx_ratio"
     ],
-    "feature_matrix_sha256": "56e7f1c7769d0158ef0ade823805c6ec45c0334d763b37c1d44deb2b0aaa4a9a",
+    "feature_matrix_sha256": "be9a48b8d470c7e9fe57e46951d81f208fdaa040c05feadbf141948d00fb76ad",
     "contamination": 0.15,
     "n_estimators": 100
   }

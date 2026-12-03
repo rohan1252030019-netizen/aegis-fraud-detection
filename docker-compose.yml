@@ -1,5 +1,3 @@
-version: "3.9"
-
 services:
   postgres:
     image: pgvector/pgvector:pg16
@@ -13,6 +11,11 @@ services:
       - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-aegis} -d ${DB_NAME:-aegis}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     networks:
       - aegis_network
 
@@ -20,10 +23,37 @@ services:
     image: redis:7-alpine
     container_name: aegis_redis
     restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
     ports:
       - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - aegis_network
+
+  migrate:
+    build:
+      context: .
+      dockerfile: docker/api/Dockerfile
+    container_name: aegis_migrate
+    command: ["python", "scripts/migrate_database.py", "--target", "head"]
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+      DEBUG: ${DEBUG:-false}
+      DATABASE_URL: postgresql+asyncpg://${DB_USER:-aegis}:${DB_PASSWORD:?Set DB_PASSWORD before starting AEGIS}@postgres:5432/${DB_NAME:-aegis}
+      SECRET_KEY: ${SECRET_KEY:?Set a unique SECRET_KEY (32+ chars) before starting AEGIS}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+    healthcheck:
+      disable: true
     networks:
       - aegis_network
 
@@ -34,20 +64,106 @@ services:
     container_name: aegis_api
     restart: unless-stopped
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
-      # Production is the Docker default. Do not flip this for a bank deployment.
       ENVIRONMENT: ${ENVIRONMENT:-production}
       DEBUG: ${DEBUG:-false}
       DATABASE_URL: postgresql+asyncpg://${DB_USER:-aegis}:${DB_PASSWORD:?Set DB_PASSWORD before starting AEGIS}@postgres:5432/${DB_NAME:-aegis}
       REDIS_HOST: redis
       REDIS_PORT: 6379
+      EXECUTION_BACKEND: ${EXECUTION_BACKEND:-celery}
       SECRET_KEY: ${SECRET_KEY:?Set a unique SECRET_KEY (32+ chars) before starting AEGIS}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000}
       ALLOWED_ORIGIN_REGEX: ${ALLOWED_ORIGIN_REGEX:-}
+      AUDIT_ANCHOR_PATH: /app/audit_anchors
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - audit_anchors:/app/audit_anchors
+      - uploads_data:/app/uploads
     depends_on:
-      - postgres
-      - redis
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health/ready"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 25s
+    networks:
+      - aegis_network
+
+  worker:
+    build:
+      context: .
+      dockerfile: docker/api/Dockerfile
+    container_name: aegis_worker
+    restart: unless-stopped
+    command: ["celery", "-A", "app.worker.celery_app", "worker", "--loglevel=info", "--concurrency=2"]
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+      DEBUG: ${DEBUG:-false}
+      DATABASE_URL: postgresql+asyncpg://${DB_USER:-aegis}:${DB_PASSWORD:?Set DB_PASSWORD before starting AEGIS}@postgres:5432/${DB_NAME:-aegis}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      EXECUTION_BACKEND: celery
+      SECRET_KEY: ${SECRET_KEY:?Set a unique SECRET_KEY (32+ chars) before starting AEGIS}
+      AUDIT_ANCHOR_PATH: /app/audit_anchors
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - audit_anchors:/app/audit_anchors
+      - uploads_data:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A app.worker.celery_app inspect ping -d celery@$$(hostname) --timeout=5 | grep -q pong"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    networks:
+      - aegis_network
+
+  beat:
+    build:
+      context: .
+      dockerfile: docker/api/Dockerfile
+    container_name: aegis_beat
+    restart: unless-stopped
+    command: ["celery", "-A", "app.worker.celery_app", "beat", "--loglevel=info"]
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+      DEBUG: ${DEBUG:-false}
+      DATABASE_URL: postgresql+asyncpg://${DB_USER:-aegis}:${DB_PASSWORD:?Set DB_PASSWORD before starting AEGIS}@postgres:5432/${DB_NAME:-aegis}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      EXECUTION_BACKEND: celery
+      SECRET_KEY: ${SECRET_KEY:?Set a unique SECRET_KEY (32+ chars) before starting AEGIS}
+    depends_on:
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import os, pathlib, redis; cmds = [(p / 'cmdline').read_bytes().replace(b'\\x00', b' ').decode('utf-8', 'ignore') for p in pathlib.Path('/proc').iterdir() if p.name.isdigit()]; assert any('celery' in c and 'beat' in c for c in cmds), 'beat process missing'; assert redis.Redis(host=os.environ.get('REDIS_HOST', 'redis'), port=int(os.environ.get('REDIS_PORT', '6379')), socket_timeout=3).ping()",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
     networks:
       - aegis_network
 
@@ -61,10 +177,30 @@ services:
     container_name: aegis_web
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
       NEXT_PUBLIC_DEMO_MODE: ${NEXT_PUBLIC_DEMO_MODE:-false}
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 25s
+    networks:
+      - aegis_network
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: aegis_prometheus
+    profiles: ["observability"]
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./docker/prometheus.yml:/etc/prometheus/prometheus.yml:ro
     depends_on:
       - api
     networks:
@@ -73,6 +209,8 @@ services:
 volumes:
   postgres_data:
   redis_data:
+  audit_anchors:
+  uploads_data:
 
 networks:
   aegis_network:

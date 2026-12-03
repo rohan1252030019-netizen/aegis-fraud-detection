@@ -1,8 +1,12 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
-  eslint: {
-    ignoreDuringBuilds: true,
+  output: "standalone",
+  images: {
+    unoptimized: true,
+  },
+  turbopack: {
+    root: __dirname,
   },
 };
 

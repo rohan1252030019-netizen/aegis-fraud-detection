@@ -1,14 +1,15 @@
 """AEGIS - Analytics, Alerts & Graph API"""
 from __future__ import annotations
-from typing import Optional
-from fastapi import APIRouter, Depends, Query, HTTPException
-from sqlalchemy import select, func, or_
+
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.core.dependencies import CurrentAuth, require_org
 from app.db.database import get_db
-from app.models.transaction import Account, Transaction
 from app.models.audit import Alert, Case
-from app.models.enums import RiskLevel, AlertStatus
+from app.models.enums import AlertStatus, RiskLevel
+from app.models.transaction import Account, Transaction
 
 router = APIRouter()
 
@@ -17,26 +18,46 @@ router = APIRouter()
 async def get_overview(auth: CurrentAuth, db: AsyncSession = Depends(get_db)):
     org_id = require_org(auth)
     q_acc = select(func.count(Account.id)).where(Account.org_id == org_id)
+    q_tx = select(func.count(Transaction.id)).where(Transaction.org_id == org_id)
     q_high = select(func.count(Account.id)).where(
         Account.org_id == org_id,
         Account.risk_level.in_([RiskLevel.HIGH, RiskLevel.CRITICAL]),
+    )
+    q_flagged = select(func.count(Account.id)).where(
+        Account.org_id == org_id,
+        Account.risk_level.in_([RiskLevel.ELEVATED, RiskLevel.HIGH, RiskLevel.CRITICAL]),
     )
     q_alert = select(func.count(Alert.id)).where(
         Alert.org_id == org_id,
         Alert.status.in_([AlertStatus.NEW, AlertStatus.ACKNOWLEDGED]),
     )
     q_case = select(func.count(Case.id)).where(Case.org_id == org_id, Case.status == "OPEN")
+    q_breakdown = (
+        select(Account.risk_level, func.count(Account.id))
+        .where(Account.org_id == org_id)
+        .group_by(Account.risk_level)
+    )
 
     total_accounts = (await db.execute(q_acc)).scalar_one() or 0
+    total_transactions = (await db.execute(q_tx)).scalar_one() or 0
     high_risk_accounts = (await db.execute(q_high)).scalar_one() or 0
+    flagged_entities = (await db.execute(q_flagged)).scalar_one() or 0
     active_alerts = (await db.execute(q_alert)).scalar_one() or 0
     open_cases = (await db.execute(q_case)).scalar_one() or 0
+    tier_rows = (await db.execute(q_breakdown)).all()
+    risk_breakdown = {tier.value: 0 for tier in RiskLevel}
+    for level, cnt in tier_rows:
+        if level:
+            risk_breakdown[str(level)] = int(cnt)
 
     return {
         "total_accounts": total_accounts,
+        "total_transactions": total_transactions,
         "high_risk_accounts": high_risk_accounts,
+        "flagged_entities": flagged_entities,
         "active_alerts": active_alerts,
         "open_cases": open_cases,
+        "risk_breakdown": risk_breakdown,
     }
 
 
@@ -75,16 +96,25 @@ async def list_alerts(
 
 
 @router.get("/graph/subgraph/{account_id}")
-async def get_subgraph(account_id: str, auth: CurrentAuth, db: AsyncSession = Depends(get_db)):
+async def get_subgraph(
+    account_id: str,
+    auth: CurrentAuth,
+    db: AsyncSession = Depends(get_db),
+    limit: int = Query(100, ge=1, le=500),
+):
     q = select(Transaction).where(
         Transaction.org_id == require_org(auth),
         or_(
             Transaction.sender_account_id == account_id,
             Transaction.receiver_account_id == account_id,
-        )
-    )
+        ),
+    ).order_by(Transaction.timestamp.desc())
 
-    txs = (await db.execute(q.limit(100))).scalars().all()
+    # Fetch limit + 1 to detect bounded truncation
+    fetched = (await db.execute(q.limit(limit + 1))).scalars().all()
+    truncated = len(fetched) > limit
+    txs = fetched[:limit]
+
     accounts_set = {account_id}
     edges = []
 
@@ -117,4 +147,11 @@ async def get_subgraph(account_id: str, auth: CurrentAuth, db: AsyncSession = De
         "nodes": nodes,
         "edges": edges,
         "center_account_id": account_id,
+        "truncated": truncated,
+        "warning": (
+            f"Subgraph display truncated to {limit} transactions to prevent memory/UI exhaustion."
+            if truncated
+            else None
+        ),
+        "total_returned_txs": len(txs),
     }

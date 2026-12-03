@@ -1,0 +1,205 @@
+{
+  "generated_at": "2026-12-01T07:36:15.449683+00:00",
+  "runtime_sec": 149.0,
+  "dataset": "ulb_creditcard_fraud_openml_1597",
+  "source": "https://www.openml.org/d/1597 (OpenML data_id=1597 / ULB ML Group; DbCL v1.0 Public)",
+  "file_path": "data\\creditcard.csv",
+  "file_sha256": "a949becdc43a8a4f16cf8eff14f375e3b24ed7f885e81cab843539943f6a168a",
+  "dataset_category": "GENUINE_TRANSACTIONS",
+  "prediction_unit": "transaction",
+  "total_rows": 284807,
+  "total_frauds": 492,
+  "splits": {
+    "train": {
+      "rows": 170884,
+      "frauds": 360,
+      "prevalence": 0.002107
+    },
+    "validation": {
+      "rows": 56961,
+      "frauds": 57,
+      "prevalence": 0.001001
+    },
+    "test": {
+      "rows": 56962,
+      "frauds": 75,
+      "prevalence": 0.001317
+    }
+  },
+  "graph_and_sequence_applicable": false,
+  "limitation": "Transaction-level dataset without persistent customer account IDs or transfer topology; evaluates tabular/supervised V2 + missing-modality Fusion V2 only.",
+  "champion_selected_on_val": "xgboost_reg",
+  "models": {
+    "sup_logistic_regression": {
+      "roc_auc": 0.9805,
+      "pr_auc": 0.7486,
+      "precision": 0.0511,
+      "recall": 0.8933,
+      "f1": 0.0966,
+      "mcc": 0.2107,
+      "brier": 0.0005,
+      "ece": 0.0002,
+      "recall_at_p80": 0.68,
+      "precision_at_10": 1.0,
+      "recall_at_10": 0.1333,
+      "confusion_matrix": {
+        "tp": 67,
+        "fp": 1245,
+        "tn": 55642,
+        "fn": 8
+      },
+      "threshold": 0.0015,
+      "classification_accuracy": 0.978,
+      "val_pr_auc": 0.7699,
+      "val_roc_auc": 0.9764,
+      "train_duration_ms": 1303.82,
+      "inference_batch_ms": 35.5
+    },
+    "sup_random_forest_d8": {
+      "roc_auc": 0.9686,
+      "pr_auc": 0.782,
+      "precision": 0.0493,
+      "recall": 0.8667,
+      "f1": 0.0933,
+      "mcc": 0.2037,
+      "brier": 0.0004,
+      "ece": 0.0002,
+      "recall_at_p80": 0.76,
+      "precision_at_10": 1.0,
+      "recall_at_10": 0.1333,
+      "confusion_matrix": {
+        "tp": 65,
+        "fp": 1253,
+        "tn": 55634,
+        "fn": 10
+      },
+      "threshold": 0.0022,
+      "classification_accuracy": 0.9778,
+      "val_pr_auc": 0.7577,
+      "val_roc_auc": 0.9817,
+      "train_duration_ms": 36986.27,
+      "inference_batch_ms": 436.01
+    },
+    "sup_random_forest_d12": {
+      "roc_auc": 0.9658,
+      "pr_auc": 0.7744,
+      "precision": 0.0518,
+      "recall": 0.8933,
+      "f1": 0.098,
+      "mcc": 0.2122,
+      "brier": 0.0004,
+      "ece": 0.0002,
+      "recall_at_p80": 0.76,
+      "precision_at_10": 1.0,
+      "recall_at_10": 0.1333,
+      "confusion_matrix": {
+        "tp": 67,
+        "fp": 1226,
+        "tn": 55661,
+        "fn": 8
+      },
+      "threshold": 0.0009,
+      "classification_accuracy": 0.9783,
+      "val_pr_auc": 0.7657,
+      "val_roc_auc": 0.9846,
+      "train_duration_ms": 73685.71,
+      "inference_batch_ms": 431.25
+    },
+    "sup_xgboost_reg": {
+      "roc_auc": 0.9788,
+      "pr_auc": 0.7699,
+      "precision": 0.0943,
+      "recall": 0.8667,
+      "f1": 0.1702,
+      "mcc": 0.2839,
+      "brier": 0.0004,
+      "ece": 0.0002,
+      "recall_at_p80": 0.7733,
+      "precision_at_10": 1.0,
+      "recall_at_10": 0.1333,
+      "confusion_matrix": {
+        "tp": 65,
+        "fp": 624,
+        "tn": 56263,
+        "fn": 10
+      },
+      "threshold": 0.0013,
+      "classification_accuracy": 0.9889,
+      "val_pr_auc": 0.7771,
+      "val_roc_auc": 0.9783,
+      "train_duration_ms": 3265.76,
+      "inference_batch_ms": 70.61
+    },
+    "sup_xgboost_deep": {
+      "roc_auc": 0.9651,
+      "pr_auc": 0.7258,
+      "precision": 0.0301,
+      "recall": 0.8667,
+      "f1": 0.0583,
+      "mcc": 0.1577,
+      "brier": 0.0005,
+      "ece": 0.0002,
+      "recall_at_p80": 0.7333,
+      "precision_at_10": 1.0,
+      "recall_at_10": 0.1333,
+      "confusion_matrix": {
+        "tp": 65,
+        "fp": 2091,
+        "tn": 54796,
+        "fn": 10
+      },
+      "threshold": 0.0016,
+      "classification_accuracy": 0.9631,
+      "val_pr_auc": 0.73,
+      "val_roc_auc": 0.9721,
+      "train_duration_ms": 3276.34,
+      "inference_batch_ms": 54.21
+    },
+    "sup_hist_gradient_boosting": {
+      "roc_auc": 0.9114,
+      "pr_auc": 0.6958,
+      "precision": 0.0232,
+      "recall": 0.7733,
+      "f1": 0.045,
+      "mcc": 0.1292,
+      "brier": 0.0005,
+      "ece": 0.0002,
+      "recall_at_p80": 0.68,
+      "precision_at_10": 1.0,
+      "recall_at_10": 0.1333,
+      "confusion_matrix": {
+        "tp": 58,
+        "fp": 2447,
+        "tn": 54440,
+        "fn": 17
+      },
+      "threshold": 0.0016,
+      "classification_accuracy": 0.9567,
+      "val_pr_auc": 0.7173,
+      "val_roc_auc": 0.9321,
+      "train_duration_ms": 19799.96,
+      "inference_batch_ms": 132.65
+    },
+    "evidence_fusion_v2_no_graph": {
+      "roc_auc": 0.9788,
+      "pr_auc": 0.7698,
+      "precision": 0.0942,
+      "recall": 0.8667,
+      "f1": 0.1699,
+      "mcc": 0.2836,
+      "brier": 0.0004,
+      "ece": 0.0002,
+      "recall_at_p80": 0.7733,
+      "precision_at_10": 1.0,
+      "recall_at_10": 0.1333,
+      "confusion_matrix": {
+        "tp": 65,
+        "fp": 625,
+        "tn": 56262,
+        "fn": 10
+      },
+      "threshold": 0.0013,
+      "classification_accuracy": 0.9889
+    }
+  }
+}

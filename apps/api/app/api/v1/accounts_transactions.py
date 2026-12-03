@@ -1,9 +1,17 @@
 """AEGIS - Accounts and Transactions API"""
 from __future__ import annotations
+
+from datetime import datetime, timezone
+import json
 from typing import Optional
-from fastapi import APIRouter, Depends, Query, HTTPException, UploadFile, File
-from sqlalchemy import select, func, or_, update
+import uuid
+
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi.responses import PlainTextResponse
+import pandas as pd
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.core.dependencies import (
     CurrentAuth,
     WriteAuth,
@@ -11,6 +19,12 @@ from app.core.dependencies import (
 )
 from app.db.database import get_db
 from app.models.transaction import Account, Transaction
+from app.services.ingestion import validate_upload_filename
+from ml.preprocessing.schema_adapter import (
+    CANONICAL_REQUIRED_COLUMNS,
+    DatasetSchemaAdapter,
+    MAX_FILE_SIZE_BYTES,
+)
 
 router = APIRouter()
 
@@ -131,15 +145,6 @@ async def list_transactions(
     }
 
 
-from fastapi.responses import PlainTextResponse
-from ml.preprocessing.schema_adapter import (
-    DatasetSchemaAdapter,
-    MAX_FILE_SIZE_BYTES,
-    CANONICAL_REQUIRED_COLUMNS,
-    CANONICAL_OPTIONAL_COLUMNS,
-)
-
-
 @router.get("/upload/sample", response_class=PlainTextResponse)
 async def get_sample_csv(auth: CurrentAuth):
     """Returns a production-grade synthetic AEGIS canonical transaction CSV dataset."""
@@ -169,22 +174,19 @@ async def pre_validate_dataset(
     detects dataset schema format, missing canonical fields, and column mappings
     without loading entire dataset into memory or mutating the database.
     """
-    filename = file.filename or "upload.csv"
-    ext = filename.lower().split(".")[-1]
-    if ext not in ["csv", "json"]:
+    filename = file.filename if file.filename is not None else "upload.csv"
+    ok_name, ext, name_error = validate_upload_filename(filename)
+    if not ok_name:
         return {
             "valid": False,
-            "errors": [f"Unsupported file format '.{ext}'. AEGIS accepts .csv or .json files only."],
-            "detected_format": "UNSUPPORTED_EXTENSION",
+            "errors": [name_error],
+            "detected_format": "UNSUPPORTED_EXTENSION" if ext else "INVALID_FILENAME",
             "detected_columns": [],
             "missing_required_columns": list(CANONICAL_REQUIRED_COLUMNS),
             "max_file_size_bytes": MAX_FILE_SIZE_BYTES,
         }
 
     # Stream first chunk (up to 1MB) for inspection while tracking file size
-    import io
-    import pandas as pd
-
     chunk_size = 1024 * 1024  # 1MB
     first_chunk = bytearray()
     total_bytes = 0
@@ -263,20 +265,18 @@ async def upload_transactions(
     file: UploadFile = File(...),
     db: AsyncSession = Depends(get_db),
 ):
-    filename = file.filename or "upload.csv"
-    ext = filename.lower().split(".")[-1]
-    if ext not in ["csv", "json"]:
+    filename = file.filename if file.filename is not None else "upload.csv"
+    ok_name, ext, name_error = validate_upload_filename(filename)
+    if not ok_name:
         raise HTTPException(
             status_code=400,
-            detail={"message": "Only .csv and .json files are supported.", "error_code": "INVALID_FILE_TYPE"},
+            detail={
+                "message": name_error,
+                "error_code": "INVALID_FILE_TYPE" if ext else "INVALID_FILENAME",
+            },
         )
 
     # 1. Enforce 250 MB Maximum Size Limit with Streamed Chunk Reading
-    import io
-    import json
-    import pandas as pd
-    from decimal import Decimal
-    from datetime import datetime, timezone
     from ml.preprocessing.pipeline import DataQualityPipeline
     from app.services.pipeline_orchestrator import pipeline_orchestrator
     from app.models.audit import Case, Alert, IngestionJob
@@ -358,90 +358,64 @@ async def upload_transactions(
         filename=filename,
         file_type=ext.upper(),
         file_size_bytes=total_bytes,
-        status="COMPLETED",
+        status="RUNNING",
         total_records=report.records_received,
         valid_records=report.records_valid,
         quality_score=report.quality_score,
     )
     db.add(job)
+    await db.flush()
 
-    # Ingest Transactions & compute Accounts with batch optimization
-    accounts_set = set(clean_df["sender_account_id"]).union(set(clean_df["receiver_account_id"]))
+    from app.core.config import settings
+    from app.services.ingestion import (
+        apply_investigation_risk_to_account,
+        persist_transactions,
+        select_analysis_accounts,
+        upsert_accounts,
+    )
+    from app.services.investigation_store import persist_investigation
 
-    # Persist batch of transactions to the database
-    persist_batch = clean_df.head(2000)
-    tx_ids = [str(t) for t in persist_batch["transaction_id"]]
-    existing_tx_ids = set((await db.execute(
-        select(Transaction.transaction_id).where(
-            Transaction.org_id == org_id,
-            Transaction.transaction_id.in_(tx_ids),
-        )
-    )).scalars().all())
-
-    new_txs = []
-    for _, row in persist_batch.iterrows():
-        tx_id = str(row["transaction_id"])
-        if tx_id not in existing_tx_ids:
-            dt = pd.to_datetime(row["timestamp"])
-            new_txs.append(
-                Transaction(
-                    org_id=org_id,
-                    transaction_id=tx_id,
-                    sender_account_id=str(row["sender_account_id"]),
-                    receiver_account_id=str(row["receiver_account_id"]),
-                    amount=Decimal(str(row["amount"])),
-                    currency=str(row.get("currency", "INR")),
-                    timestamp=dt.to_pydatetime() if hasattr(dt, "to_pydatetime") else datetime.now(timezone.utc),
-                )
-            )
-            existing_tx_ids.add(tx_id)
-    if new_txs:
-        db.add_all(new_txs)
-
-    top_accounts = list(accounts_set)[:100]
-    existing_accs = {acc.account_id: acc for acc in (await db.execute(
-        select(Account).where(
-            Account.org_id == org_id,
-            Account.account_id.in_(top_accounts),
-        )
-    )).scalars().all()}
-
-    for acc_id in top_accounts:
-        sends = clean_df[clean_df["sender_account_id"] == acc_id]
-        recvs = clean_df[clean_df["receiver_account_id"] == acc_id]
-        tot_sent = Decimal(str(sends["amount"].sum())) if not sends.empty else Decimal(0)
-        tot_recv = Decimal(str(recvs["amount"].sum())) if not recvs.empty else Decimal(0)
-        tx_count = len(sends) + len(recvs)
-
-        if acc_id not in existing_accs:
-            acc = Account(
-                org_id=org_id,
-                account_id=acc_id,
-                total_transactions=tx_count,
-                total_sent=tot_sent,
-                total_received=tot_recv,
-            )
-            db.add(acc)
-        else:
-            acc = existing_accs[acc_id]
-            acc.total_transactions += tx_count
-            acc.total_sent += tot_sent
-            acc.total_received += tot_recv
-
+    # Persist every eligible row in bounded chunks. The metadata below states
+    # exactly what happened; nothing is silently dropped.
+    persist_meta = await persist_transactions(
+        db,
+        org_id,
+        clean_df,
+        batch_size=max(1, settings.INGESTION_BATCH_SIZE),
+        max_rows=settings.MAX_INGEST_ROWS,
+    )
+    account_meta = await upsert_accounts(
+        db,
+        org_id,
+        persist_meta["activity"],
+        batch_size=max(1, settings.INGESTION_BATCH_SIZE),
+    )
+    job.status = "COMPLETED"
     await db.commit()
 
-    # Run AEGIS Multi-Layer Pipeline on top accounts
+    # Analyze accounts. The analysis limit is explicit and reported.
+    accounts_set = set(clean_df["sender_account_id"]).union(
+        set(clean_df["receiver_account_id"])
+    )
+    analysis_accounts, analysis_truncated = select_analysis_accounts(
+        accounts_set, settings.MAX_ANALYZED_ACCOUNTS
+    )
+
     anomalies_count = 0
     networks_count = 0
     alerts_count = 0
     cases_count = 0
+    analysis_errors: list[dict[str, str]] = []
 
-    for acc_id in list(accounts_set)[:25]:
+    for acc_id in analysis_accounts:
         try:
             inv = pipeline_orchestrator.run_account_investigation(acc_id, clean_df)
             profile = inv.get("risk_profile", {})
             score = profile.get("composite_score", 0.0)
             risk_lvl = profile.get("risk_level", "LOW")
+
+            await persist_investigation(db, org_id, inv)
+            await apply_investigation_risk_to_account(db, org_id, acc_id, inv)
 
             if score >= 40.0:
                 anomalies_count += 1
@@ -467,16 +441,61 @@ async def upload_transactions(
                     cases_count += 1
                     c = Case(
                         org_id=org_id,
-                        case_number=f"CASE-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{acc_id[-4:]}",
+                        case_number=(
+                            f"CASE-{datetime.now(timezone.utc).strftime('%Y%m%d')}-"
+                            f"{acc_id[-4:]}-{uuid.uuid4().hex[:6].upper()}"
+                        ),
                         title=f"Coordinated Laundering Ring Investigation: {acc_id}",
                         description=f"Critical risk {score}/100 verified across Temporal, Behavioral, and Graph layers.",
                         status="OPEN",
                         priority="HIGH",
                     )
                     db.add(c)
-        except Exception:
-            pass
+        except Exception as exc:
+            analysis_errors.append(
+                {"account_id": acc_id, "error": f"{type(exc).__name__}: {exc}"}
+            )
 
+    await db.commit()
+
+    warnings: list[str] = []
+    if persist_meta["truncated"]:
+        warnings.append(
+            f"{persist_meta['truncated']} rows were not persisted because "
+            f"MAX_INGEST_ROWS={persist_meta['max_rows']}."
+        )
+    if analysis_truncated:
+        warnings.append(
+            f"Only {len(analysis_accounts)} of {len(accounts_set)} accounts were "
+            f"analyzed because MAX_ANALYZED_ACCOUNTS={settings.MAX_ANALYZED_ACCOUNTS}."
+        )
+    if analysis_errors:
+        warnings.append(
+            f"{len(analysis_errors)} account(s) failed analysis; see analysis_errors."
+        )
+
+    from app.services.audit_log import append_event
+
+    await append_event(
+        db,
+        org_id=org_id,
+        actor_id=str(auth.user.id),
+        actor_email=auth.user.email,
+        action="DATA_INGESTION",
+        entity_type="INGESTION_JOB",
+        entity_id=str(job.id),
+        payload={
+            "filename": filename,
+            "file_size_bytes": total_bytes,
+            "transactions_inserted": persist_meta["inserted"],
+            "transactions_truncated": persist_meta["truncated"],
+            "accounts_analyzed": len(analysis_accounts),
+            "accounts_analysis_truncated": analysis_truncated,
+            "analysis_errors": len(analysis_errors),
+            "quality_grade": report.quality_grade,
+        },
+        description=f"Ingested {filename} and ran multi-layer analysis.",
+    )
     await db.commit()
 
     return {
@@ -485,12 +504,37 @@ async def upload_transactions(
         "summary": f"Successfully processed \"{filename}\". Ingestion and multi-layer analysis executed.",
         "metrics": {
             "transactions_processed": len(clean_df),
-            "accounts_analyzed": len(accounts_set),
+            "transactions_inserted": persist_meta["inserted"],
+            "transactions_skipped_existing": persist_meta["skipped_existing"],
+            "transactions_skipped_duplicate_in_file": persist_meta[
+                "skipped_duplicate_in_file"
+            ],
+            "transactions_truncated": persist_meta["truncated"],
+            "accounts_created": account_meta["created"],
+            "accounts_updated": account_meta["updated"],
+            "accounts_analyzed": len(analysis_accounts),
+            "accounts_analysis_truncated": analysis_truncated,
             "anomalies_detected": anomalies_count,
             "suspicious_networks": networks_count,
             "verified_alerts": alerts_count,
             "cases_generated": cases_count,
         },
+        "ingestion": {
+            "requested": persist_meta["requested"],
+            "eligible": persist_meta["eligible"],
+            "inserted": persist_meta["inserted"],
+            "skipped_existing": persist_meta["skipped_existing"],
+            "skipped_duplicate_in_file": persist_meta["skipped_duplicate_in_file"],
+            "truncated": persist_meta["truncated"],
+            "batch_size": persist_meta["batch_size"],
+        },
+        "analysis": {
+            "accounts_selected": len(analysis_accounts),
+            "accounts_total": len(accounts_set),
+            "truncated": analysis_truncated,
+            "errors": analysis_errors,
+        },
+        "warnings": warnings,
         "data_quality": report.to_dict(),
         "rejection_reason_counts": report.rejection_reason_counts,
         "sample_errors": report.sample_errors,

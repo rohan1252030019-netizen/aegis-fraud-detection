@@ -1,0 +1,268 @@
+{
+  "model_name": "Temporal Sequence Transformer",
+  "version": "1.0.0",
+  "model_type": "PyTorch-TransformerEncoder",
+  "artifact": "temporal_transformer.pt",
+  "sha256": "0d90243b67eafce51fc1dc9375a92699409c6b9674d644afc2e40f78207bd6e0",
+  "created_at": "2026-12-03T09:26:59.042935+00:00",
+  "dependencies": {
+    "python": "3.13.14",
+    "numpy": "2.5.1",
+    "pandas": "3.0.3",
+    "scikit_learn": "1.9.0",
+    "xgboost": "3.4.1",
+    "shap": "0.52.0",
+    "joblib": "1.5.3",
+    "torch": "2.11.0+cu128"
+  },
+  "training": {
+    "dataset_name": "synthetic_bank_v3_1_grounded",
+    "dataset_hash": "307981b332052fe8c82326e3b7b6f687471db2325b951fdd7e9c75c436c3582b",
+    "samples": 320,
+    "split": {
+      "strategy": "account_level",
+      "seed": 2026,
+      "train": 192,
+      "validation": 64,
+      "test": 64
+    },
+    "epochs_requested": 30,
+    "epochs_run": 30,
+    "best_epoch": 30,
+    "early_stopping_patience": 6,
+    "learning_rate": 0.001,
+    "device": "cuda",
+    "final_train_loss": 0.483415,
+    "best_validation_loss": 0.507352,
+    "label_source": "explicit_labels",
+    "feature_schema": [
+      "norm_amount",
+      "log_amount",
+      "time_gap_hrs",
+      "is_outgoing",
+      "is_weekend",
+      "hour_norm"
+    ],
+    "feature_matrix_sha256": "9d336f66ca530155be209bd1aa42d668fd302e6bc5ca97d1af4a54558726c7ea",
+    "trained_at": "2026-12-03T09:26:59.016493+00:00",
+    "history": [
+      {
+        "epoch": 1,
+        "train_loss": 0.701551,
+        "val_loss": 0.633236
+      },
+      {
+        "epoch": 2,
+        "train_loss": 0.629959,
+        "val_loss": 0.586366
+      },
+      {
+        "epoch": 3,
+        "train_loss": 0.580373,
+        "val_loss": 0.559604
+      },
+      {
+        "epoch": 4,
+        "train_loss": 0.555452,
+        "val_loss": 0.54815
+      },
+      {
+        "epoch": 5,
+        "train_loss": 0.540453,
+        "val_loss": 0.543944
+      },
+      {
+        "epoch": 6,
+        "train_loss": 0.535825,
+        "val_loss": 0.543094
+      },
+      {
+        "epoch": 7,
+        "train_loss": 0.532631,
+        "val_loss": 0.543848
+      },
+      {
+        "epoch": 8,
+        "train_loss": 0.536574,
+        "val_loss": 0.545069
+      },
+      {
+        "epoch": 9,
+        "train_loss": 0.530849,
+        "val_loss": 0.545682
+      },
+      {
+        "epoch": 10,
+        "train_loss": 0.524647,
+        "val_loss": 0.54549
+      },
+      {
+        "epoch": 11,
+        "train_loss": 0.532587,
+        "val_loss": 0.544162
+      },
+      {
+        "epoch": 12,
+        "train_loss": 0.534107,
+        "val_loss": 0.542058
+      },
+      {
+        "epoch": 13,
+        "train_loss": 0.523015,
+        "val_loss": 0.540445
+      },
+      {
+        "epoch": 14,
+        "train_loss": 0.524298,
+        "val_loss": 0.539464
+      },
+      {
+        "epoch": 15,
+        "train_loss": 0.533278,
+        "val_loss": 0.538742
+      },
+      {
+        "epoch": 16,
+        "train_loss": 0.520215,
+        "val_loss": 0.537884
+      },
+      {
+        "epoch": 17,
+        "train_loss": 0.518053,
+        "val_loss": 0.537022
+      },
+      {
+        "epoch": 18,
+        "train_loss": 0.525401,
+        "val_loss": 0.53642
+      },
+      {
+        "epoch": 19,
+        "train_loss": 0.512975,
+        "val_loss": 0.536636
+      },
+      {
+        "epoch": 20,
+        "train_loss": 0.521334,
+        "val_loss": 0.537133
+      },
+      {
+        "epoch": 21,
+        "train_loss": 0.504005,
+        "val_loss": 0.537372
+      },
+      {
+        "epoch": 22,
+        "train_loss": 0.505656,
+        "val_loss": 0.535317
+      },
+      {
+        "epoch": 23,
+        "train_loss": 0.507734,
+        "val_loss": 0.531422
+      },
+      {
+        "epoch": 24,
+        "train_loss": 0.497902,
+        "val_loss": 0.526403
+      },
+      {
+        "epoch": 25,
+        "train_loss": 0.494806,
+        "val_loss": 0.521924
+      },
+      {
+        "epoch": 26,
+        "train_loss": 0.481525,
+        "val_loss": 0.520159
+      },
+      {
+        "epoch": 27,
+        "train_loss": 0.496114,
+        "val_loss": 0.520623
+      },
+      {
+        "epoch": 28,
+        "train_loss": 0.486419,
+        "val_loss": 0.519699
+      },
+      {
+        "epoch": 29,
+        "train_loss": 0.484488,
+        "val_loss": 0.513755
+      },
+      {
+        "epoch": 30,
+        "train_loss": 0.483415,
+        "val_loss": 0.507352
+      }
+    ]
+  },
+  "experimental": true,
+  "used_in_fused_score": false,
+  "architecture": {
+    "input_dim": 6,
+    "d_model": 64,
+    "nhead": 4,
+    "num_layers": 2,
+    "dim_feedforward": 128,
+    "dropout": 0.1,
+    "max_seq_len": 50
+  },
+  "calibration": {
+    "method": "temperature_scaling",
+    "temperature": 1.0,
+    "threshold": 0.23
+  },
+  "metrics": {
+    "validation": {
+      "samples": 64,
+      "positives": 15,
+      "negatives": 49,
+      "threshold": 0.23,
+      "roc_auc": 0.745578,
+      "pr_auc": 0.480032,
+      "brier": 0.165908,
+      "precision": 0.5,
+      "recall": 0.6,
+      "f1": 0.545455,
+      "calibration_error": 0.123207,
+      "true_positives": 9,
+      "false_positives": 9,
+      "true_negatives": 40,
+      "false_negatives": 6
+    },
+    "test": {
+      "samples": 64,
+      "positives": 12,
+      "negatives": 52,
+      "threshold": 0.23,
+      "roc_auc": 0.713141,
+      "pr_auc": 0.429508,
+      "brier": 0.135442,
+      "precision": 0.277778,
+      "recall": 0.416667,
+      "f1": 0.333333,
+      "calibration_error": 0.07304,
+      "true_positives": 5,
+      "false_positives": 13,
+      "true_negatives": 39,
+      "false_negatives": 7
+    }
+  },
+  "deployment": {
+    "status": "NOT_PROMOTED",
+    "promoted": false,
+    "acceptance_criteria": {
+      "min_test_samples": 30,
+      "min_roc_auc": 0.7,
+      "min_pr_auc": 0.5,
+      "max_brier": 0.25,
+      "max_calibration_error": 0.1
+    },
+    "reasons": [
+      "pr_auc 0.429508 < 0.5"
+    ],
+    "fusion_enabled": false
+  }
+}

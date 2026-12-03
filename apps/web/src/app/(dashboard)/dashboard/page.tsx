@@ -39,9 +39,12 @@ import {
 
 interface OverviewMetrics {
   total_accounts: number;
+  total_transactions?: number;
   high_risk_accounts: number;
+  flagged_entities?: number;
   active_alerts: number;
   open_cases: number;
+  risk_breakdown?: Record<string, number>;
 }
 
 interface RecentAlert {
@@ -51,6 +54,18 @@ interface RecentAlert {
   entity_id: string;
   risk_level: string;
   created_at: string;
+}
+
+interface PipelineHealth {
+  status: string;
+  degraded_services: string[];
+  model_registry_health?: {
+    status?: string;
+    models_total?: number;
+    degraded_models?: string[];
+    unavailable_models?: string[];
+  };
+  services?: Record<string, any>;
 }
 
 const velocityData = [
@@ -81,14 +96,22 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
+  const [health, setHealth] = useState<PipelineHealth | null>(null);
 
   async function loadData() {
     setError("");
     try {
-      const [overviewRes, alertsRes] = await Promise.allSettled([
+      const [overviewRes, alertsRes, healthRes] = await Promise.allSettled([
         api.get("/analytics/overview"),
         api.get("/alerts?page_size=5"),
+        api.get("/system/pipeline-health"),
       ]);
+
+      if (healthRes.status === "fulfilled" && healthRes.value?.data) {
+        setHealth(healthRes.value.data);
+      } else {
+        setHealth(null);
+      }
 
       if (overviewRes.status === "fulfilled" && overviewRes.value?.data) {
         setMetrics(overviewRes.value.data);
@@ -132,31 +155,42 @@ export default function DashboardPage() {
 
   const [riskViewMode, setRiskViewMode] = useState<"cohorts" | "all">("cohorts");
 
-  const totalAcc = metrics.total_accounts || (demo ? 1959 : 0);
-  const criticalCount = metrics.high_risk_accounts || (demo ? 14 : 0);
-  const elevatedCount = demo ? 18 : 0;
-  const moderateCount = demo ? 24 : 0;
-  const lowRiskCount = Math.max(0, totalAcc - criticalCount - elevatedCount - moderateCount);
-  const flaggedTotal = criticalCount + elevatedCount + moderateCount;
+  const breakdown = metrics.risk_breakdown || {};
+  const totalAcc = metrics.total_accounts ?? (demo ? 1959 : 0);
+  const criticalCount =
+    breakdown.CRITICAL !== undefined || breakdown.HIGH !== undefined
+      ? (breakdown.CRITICAL || 0) + (breakdown.HIGH || 0)
+      : metrics.high_risk_accounts ?? (demo ? 14 : 0);
+  const elevatedCount = breakdown.ELEVATED ?? (demo ? 18 : 0);
+  const moderateCount = breakdown.MODERATE ?? (demo ? 24 : 0);
+  const lowRiskCount =
+    breakdown.LOW !== undefined
+      ? breakdown.LOW
+      : Math.max(0, totalAcc - criticalCount - elevatedCount - moderateCount);
+  const flaggedTotal = metrics.flagged_entities ?? criticalCount + elevatedCount + moderateCount;
+  const compactCount = (val: number) =>
+    val >= 1000 ? `${(val / 1000).toFixed(1)}k` : String(val);
+  const pct = (count: number, denom: number) =>
+    denom > 0 ? ((count / denom) * 100).toFixed(1) : "0.0";
 
   // When focusing on Risk Cohorts (Moderate, Elevated, Critical/High - 56 accounts)
   const riskCohortsData = [
     {
       tier: "Critical / High",
       count: criticalCount,
-      percentage: ((criticalCount / flaggedTotal) * 100).toFixed(1),
+      percentage: pct(criticalCount, flaggedTotal),
       fill: "#ef4444",
     },
     {
       tier: "Elevated",
       count: elevatedCount,
-      percentage: ((elevatedCount / flaggedTotal) * 100).toFixed(1),
+      percentage: pct(elevatedCount, flaggedTotal),
       fill: "#f97316",
     },
     {
       tier: "Moderate",
       count: moderateCount,
-      percentage: ((moderateCount / flaggedTotal) * 100).toFixed(1),
+      percentage: pct(moderateCount, flaggedTotal),
       fill: "#eab308",
     },
   ];
@@ -166,25 +200,25 @@ export default function DashboardPage() {
     {
       tier: "Critical / High",
       count: criticalCount,
-      percentage: ((criticalCount / totalAcc) * 100).toFixed(1),
+      percentage: pct(criticalCount, totalAcc),
       fill: "#ef4444",
     },
     {
       tier: "Elevated",
       count: elevatedCount,
-      percentage: ((elevatedCount / totalAcc) * 100).toFixed(1),
+      percentage: pct(elevatedCount, totalAcc),
       fill: "#f97316",
     },
     {
       tier: "Moderate",
       count: moderateCount,
-      percentage: ((moderateCount / totalAcc) * 100).toFixed(1),
+      percentage: pct(moderateCount, totalAcc),
       fill: "#eab308",
     },
     {
       tier: "Low Risk",
       count: lowRiskCount,
-      percentage: ((lowRiskCount / totalAcc) * 100).toFixed(1),
+      percentage: pct(lowRiskCount, totalAcc),
       fill: "#10b981",
     },
   ];
@@ -231,6 +265,67 @@ export default function DashboardPage() {
         </div>
       )}
 
+      {/* Live pipeline health: derived from the backend, never hardcoded */}
+      {health && (
+        <div className="bg-card border border-border/60 rounded-xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span
+              className={`w-2.5 h-2.5 rounded-full ${
+                health.status === "HEALTHY" ? "bg-emerald-400" : "bg-amber-400"
+              }`}
+            />
+            <div>
+              <div className="text-sm font-semibold text-foreground flex items-center gap-2">
+                Pipeline Health
+                <span
+                  className={`text-[10px] font-mono px-2 py-0.5 rounded border ${
+                    health.status === "HEALTHY"
+                      ? "text-emerald-400 border-emerald-500/30 bg-emerald-500/10"
+                      : "text-amber-400 border-amber-500/30 bg-amber-500/10"
+                  }`}
+                >
+                  {health.status}
+                </span>
+              </div>
+              <p className="text-[11px] text-muted-foreground mt-0.5">
+                {health.degraded_services?.length
+                  ? `Degraded: ${health.degraded_services.join(", ")}`
+                  : "All wired services report operational."}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground font-mono">
+            <span>
+              db:{" "}
+              <span className="text-foreground">
+                {health.services?.database?.dialect || "unknown"}
+              </span>
+            </span>
+            <span>
+              transformer:{" "}
+              <span className="text-amber-300">
+                {health.services?.temporal_engine?.transformer?.status || "unknown"}
+              </span>
+            </span>
+            <span>
+              registry:{" "}
+              <span
+                className={
+                  health.model_registry_health?.status === "HEALTHY"
+                    ? "text-emerald-300"
+                    : "text-amber-300"
+                }
+              >
+                {health.model_registry_health?.status || "unknown"}
+              </span>
+            </span>
+            <span className="text-slate-500">
+              score is a risk index, not a calibrated probability
+            </span>
+          </div>
+        </div>
+      )}
+
       {/* Primary Metrics Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
@@ -238,8 +333,8 @@ export default function DashboardPage() {
           value={metrics.total_accounts.toLocaleString()}
           icon={Users}
           loading={loading}
-          trend={{ value: "+3.8%", positive: true }}
-          description="vs. last 30 days"
+          trend={{ value: "Current snapshot", neutral: true }}
+          description="Persisted account records"
           badge="Active Pool"
           badgeVariant="default"
         />
@@ -249,7 +344,7 @@ export default function DashboardPage() {
           icon={ShieldAlert}
           loading={loading}
           trend={{ value: metrics.high_risk_accounts > 0 ? "Action Required" : "Clean", positive: metrics.high_risk_accounts === 0 }}
-          description="Composite score ≥ 70"
+          description="Composite risk index ≥ 60"
           badge={metrics.high_risk_accounts > 0 ? "High Risk" : "Zero Mules"}
           badgeVariant={metrics.high_risk_accounts > 0 ? "destructive" : "success"}
         />
@@ -268,7 +363,7 @@ export default function DashboardPage() {
           value={metrics.open_cases.toLocaleString()}
           icon={FolderKanban}
           loading={loading}
-          trend={{ value: "SLA < 2h avg", positive: true }}
+          trend={{ value: "Current snapshot", neutral: true }}
           description="Assigned investigators"
           badge="SOC Queue"
           badgeVariant="cyan"
@@ -283,15 +378,23 @@ export default function DashboardPage() {
             <div>
               <CardTitle className="text-sm font-semibold">Transaction Velocity & Anomaly Trends</CardTitle>
               <CardDescription>
-                Live comparison between processed volume and anomalous pattern breaches.
+                {demo
+                  ? "Synthetic demo telemetry. Not production data."
+                  : "No time-series telemetry endpoint is wired; this chart is empty outside demo mode."}
               </CardDescription>
             </div>
             <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-muted text-muted-foreground border border-border/40">
-              24h Window
+              {demo ? "Synthetic demo" : "Not wired"}
             </span>
           </CardHeader>
           <CardContent>
-            <div className="h-64 w-full pt-4">
+            <div className="h-64 w-full pt-4 relative">
+              {!demo && (
+                <div className="absolute inset-0 z-10 flex items-center justify-center rounded-lg bg-card/90 text-xs text-muted-foreground px-6 text-center">
+                  No time-series telemetry endpoint is wired. The chart is intentionally
+                  empty outside demo mode.
+                </div>
+              )}
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={demo ? velocityData : []} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
                   <defs>
@@ -378,8 +481,10 @@ export default function DashboardPage() {
               <CardTitle className="text-sm font-semibold">Account Risk Distribution</CardTitle>
               <CardDescription>
                 {riskViewMode === "cohorts"
-                  ? "Flagged risk cohorts (56 anomalous accounts)"
-                  : "Complete population (1,959 accounts)"}
+                  ? demo
+                    ? `${flaggedTotal} flagged accounts in elevated cohorts (synthetic demo)`
+                    : `${criticalCount} high/critical accounts; the overview endpoint does not break out elevated or moderate tiers`
+                  : `${totalAcc.toLocaleString()} persisted accounts`}
               </CardDescription>
             </div>
             {/* View Mode Switcher */}
@@ -406,7 +511,7 @@ export default function DashboardPage() {
                 }`}
                 title="View complete population including low risk baseline"
               >
-                All (1.9k)
+                All ({compactCount(totalAcc)})
               </button>
             </div>
           </CardHeader>
@@ -415,19 +520,19 @@ export default function DashboardPage() {
             <div className="grid grid-cols-4 gap-1.5 text-center">
               <div className="p-1 rounded bg-emerald-500/10 border border-emerald-500/20">
                 <div className="text-[9px] text-muted-foreground font-mono">Low</div>
-                <div className="text-xs font-bold text-emerald-400 font-mono">1.9k</div>
+                <div className="text-xs font-bold text-emerald-400 font-mono">{compactCount(lowRiskCount)}</div>
               </div>
               <div className="p-1 rounded bg-amber-500/10 border border-amber-500/20">
                 <div className="text-[9px] text-muted-foreground font-mono">Mod</div>
-                <div className="text-xs font-bold text-amber-400 font-mono">24</div>
+                <div className="text-xs font-bold text-amber-400 font-mono">{moderateCount}</div>
               </div>
               <div className="p-1 rounded bg-orange-500/10 border border-orange-500/20">
                 <div className="text-[9px] text-muted-foreground font-mono">Elev</div>
-                <div className="text-xs font-bold text-orange-400 font-mono">18</div>
+                <div className="text-xs font-bold text-orange-400 font-mono">{elevatedCount}</div>
               </div>
               <div className="p-1 rounded bg-rose-500/10 border border-rose-500/20">
                 <div className="text-[9px] text-muted-foreground font-mono">Crit</div>
-                <div className="text-xs font-bold text-rose-400 font-mono">14</div>
+                <div className="text-xs font-bold text-rose-400 font-mono">{criticalCount}</div>
               </div>
             </div>
 
@@ -443,7 +548,7 @@ export default function DashboardPage() {
                     type="number"
                     stroke="#71717a"
                     fontSize={10}
-                    domain={riskViewMode === "cohorts" ? [0, 30] : [0, 2200]}
+                    domain={[0, "auto"]}
                     tickFormatter={(val) => (val >= 1000 ? `${(val / 1000).toFixed(0)}k` : val)}
                   />
                   <YAxis
@@ -482,8 +587,14 @@ export default function DashboardPage() {
               </ResponsiveContainer>
             </div>
             <div className="mt-2 text-[11px] text-muted-foreground/80 border-t border-border/40 pt-2 flex items-center justify-between">
-              <span>{riskViewMode === "cohorts" ? "56 Flagged Entities" : "1,959 Total Entities"}</span>
-              <span className="font-mono text-rose-400 font-semibold">14 High-Risk Candidates</span>
+              <span>
+                {riskViewMode === "cohorts"
+                  ? `${flaggedTotal.toLocaleString()} Flagged Entities`
+                  : `${totalAcc.toLocaleString()} Total Entities`}
+              </span>
+              <span className="font-mono text-rose-400 font-semibold">
+                {criticalCount.toLocaleString()} High-Risk Candidates
+              </span>
             </div>
           </CardContent>
         </Card>

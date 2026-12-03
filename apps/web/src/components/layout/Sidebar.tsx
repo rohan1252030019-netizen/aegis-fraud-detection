@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -15,7 +15,10 @@ import {
   LogOut,
   Activity,
   X,
+  Cpu,
+  HeartPulse,
 } from "lucide-react";
+import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 interface SidebarProps {
@@ -24,6 +27,38 @@ interface SidebarProps {
 
 export function Sidebar({ onCloseMobile }: SidebarProps) {
   const pathname = usePathname();
+  const [user, setUser] = useState<{ full_name?: string; email?: string } | null>(null);
+  const [health, setHealth] = useState<{ status?: string; degraded_services?: string[] } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .get("/auth/me")
+      .then((res) => {
+        if (active) setUser(res.data);
+      })
+      .catch(() => {});
+    api
+      .get("/system/pipeline-health")
+      .then((res) => {
+        if (active) setHealth(res.data);
+      })
+      .catch(() => {
+        if (active) setHealth(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const displayName = user?.full_name || "Signed-in user";
+  const displayEmail = user?.email || "identity not reported";
+  const initials = displayName
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join("") || "AU";
 
   const navGroups = [
     {
@@ -48,6 +83,14 @@ export function Sidebar({ onCloseMobile }: SidebarProps) {
         { label: "Data Ingestion", href: "/data-import", icon: Upload },
       ],
     },
+    {
+      group: "Operations",
+      items: [
+        { label: "Audit Trail", href: "/audit", icon: Shield },
+        { label: "Model Intelligence", href: "/models", icon: Cpu },
+        { label: "System Health", href: "/health", icon: HeartPulse },
+      ],
+    },
   ];
 
   return (
@@ -66,7 +109,7 @@ export function Sidebar({ onCloseMobile }: SidebarProps) {
             <div className="flex items-center gap-1.5">
               <span className="font-semibold text-sm tracking-tight text-foreground">AEGIS</span>
               <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-muted/80 text-muted-foreground border border-border/40">
-                PROD
+                v1.0
               </span>
             </div>
             <p className="text-[11px] text-muted-foreground leading-none mt-0.5">
@@ -141,13 +184,35 @@ export function Sidebar({ onCloseMobile }: SidebarProps) {
             <Activity className="w-3.5 h-3.5 text-emerald-400" />
             <span>Multi-Layer Engine</span>
           </div>
-          <span className="flex items-center gap-1 text-[10px] font-mono text-emerald-400 font-medium">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            99.9%
+          <span
+            className={cn(
+              "flex items-center gap-1 text-[10px] font-mono font-medium",
+              health?.status === "HEALTHY"
+                ? "text-emerald-400"
+                : health?.status
+                  ? "text-amber-400"
+                  : "text-muted-foreground"
+            )}
+          >
+            <span
+              className={cn(
+                "w-1.5 h-1.5 rounded-full",
+                health?.status === "HEALTHY"
+                  ? "bg-emerald-400"
+                  : health?.status
+                    ? "bg-amber-400"
+                    : "bg-muted-foreground"
+              )}
+            />
+            {health?.status ?? "UNAVAILABLE"}
           </span>
         </div>
         <div className="mt-1.5 text-[10px] text-muted-foreground/80 flex items-center justify-between font-mono">
-          <span>Latency: 14ms</span>
+          <span>
+            {health
+              ? `${health.degraded_services?.length ?? 0} degraded`
+              : "status not reported"}
+          </span>
           <span>Rules: Active</span>
         </div>
       </div>
@@ -157,24 +222,30 @@ export function Sidebar({ onCloseMobile }: SidebarProps) {
         <div className="flex items-center justify-between p-2 rounded-md hover:bg-muted/40 transition-colors">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-7 h-7 rounded-full bg-muted border border-border flex items-center justify-center text-xs font-semibold text-foreground">
-              SA
+              {initials}
             </div>
             <div className="min-w-0">
               <p className="text-xs font-medium text-foreground truncate leading-tight">
-                Security Admin
+                {displayName}
               </p>
               <p className="text-[10px] text-muted-foreground truncate font-mono">
-                soc@aegis.io
+                {displayEmail}
               </p>
             </div>
           </div>
           <button
             type="button"
             title="Sign out"
-            onClick={() => {
+            onClick={async () => {
+              try {
+                await api.post("/auth/logout", {});
+              } catch {
+                // Local sign-out still proceeds if the API is unreachable.
+              }
               if (typeof window !== "undefined") {
                 localStorage.removeItem("aegis_token");
-                window.location.href = "/dashboard";
+                localStorage.removeItem("aegis_refresh_token");
+                window.location.href = "/login";
               }
             }}
             className="p-1.5 text-muted-foreground hover:text-foreground rounded hover:bg-muted transition-colors cursor-pointer"

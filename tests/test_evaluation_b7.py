@@ -5,7 +5,6 @@ import sys
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 import pytest
 

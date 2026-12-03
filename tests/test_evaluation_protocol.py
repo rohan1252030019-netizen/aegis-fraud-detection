@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -150,7 +150,7 @@ def test_evaluation_never_trains_or_writes_a_deployed_artifact(tmp_path, monkeyp
     monkeypatch.setattr(BehavioralAnomalyDetector, "train", _forbidden)
     artifact = tmp_path / "artifact.json"
     report = tmp_path / "EVALUATION.md"
-    results = run_evaluation(
+    run_evaluation(
         accounts=12,
         mules=3,
         seed=13,

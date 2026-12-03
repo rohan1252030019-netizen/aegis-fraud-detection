@@ -12,7 +12,6 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from ml.evaluation.generator_v3 import (  # noqa: E402
-    FANOUT_DISPERSAL,
     LEGIT_MERCHANT_HUB,
     LEGIT_PAYROLL_HUB,
     LEGIT_SHARED_DEVICE,
@@ -62,9 +61,6 @@ def test_legitimate_hubs_and_shared_devices_exist():
     assert LEGIT_PAYROLL_HUB in meta["archetype_counts"]
     assert LEGIT_SHARED_DEVICE in meta["archetype_counts"]
 
-    in_degree = pd.concat(
-        [frame["receiver_account_id"], frame["sender_account_id"]]
-    ).value_counts()
     merchant = next(
         account for account, label in meta["archetypes"].items() if label == LEGIT_MERCHANT_HUB
     )

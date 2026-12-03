@@ -1,0 +1,85 @@
+{
+  "generated_at": "2026-11-30T20:10:49.994389+00:00",
+  "database_dialect": "postgresql",
+  "concurrency": 8,
+  "requests_per_endpoint": 20,
+  "endpoints": {
+    "/health/live": {
+      "requests": 20,
+      "concurrency": 8,
+      "errors": 0,
+      "error_rate": 0.0,
+      "rps": 295.19,
+      "p50_ms": 6.53,
+      "p95_ms": 48.59,
+      "p99_ms": 53.39,
+      "max_ms": 54.59
+    },
+    "/health/ready": {
+      "requests": 20,
+      "concurrency": 8,
+      "errors": 0,
+      "error_rate": 0.0,
+      "rps": 104.61,
+      "p50_ms": 61.04,
+      "p95_ms": 77.46,
+      "p99_ms": 98.21,
+      "max_ms": 103.4
+    },
+    "/api/v1/analytics/overview": {
+      "requests": 20,
+      "concurrency": 8,
+      "errors": 0,
+      "error_rate": 0.0,
+      "rps": 44.35,
+      "p50_ms": 77.77,
+      "p95_ms": 354.25,
+      "p99_ms": 354.29,
+      "max_ms": 354.29
+    },
+    "/api/v1/accounts?page=1&page_size=25": {
+      "requests": 20,
+      "concurrency": 8,
+      "errors": 0,
+      "error_rate": 0.0,
+      "rps": 132.77,
+      "p50_ms": 52.21,
+      "p95_ms": 72.19,
+      "p99_ms": 72.82,
+      "max_ms": 72.98
+    },
+    "/api/v1/cases?page=1&page_size=25": {
+      "requests": 20,
+      "concurrency": 8,
+      "errors": 0,
+      "error_rate": 0.0,
+      "rps": 122.86,
+      "p50_ms": 62.36,
+      "p95_ms": 72.41,
+      "p99_ms": 72.53,
+      "max_ms": 72.57
+    },
+    "/api/v1/graph/subgraph/L_ACC_0": {
+      "requests": 20,
+      "concurrency": 8,
+      "errors": 0,
+      "error_rate": 0.0,
+      "rps": 135.43,
+      "p50_ms": 54.22,
+      "p95_ms": 61.82,
+      "p99_ms": 68.61,
+      "max_ms": 70.31
+    },
+    "/metrics": {
+      "requests": 20,
+      "concurrency": 8,
+      "errors": 0,
+      "error_rate": 0.0,
+      "rps": 51.68,
+      "p50_ms": 133.87,
+      "p95_ms": 157.36,
+      "p99_ms": 160.02,
+      "max_ms": 160.69
+    }
+  }
+}

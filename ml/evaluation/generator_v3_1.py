@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import hashlib
 from collections import Counter
-from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any, Sequence
 
@@ -41,6 +40,21 @@ from ml.evaluation.generator_v3 import (
     VELOCITY_NO_TOPOLOGY,
     _validate,
 )
+
+__all__ = [
+    "ALL_ARCHETYPES",
+    "CYCLE_RING",
+    "FANIN_SWEEP",
+    "FANOUT_DISPERSAL",
+    "GeneratedCohort",
+    "RAPID_PASSTHROUGH",
+    "SEEN_ARCHETYPES",
+    "STRUCTURING_LIMIT",
+    "STRUCTURING_NO_TOPOLOGY",
+    "UNSEEN_ARCHETYPE",
+    "VELOCITY_NO_TOPOLOGY",
+    "generate_v31_dataset",
+]
 
 
 LEGIT_ROUTINE = "legit_routine"

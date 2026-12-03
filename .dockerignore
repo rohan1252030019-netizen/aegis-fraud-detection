@@ -1,0 +1,35 @@
+# Python & Test Caches
+**/__pycache__/
+**/*.py[cod]
+**/.pytest_cache/
+**/.ruff_cache/
+.venv/
+venv/
+
+# Git & Docs
+.git/
+.gitignore
+.env
+*.md
+docs/
+
+# Local SQLite DBs & Runtime State (never bake into images)
+**/*.db
+**/*.db-shm
+**/*.db-wal
+apps/api/audit_anchors/
+apps/api/uploads/
+uploads/
+backups/
+logs/
+celerybeat-schedule*
+
+# Node / Electron artifacts (web has its own context, exclude defensively)
+apps/web/node_modules/
+apps/web/.next/
+apps/web/out/
+
+# Raw external datasets (mounted or evaluated outside container image)
+data/*.csv
+data/*.zip
+data/*.parquet

@@ -8,7 +8,6 @@ Validates:
 5. External dataset format detection (PaySim detected and safely handled; compatible banking aliases mapped with recorded confidence).
 6. Security checks (rejection of oversized content, safe schema enforcement).
 """
-import io
 import os
 import sys
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
@@ -20,7 +19,6 @@ from ml.preprocessing.schema_adapter import (
     DatasetSchemaAdapter,
     MAX_FILE_SIZE_BYTES,
     CANONICAL_REQUIRED_COLUMNS,
-    CANONICAL_OPTIONAL_COLUMNS,
 )
 from ml.preprocessing.pipeline import DataQualityPipeline
 
@@ -224,7 +222,6 @@ def test_compatible_external_banking_dataset_safely_mapped():
     'TxID', 'from_account', 'to_account', 'transfer_amount', 'datetime'
     Must be detected, mapped with documented confidence and reasons, and succeed.
     """
-    external_cols = ["TxID", "from_account", "to_account", "transfer_amount", "datetime"]
     external_df = pd.DataFrame([{
         "TxID": "BNK_99182",
         "from_account": "ACC_DEBIT_11",

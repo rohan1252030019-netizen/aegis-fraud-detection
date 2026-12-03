@@ -85,6 +85,7 @@ class BehavioralAnomalyDetector:
         status = verify_artifact(self.model_path, self.meta_path)
         self.provenance = status.to_dict()
         if status.status != "VERIFIED":
+            self.is_trained = False
             self.model_status = status.status
             self.degraded = True
             self.degraded_reason = status.reason
@@ -99,6 +100,7 @@ class BehavioralAnomalyDetector:
             self.degraded = False
             self.degraded_reason = ""
         except Exception as exc:
+            self.is_trained = False
             self.model_status = "CORRUPT_ARTIFACT"
             self.degraded = True
             self.degraded_reason = f"Artifact failed to load ({type(exc).__name__})."

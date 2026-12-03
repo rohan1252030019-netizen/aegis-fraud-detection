@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-11-05 19:00:16 UTC",
-  "accounts": 900,
-  "mules": 228,
+  "generated_at": "2026-11-30 20:12:20 UTC",
+  "accounts": 100,
+  "mules": 20,
   "seed": 20260201,
   "repeats": 5,
   "split_generator": "v3",
@@ -27,59 +27,59 @@
       {
         "pid": 0,
         "name": "System Idle Process",
-        "cpu_percent": 1065.4
+        "cpu_percent": 1041.5
       },
       {
-        "pid": 11992,
+        "pid": 23072,
         "name": "python.exe",
-        "cpu_percent": 44.1
+        "cpu_percent": 34.6
       },
       {
-        "pid": 11880,
+        "pid": 4,
+        "name": "System",
+        "cpu_percent": 20.2
+      },
+      {
+        "pid": 15864,
         "name": "Antigravity.exe",
-        "cpu_percent": 38.9
+        "cpu_percent": 19.4
       },
       {
-        "pid": 25276,
+        "pid": 22220,
         "name": "Antigravity.exe",
-        "cpu_percent": 25.2
-      },
-      {
-        "pid": 23768,
-        "name": "dwm.exe",
-        "cpu_percent": 7.0
+        "cpu_percent": 8.1
       }
     ],
     "note": "A process is counted as active if it used >0.5% CPU over a 1 s sample."
   },
   "process_context": {
     "other_processes_running": true,
-    "process_count": 281,
+    "process_count": 278,
     "top_processes": [
       {
         "pid": 0,
         "name": "System Idle Process",
-        "cpu_percent": 1074.8
+        "cpu_percent": 1022.9
       },
       {
-        "pid": 4476,
-        "name": "svchost.exe",
-        "cpu_percent": 41.4
-      },
-      {
-        "pid": 11992,
+        "pid": 23072,
         "name": "python.exe",
-        "cpu_percent": 31.2
+        "cpu_percent": 37.1
       },
       {
-        "pid": 4,
-        "name": "System",
-        "cpu_percent": 16.8
+        "pid": 22220,
+        "name": "Antigravity.exe",
+        "cpu_percent": 32.3
       },
       {
-        "pid": 9208,
-        "name": "WindowsTerminal.exe",
-        "cpu_percent": 7.5
+        "pid": 19936,
+        "name": "vmmemWSL",
+        "cpu_percent": 28.3
+      },
+      {
+        "pid": 15864,
+        "name": "Antigravity.exe",
+        "cpu_percent": 13.7
       }
     ],
     "note": "A process is counted as active if it used >0.5% CPU over a 1 s sample."
@@ -87,70 +87,70 @@
   "runs": [
     {
       "run": 1,
-      "n": 900,
-      "mean": 34.6859,
-      "p50": 33.955,
-      "p95": 49.5135,
-      "p99": 60.9802,
-      "context_build_ms": 382.6058
+      "n": 100,
+      "mean": 64.1718,
+      "p50": 57.38,
+      "p95": 75.4195,
+      "p99": 107.0767,
+      "context_build_ms": 55.2625
     },
     {
       "run": 2,
-      "n": 900,
-      "mean": 34.0886,
-      "p50": 34.345,
-      "p95": 47.843,
-      "p99": 55.206,
-      "context_build_ms": 292.3762
+      "n": 100,
+      "mean": 59.2881,
+      "p50": 57.87,
+      "p95": 68.3755,
+      "p99": 79.9189,
+      "context_build_ms": 56.9831
     },
     {
       "run": 3,
-      "n": 900,
-      "mean": 35.2889,
-      "p50": 36.14,
-      "p95": 49.8235,
-      "p99": 56.3147,
-      "context_build_ms": 317.4655
+      "n": 100,
+      "mean": 59.1538,
+      "p50": 57.445,
+      "p95": 72.813,
+      "p99": 85.8084,
+      "context_build_ms": 61.9579
     },
     {
       "run": 4,
-      "n": 900,
-      "mean": 32.1539,
-      "p50": 31.78,
-      "p95": 45.2965,
-      "p99": 60.7149,
-      "context_build_ms": 170.1561
+      "n": 100,
+      "mean": 59.7967,
+      "p50": 58.115,
+      "p95": 72.0145,
+      "p99": 85.721,
+      "context_build_ms": 49.5294
     },
     {
       "run": 5,
-      "n": 900,
-      "mean": 32.8748,
-      "p50": 33.79,
-      "p95": 48.329,
-      "p99": 54.3735,
-      "context_build_ms": 373.8874
+      "n": 100,
+      "mean": 58.172,
+      "p50": 57.595,
+      "p95": 67.4745,
+      "p99": 79.3188,
+      "context_build_ms": 56.5613
     }
   ],
   "aggregate": {
     "mean": {
-      "median": 34.0886,
-      "min": 32.1539,
-      "max": 35.2889
+      "median": 59.2881,
+      "min": 58.172,
+      "max": 64.1718
     },
     "p50": {
-      "median": 33.955,
-      "min": 31.78,
-      "max": 36.14
+      "median": 57.595,
+      "min": 57.38,
+      "max": 58.115
     },
     "p95": {
-      "median": 48.329,
-      "min": 45.2965,
-      "max": 49.8235
+      "median": 72.0145,
+      "min": 67.4745,
+      "max": 75.4195
     },
     "p99": {
-      "median": 56.3147,
-      "min": 54.3735,
-      "max": 60.9802
+      "median": 85.721,
+      "min": 79.3188,
+      "max": 107.0767
     }
   },
   "note": "Median and range across five runs; per-account latencies are inside the orchestrator. No real-time or sub-100 ms claim."

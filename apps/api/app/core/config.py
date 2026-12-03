@@ -3,16 +3,22 @@ AEGIS - Application Configuration Module
 """
 from __future__ import annotations
 from functools import lru_cache
+from pathlib import Path
 from typing import Any
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEFAULT_SECRET_KEY = "aegis_super_secret_jwt_key_development_32chars_min_length_ok"
+_CFG_FILE = Path(__file__).resolve()
+REPO_ROOT = _CFG_FILE.parents[4] if (_CFG_FILE.parents[2].name == "api" and len(_CFG_FILE.parents) > 4) else _CFG_FILE.parents[2]
 
 
 class Settings(BaseSettings):
+    # Load the repository .env first, then an optional process-local .env.
+    # This keeps the API working whether it is launched from the repo root or
+    # from apps/api.
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=(str(REPO_ROOT / ".env"), ".env"),
         env_file_encoding="utf-8",
         case_sensitive=False,
         extra="ignore",
@@ -21,13 +27,37 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
     DEBUG: bool = True
     APP_NAME: str = "AEGIS"
-    APP_VERSION: str = "1.0.0"
+    APP_VERSION: str = "2.0.0-rc.1"
     API_V1_PREFIX: str = "/api/v1"
 
-    DATABASE_URL: str = "postgresql+asyncpg://aegis:aegis_dev_password@localhost:5432/aegis"
+    # Local development defaults to SQLite. Production must set an explicit
+    # PostgreSQL URL (postgresql+asyncpg://...). The URL is normalised in
+    # app.db.database so both postgres:// and postgresql:// forms work.
+    DATABASE_URL: str = "sqlite+aiosqlite:///./aegis.db"
     DB_POOL_SIZE: int = 10
     DB_MAX_OVERFLOW: int = 20
+    DB_POOL_RECYCLE_SECONDS: int = 1800
+    DB_POOL_TIMEOUT_SECONDS: int = 30
+    DB_CONNECT_TIMEOUT_SECONDS: int = 10
+    DB_COMMAND_TIMEOUT_SECONDS: int = 60
     DB_ECHO: bool = False
+
+    # Ingestion / analysis limits. 0 means "no explicit limit" (the 250 MB
+    # upload ceiling still applies). Limits are always reported in the API
+    # response so data is never silently truncated.
+    INGESTION_BATCH_SIZE: int = 1000
+    MAX_INGEST_ROWS: int = 0
+    ANALYSIS_BATCH_SIZE: int = 100
+    MAX_ANALYZED_ACCOUNTS: int = 0
+    INVESTIGATION_MAX_TX_ROWS: int = 25000
+    WHATIF_MAX_TX_ROWS: int = 15000
+
+    # Login & token refresh brute-force protection (Redis-backed when configured,
+    # with thread-safe in-process fallback).
+    LOGIN_RATE_LIMIT_ATTEMPTS: int = 5
+    LOGIN_RATE_LIMIT_WINDOW_SECONDS: int = 60
+    REFRESH_RATE_LIMIT_ATTEMPTS: int = 30
+    REFRESH_RATE_LIMIT_WINDOW_SECONDS: int = 60
 
     REDIS_HOST: str = "localhost"
     REDIS_PORT: int = 6379
@@ -35,8 +65,39 @@ class Settings(BaseSettings):
     REDIS_DB: int = 0
     REDIS_CELERY_DB: int = 1
 
+    # Distributed investigation execution ("auto" | "celery" | "local").
+    # PostgreSQL / SQL DB remains authoritative state store.
+    EXECUTION_BACKEND: str = "auto"
+    CELERY_BROKER_URL: str = ""
+    CELERY_RESULT_BACKEND: str = ""
+    INVESTIGATION_LEASE_SECONDS: int = 120
+    INVESTIGATION_HEARTBEAT_SECONDS: int = 15
+    INVESTIGATION_SOFT_TIMEOUT_SECONDS: int = 180
+    INVESTIGATION_HARD_TIMEOUT_SECONDS: int = 240
+    INVESTIGATION_MAX_RETRIES: int = 3
+    INVESTIGATION_RETRY_BASE_SECONDS: float = 2.0
+
+    # Audit trail cryptographic signing & anchoring (keys NEVER stored in DB or repo).
+    AUDIT_SIGNING_PRIVATE_KEY_PEM: str = ""
+    AUDIT_SIGNING_KEY_PATH: str = ""
+    AUDIT_SIGNING_KEY_ID: str = ""
+    AUDIT_PUBLIC_KEYS_JSON: str = ""
+    AUDIT_PUBLIC_KEYS_PATH: str = ""
+    AUDIT_REVOKED_KEYS: str = ""
+    AUDIT_ANCHOR_BACKEND: str = "local_file"
+    AUDIT_ANCHOR_PATH: str = "audit_anchors"
+    AUDIT_ANCHOR_S3_BUCKET: str = ""
+    AUDIT_ANCHOR_INTERVAL: int = 25
+    AUDIT_RETENTION_DAYS: int = 2555
+
+    # Observability & request safety
+    LOG_FORMAT: str = "json"
+    MAX_REQUEST_BODY_BYTES: int = 270_000_000
+
     SECRET_KEY: str = DEFAULT_SECRET_KEY
     ALGORITHM: str = "HS256"
+    JWT_ISSUER: str = "aegis"
+    JWT_AUDIENCE: str = "aegis-api"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
 
@@ -49,8 +110,11 @@ class Settings(BaseSettings):
     LLM_PROVIDER: str = "none"
     LLM_MODEL: str = "llama3"
     OLLAMA_BASE_URL: str = "http://localhost:11434"
+    LLM_ALLOWED_HOSTS: list[str] | str = ["localhost", "127.0.0.1", "::1"]
+    LLM_ALLOW_PRIVATE_NETWORKS: bool = False
+    LLM_MAX_RESPONSE_BYTES: int = 65536
 
-    @field_validator("ALLOWED_ORIGINS", mode="before")
+    @field_validator("ALLOWED_ORIGINS", "LLM_ALLOWED_HOSTS", mode="before")
     @classmethod
     def parse_origins(cls, v: Any) -> list[str]:
         if isinstance(v, str):
@@ -67,6 +131,19 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.ENVIRONMENT == "production"
+
+    def redis_url(self, db: int | None = None) -> str:
+        target_db = self.REDIS_DB if db is None else db
+        auth = f":{self.REDIS_PASSWORD}@" if self.REDIS_PASSWORD else ""
+        return f"redis://{auth}{self.REDIS_HOST}:{self.REDIS_PORT}/{target_db}"
+
+    @property
+    def effective_celery_broker_url(self) -> str:
+        return self.CELERY_BROKER_URL.strip() or self.redis_url(self.REDIS_CELERY_DB)
+
+    @property
+    def effective_celery_result_backend(self) -> str:
+        return self.CELERY_RESULT_BACKEND.strip() or self.effective_celery_broker_url
 
 
 def validate_runtime_settings(cfg: "Settings") -> None:

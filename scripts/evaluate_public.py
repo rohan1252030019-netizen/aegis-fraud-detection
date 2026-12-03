@@ -35,9 +35,8 @@ import hashlib
 import json
 import math
 import sys
-from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Mapping
+from typing import Any, Mapping
 
 import numpy as np
 import pandas as pd
@@ -68,51 +67,63 @@ PREVALENCES = (0.25, 0.05, 0.01)
 DATASETS: dict[str, dict[str, Any]] = {
     "ibm_aml_hi_small": {
         "family": "ibm_aml",
+        "dataset_category": "SIMULATED_FINANCIAL",
+        "prediction_unit": "account",
         "files": ("HI-Small_Trans.csv",),
         "source": "https://github.com/IBM/AML-Data",
         "licence": "Community Data License Agreement - Sharing - Version 1.0 (CDLA-Sharing-1.0)",
         "licence_url": "https://cdla.dev/sharing-1-0/",
-        "notes": "Transaction rows; account truth is participation in a laundering row in the same window.",
+        "notes": "Simulated bank transactions with AML laundering subgraphs; account truth is participation in a laundering row in the same window.",
         "graph_featured": True,
     },
     "ibm_aml_hi_medium": {
         "family": "ibm_aml",
+        "dataset_category": "SIMULATED_FINANCIAL",
+        "prediction_unit": "account",
         "files": ("HI-Medium_Trans.csv",),
         "source": "https://github.com/IBM/AML-Data",
         "licence": "Community Data License Agreement - Sharing - Version 1.0 (CDLA-Sharing-1.0)",
         "licence_url": "https://cdla.dev/sharing-1-0/",
-        "notes": "Transaction rows; account truth is participation in a laundering row in the same window.",
+        "notes": "Simulated bank transactions with AML laundering subgraphs; account truth is participation in a laundering row in the same window.",
         "graph_featured": True,
     },
     "ibm_aml_li_small": {
         "family": "ibm_aml",
+        "dataset_category": "SIMULATED_FINANCIAL",
+        "prediction_unit": "account",
         "files": ("LI-Small_Trans.csv",),
         "source": "https://github.com/IBM/AML-Data",
         "licence": "Community Data License Agreement - Sharing - Version 1.0 (CDLA-Sharing-1.0)",
         "licence_url": "https://cdla.dev/sharing-1-0/",
-        "notes": "Transaction rows; account truth is participation in a laundering row in the same window.",
+        "notes": "Simulated bank transactions with AML laundering subgraphs; account truth is participation in a laundering row in the same window.",
         "graph_featured": True,
     },
     "ibm_aml_li_medium": {
         "family": "ibm_aml",
+        "dataset_category": "SIMULATED_FINANCIAL",
+        "prediction_unit": "account",
         "files": ("LI-Medium_Trans.csv",),
         "source": "https://github.com/IBM/AML-Data",
         "licence": "Community Data License Agreement - Sharing - Version 1.0 (CDLA-Sharing-1.0)",
         "licence_url": "https://cdla.dev/sharing-1-0/",
-        "notes": "Transaction rows; account truth is participation in a laundering row in the same window.",
+        "notes": "Simulated bank transactions with AML laundering subgraphs; account truth is participation in a laundering row in the same window.",
         "graph_featured": True,
     },
     "paysim": {
         "family": "paysim",
+        "dataset_category": "SIMULATED_FINANCIAL",
+        "prediction_unit": "account",
         "files": ("PS_20174392719_1491204439457_log.csv",),
         "source": "https://www.kaggle.com/datasets/ealaxi/paysim1",
         "licence": "CC BY-SA 4.0",
         "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/",
-        "notes": "Balance columns are dropped. Account truth is the sending account of a fraud row in the same window.",
+        "notes": "Simulated mobile money log. Balance columns are dropped. Account truth is the sending account of a fraud row in the same window.",
         "graph_featured": False,
     },
     "elliptic": {
         "family": "elliptic",
+        "dataset_category": "BLOCKCHAIN_GRAPH",
+        "prediction_unit": "transaction_node",
         "files": (
             "elliptic_txs_features.csv",
             "elliptic_txs_classes.csv",
@@ -122,11 +133,33 @@ DATASETS: dict[str, dict[str, Any]] = {
         "licence": "Attribution-NonCommercial-NoDerivatives 4.0 International (CC BY-NC-ND 4.0)",
         "licence_url": "https://creativecommons.org/licenses/by-nc-nd/4.0/",
         "notes": (
-            "Bitcoin transaction graph. Nodes are transactions; edges are flows. "
+            "Blockchain illicit-activity graph. Nodes are Bitcoin transactions; edges are flows. "
             "Unknown-class nodes stay in the graph but are not scored. Licence is "
             "non-commercial/no-derivatives: needs compliance/legal review before any "
             "product use."
         ),
+        "graph_featured": False,
+    },
+    "ieee_cis": {
+        "family": "ieee_cis",
+        "dataset_category": "GENUINE_TRANSACTIONS",
+        "prediction_unit": "transaction",
+        "files": ("train_transaction.csv",),
+        "source": "https://www.kaggle.com/c/ieee-fraud-detection",
+        "licence": "IEEE-CIS Competition Rules / Vesta Corporation",
+        "licence_url": "https://www.kaggle.com/c/ieee-fraud-detection/rules",
+        "notes": "Genuine e-commerce card transactions (transaction-level task; card1+addr1 card proxy, ProductCD receiver, TransactionDT chronological split).",
+        "graph_featured": False,
+    },
+    "creditcard_fraud": {
+        "family": "creditcard",
+        "dataset_category": "GENUINE_TRANSACTIONS",
+        "prediction_unit": "transaction",
+        "files": ("creditcard.csv",),
+        "source": "https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud",
+        "licence": "Open Database License (ODbL) v1.0",
+        "licence_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+        "notes": "Genuine European cardholder transactions (transaction-level task without account IDs; preserves V1-V28 PCA features; Time drives chronological split).",
         "graph_featured": False,
     },
 }
@@ -170,6 +203,35 @@ def _normalise_columns(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy()
     df.columns = [str(column).strip() for column in df.columns]
     return df
+
+
+def _read_csv_bounded(
+    path: Path,
+    *,
+    max_rows: int | None = None,
+    seed: int = DEFAULT_SEED,
+    chunksize: int = 50_000,
+) -> pd.DataFrame:
+    """Memory-safe CSV reader supporting bounded chunked streaming for large files."""
+    if max_rows is None:
+        return _normalise_columns(pd.read_csv(path))
+
+    # Stream in chunks so multi-GB files do not exhaust 16 GB laptop RAM
+    collected: list[pd.DataFrame] = []
+    rows_seen = 0
+    for chunk in pd.read_csv(path, chunksize=chunksize):
+        chunk = _normalise_columns(chunk)
+        collected.append(chunk)
+        rows_seen += len(chunk)
+        # Keep a chronological prefix window if max_rows is reached
+        if rows_seen >= max_rows:
+            break
+    if not collected:
+        return pd.DataFrame()
+    combined = pd.concat(collected, ignore_index=True)
+    if len(combined) > max_rows:
+        combined = combined.iloc[:max_rows].copy()
+    return combined
 
 
 def _column(df: pd.DataFrame, *names: str) -> str:
@@ -246,9 +308,7 @@ def load_ibm_aml(path: Path, *, max_rows: int | None = None, seed: int = DEFAULT
     Account.1, Amount Received, Receiving Currency, Amount Paid, Payment
     Currency, Payment Format, Is Laundering. Column lookup is case-insensitive.
     """
-    df = _normalise_columns(pd.read_csv(path))
-    if max_rows is not None and len(df) > max_rows:
-        df = df.sample(n=max_rows, random_state=seed)
+    df = _read_csv_bounded(path, max_rows=max_rows, seed=seed)
     timestamp_col = _column(df, "Timestamp", "Time", "Date")
     from_bank = _column(df, "From Bank")
     from_account = _column(df, "Account")
@@ -296,9 +356,7 @@ def truth_ibm_aml(window: pd.DataFrame) -> dict[str, bool]:
 
 def load_paysim(path: Path, *, max_rows: int | None = None, seed: int = DEFAULT_SEED) -> pd.DataFrame:
     """Load PaySim. Balance columns are dropped and never used."""
-    df = _normalise_columns(pd.read_csv(path))
-    if max_rows is not None and len(df) > max_rows:
-        df = df.sample(n=max_rows, random_state=seed)
+    df = _read_csv_bounded(path, max_rows=max_rows, seed=seed)
     required = {
         "step": _column(df, "step"),
         "type": _column(df, "type"),
@@ -336,6 +394,95 @@ def truth_paysim(window: pd.DataFrame) -> dict[str, bool]:
         window["receiver_account_id"].astype(str)
     )
     return {account: account in positives for account in sorted(accounts)}
+
+
+def load_ieee_cis(path: Path, *, max_rows: int | None = None, seed: int = DEFAULT_SEED) -> pd.DataFrame:
+    """Load IEEE-CIS fraud detection transactions into AEGIS schema (transaction-level task)."""
+    df = _read_csv_bounded(path, max_rows=max_rows, seed=seed)
+    required = {
+        "tx_id": _column(df, "TransactionID"),
+        "is_fraud": _column(df, "isFraud"),
+        "time": _column(df, "TransactionDT"),
+        "amount": _column(df, "TransactionAmt"),
+        "card": _column(df, "card1"),
+    }
+    lowered_cols = {c.lower(): c for c in df.columns}
+    product_col = lowered_cols.get("productcd")
+    email_col = lowered_cols.get("p_emaildomain")
+    receiver_series = (
+        df[product_col].astype(str) + "_" + df[email_col].fillna("unknown").astype(str)
+        if product_col and email_col
+        else (df[product_col].astype(str) if product_col else pd.Series(["MERCHANT_ONLINE"] * len(df)))
+    )
+    base = pd.Timestamp("2023-01-01", tz="UTC")
+    frame = pd.DataFrame(
+        {
+            "transaction_id": df[required["tx_id"]].astype(str),
+            # Preserve transaction-level identity so distinct cards sharing card1 BIN are never merged
+            "sender_account_id": "TX_" + df[required["tx_id"]].astype(str),
+            "receiver_account_id": receiver_series,
+            "card1_bin": df[required["card"]].astype(str),
+            "amount": pd.to_numeric(df[required["amount"]], errors="coerce"),
+            "timestamp": base + pd.to_timedelta(pd.to_numeric(df[required["time"]], errors="coerce"), unit="s"),
+            "device_id": "",
+            "is_fraud": pd.to_numeric(df[required["is_fraud"]], errors="coerce").fillna(0).astype(int),
+        }
+    )
+    frame = frame.dropna(subset=["amount", "timestamp"])
+    frame = frame[frame["amount"] >= 0.0]
+    frame = frame.sort_values("timestamp", kind="mergesort").reset_index(drop=True)
+    if frame.empty:
+        raise ValueError(f"IEEE-CIS loader produced no rows from {path.name}")
+    return frame
+
+
+def truth_ieee_cis(window: pd.DataFrame) -> dict[str, bool]:
+    """Transaction-level truth map keyed by transaction sender entity (TX_<id>)."""
+    return {
+        str(row["sender_account_id"]): bool(int(row["is_fraud"]) == 1)
+        for _, row in window.iterrows()
+    }
+
+
+def load_creditcard(path: Path, *, max_rows: int | None = None, seed: int = DEFAULT_SEED) -> pd.DataFrame:
+    """Load ULB Credit Card fraud detection into AEGIS schema (transaction-level task).
+
+    Preserves V1..V28 PCA columns when available and never synthesizes fake modulo account IDs.
+    """
+    df = _read_csv_bounded(path, max_rows=max_rows, seed=seed)
+    time_col = _column(df, "Time")
+    amount_col = _column(df, "Amount")
+    class_col = _column(df, "Class")
+    base = pd.Timestamp("2023-01-01", tz="UTC")
+    tx_ids = [f"ULB_{idx}" for idx in range(len(df))]
+    data: dict[str, Any] = {
+        "transaction_id": tx_ids,
+        "sender_account_id": tx_ids,
+        "receiver_account_id": [f"UNLINKED_POS_{idx}" for idx in range(len(df))],
+        "amount": pd.to_numeric(df[amount_col], errors="coerce"),
+        "timestamp": base + pd.to_timedelta(pd.to_numeric(df[time_col], errors="coerce"), unit="s"),
+        "device_id": "",
+        "is_fraud": pd.to_numeric(df[class_col], errors="coerce").fillna(0).astype(int),
+    }
+    for v_idx in range(1, 29):
+        v_col = f"V{v_idx}"
+        if v_col in df.columns:
+            data[v_col] = pd.to_numeric(df[v_col], errors="coerce").fillna(0.0)
+    frame = pd.DataFrame(data)
+    frame = frame.dropna(subset=["amount", "timestamp"])
+    frame = frame[frame["amount"] >= 0.0]
+    frame = frame.sort_values("timestamp", kind="mergesort").reset_index(drop=True)
+    if frame.empty:
+        raise ValueError(f"Credit Card Fraud loader produced no rows from {path.name}")
+    return frame
+
+
+def truth_creditcard(window: pd.DataFrame) -> dict[str, bool]:
+    """Transaction-level truth map keyed by ULB_<idx>."""
+    return {
+        str(row["transaction_id"]): bool(int(row["is_fraud"]) == 1)
+        for _, row in window.iterrows()
+    }
 
 
 def load_elliptic(
@@ -720,6 +867,8 @@ def main() -> int:
     for name, spec in DATASETS.items():
         status = file_status(spec["files"])
         base = {
+            "dataset_category": spec["dataset_category"],
+            "prediction_unit": spec["prediction_unit"],
             "source": spec["source"],
             "licence": spec["licence"],
             "licence_url": spec["licence_url"],
@@ -749,8 +898,8 @@ def main() -> int:
                 train_truth = truth_ibm_aml(train)
                 validation_truth = truth_ibm_aml(validation)
                 test_truth = truth_ibm_aml(test)
-                if max_rows:
-                    base["sampled_rows"] = max_rows
+                if args.max_rows:
+                    base["sampled_rows"] = args.max_rows
             elif family == "paysim":
                 frame = load_paysim(
                     DATA_DIR / spec["files"][0], max_rows=args.max_rows, seed=args.seed
@@ -759,8 +908,28 @@ def main() -> int:
                 train_truth = truth_paysim(train)
                 validation_truth = truth_paysim(validation)
                 test_truth = truth_paysim(test)
-                if max_rows:
-                    base["sampled_rows"] = max_rows
+                if args.max_rows:
+                    base["sampled_rows"] = args.max_rows
+            elif family == "ieee_cis":
+                frame = load_ieee_cis(
+                    DATA_DIR / spec["files"][0], max_rows=args.max_rows, seed=args.seed
+                )
+                train, validation, test = time_split(frame)
+                train_truth = truth_ieee_cis(train)
+                validation_truth = truth_ieee_cis(validation)
+                test_truth = truth_ieee_cis(test)
+                if args.max_rows:
+                    base["sampled_rows"] = args.max_rows
+            elif family == "creditcard":
+                frame = load_creditcard(
+                    DATA_DIR / spec["files"][0], max_rows=args.max_rows, seed=args.seed
+                )
+                train, validation, test = time_split(frame)
+                train_truth = truth_creditcard(train)
+                validation_truth = truth_creditcard(validation)
+                test_truth = truth_creditcard(test)
+                if args.max_rows:
+                    base["sampled_rows"] = args.max_rows
             else:
                 features = DATA_DIR / spec["files"][0]
                 classes = DATA_DIR / spec["files"][1]
@@ -772,8 +941,8 @@ def main() -> int:
                 train_truth = truth_elliptic(train, label_map)
                 validation_truth = truth_elliptic(validation, label_map)
                 test_truth = truth_elliptic(test, label_map)
-                if max_rows:
-                    base["sampled_rows"] = max_rows
+                if args.max_rows:
+                    base["sampled_rows"] = args.max_rows
 
             print(f"[run] {name}: scoring...")
             evaluated = _evaluate_windows(

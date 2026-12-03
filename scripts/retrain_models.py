@@ -17,7 +17,6 @@ candidate over the deployed artifact and never changes a threshold.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import shutil
 import sys
@@ -25,7 +24,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping
 
-import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -37,7 +35,6 @@ from ml.evaluation.metrics import (  # noqa: E402
     average_precision,
     precision_at_recall,
     recall_at_precision,
-    wilson_interval,
 )
 from ml.model_store import atomic_write_json, load_manifest, sha256_file  # noqa: E402
 from evaluate_pipeline import (  # noqa: E402

@@ -11,17 +11,14 @@ Tests every core component of the biomimetic multi-layer detection architecture:
 8. Threat Memory Vector Store
 9. End-to-End Orchestrator Pipeline
 """
-import pytest
 import pandas as pd
 from datetime import datetime, timezone, timedelta
 
 from ml.preprocessing.pipeline import DataQualityPipeline
 from ml.temporal.engine import TemporalAnalysisEngine
-from ml.temporal.transformer import TemporalTransformerEngine
 from ml.behavioral.detector import BehavioralAnomalyDetector
 from ml.graph.engine import FinancialGraphEngine
 from ml.fusion.engine import EvidenceFusionEngine
-from ml.fusion.evidence import EvidenceItem, EvidenceSourceType, EvidenceSeverity
 from ml.explainability.engine import SHAPExplainabilityEngine
 from ml.verification.engine import FormalVerificationEngine
 from ml.threat_memory.store import ThreatMemoryStore, ThreatPatternRecord

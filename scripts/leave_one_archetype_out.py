@@ -48,15 +48,13 @@ from ml.evaluation.generator_v3_1 import (  # noqa: E402
 from ml.evaluation.metrics import (  # noqa: E402
     average_precision,
     bootstrap_intervals,
-    prevalence_adjusted_precision,
     wilson_interval,
 )
 from ml.evaluation.signature_free import (  # noqa: E402
     fit_peer_model,
     signal_scores,
 )
-from ml.graph.engine import FinancialGraphEngine  # noqa: E402
-from ml.graph.engine_v2 import VARIANTS, score_variants  # noqa: E402
+from ml.graph.engine_v2 import score_variants  # noqa: E402
 
 
 GRAPH_VARIANTS = ("v1", "c1", "c2", "c3", "v2")
@@ -513,7 +511,7 @@ def _render(report: dict[str, Any]) -> str:
     lines = [
         "# Leave-One-Archetype-Out Evaluation (Phase 2.2)",
         "",
-        f"**Generator:** `v3_1`  ",
+        "**Generator:** `v3_1`  ",
         f"**Seed:** `{report['seed']}`  ",
         f"**Cohort:** {report['accounts']} accounts / {report['mules']} mules per window  ",
         "**Protocol:** For each archetype, train and validation exclude it; only test contains it.",

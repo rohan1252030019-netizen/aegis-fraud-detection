@@ -93,6 +93,8 @@ def main() -> int:
             raise SystemExit("Passwords do not match")
     if len(password) < 12:
         raise SystemExit("Password must be at least 12 characters")
+    if len(password.encode("utf-8")) > 72:
+        raise SystemExit("Password must be at most 72 bytes when UTF-8 encoded")
 
     user_id = asyncio.run(
         create_user(args.email, args.full_name, args.org, args.role, password)

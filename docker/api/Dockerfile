@@ -1,4 +1,4 @@
-FROM python:3.11-slim
+FROM python:3.13-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -8,30 +8,28 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    gcc libpq-dev curl && \
+    gcc libpq-dev curl postgresql-client && \
     rm -rf /var/lib/apt/lists/*
 
-COPY apps/api/pyproject.toml ./pyproject.toml
+COPY apps/api/pyproject.toml apps/api/requirements.txt ./
 
-# Runtime dependencies required by the ML pipeline that were missing from the
-# original image: torch (temporal transformer), shap (attribution), joblib
-# (Isolation Forest artifact) and aiosqlite (local async engine).
-RUN pip install --no-cache-dir \
-    fastapi "uvicorn[standard]" "sqlalchemy[asyncio]" asyncpg aiosqlite \
-    pydantic pydantic-settings python-jose[cryptography] passlib[bcrypt] bcrypt \
-    pandas numpy scikit-learn networkx aiofiles python-multipart structlog \
-    redis celery shap joblib && \
-    pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch
+RUN pip install --no-cache-dir -r requirements.txt && \
+    pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch==2.11.0+cpu
 
 COPY apps/api /app
 COPY ml /app/ml
+COPY config /app/config
+COPY scripts /app/scripts
 
-RUN useradd --create-home --uid 10001 aegis && chown -R aegis:aegis /app
+RUN rm -rf /app/audit_anchors/* /app/uploads/* /app/*.db* && \
+    useradd --create-home --uid 10001 aegis && \
+    mkdir -p /app/audit_anchors /app/uploads && \
+    chown -R aegis:aegis /app
 USER aegis
 
 EXPOSE 8000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-    CMD curl -fsS http://localhost:8000/health || exit 1
+    CMD curl -fsS http://localhost:8000/health/live || exit 1
 
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

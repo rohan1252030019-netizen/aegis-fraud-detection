@@ -63,6 +63,10 @@ class LayerScore:
     model_version: str
     evidence_count: int
     summary: str
+    available: bool = True
+    effective_weight: float = 0.0
+    contribution: float = 0.0
+    note: str = ""
 
 
 @dataclass
@@ -80,6 +84,23 @@ class UnifiedRiskProfile:
     verification_status: str = "PENDING"
     threat_memory_matches: list[dict[str, Any]] = field(default_factory=list)
     computed_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    raw_weighted_score: float = 0.0
+    layer_coverage: float = 1.0
+    missing_layers: list[str] = field(default_factory=list)
+    engine_disagreement: float = 0.0
+    layer_contributions: dict[str, float] = field(default_factory=dict)
+    probability_calibrated: bool = False
+    calibrated_fraud_probability: Optional[float] = None
+    score_type: str = "UNVALIDATED_RISK_INDEX"
+    calibration_status: str = "UNAVAILABLE"
+    calibration_reason: str = (
+        "Runtime scoring returns an evidence-weighted 0-100 risk index; "
+        "no held-out production prevalence calibration model is attached."
+    )
+    calibration_note: str = (
+        "The composite score is an evidence-weighted risk index, not a "
+        "calibrated probability of fraud."
+    )
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -96,4 +117,15 @@ class UnifiedRiskProfile:
             "verification_status": self.verification_status,
             "threat_memory_matches": self.threat_memory_matches,
             "computed_at": self.computed_at,
+            "raw_weighted_score": self.raw_weighted_score,
+            "layer_coverage": self.layer_coverage,
+            "missing_layers": self.missing_layers,
+            "engine_disagreement": self.engine_disagreement,
+            "layer_contributions": self.layer_contributions,
+            "probability_calibrated": self.probability_calibrated,
+            "calibrated_fraud_probability": self.calibrated_fraud_probability,
+            "score_type": self.score_type,
+            "calibration_status": self.calibration_status,
+            "calibration_reason": self.calibration_reason,
+            "calibration_note": self.calibration_note,
         }

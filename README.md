@@ -1,206 +1,227 @@
-# AEGIS: Biomimetic Multi-Layer Financial Fraud & Mule Account Detection Platform
+# AEGIS (`v2.0.0-rc.1`): Enterprise Multi-Layer Financial Fraud & Anti-Mule Intelligence Platform
 
-> **AEGIS**: *A Biomimetic Multi-Layer Framework for Explainable Mule-Account and Coordinated Financial Fraud Detection Using Temporal Anomaly Detection, Graph Correlation, Evidence-Grounded Explainability and Locally Hosted Intelligence.*
+> **AEGIS (`v2.0.0-rc.1`)**: *An Enterprise Multi-Layer Framework for Explainable Mule-Account and Coordinated Financial Fraud Detection Using Distributed Asynchronous Execution, Graph Correlation, Cryptographically Verifiable Audit Chains, and Scientifically Grounded Multi-Model Baselines.*
 
 ---
 
-## 🌟 Overview
+## 🌟 Overview & Enterprise Production Architecture
 
-AEGIS is a financial fraud detection and AML investigation platform built to surface coordinated money-mule networks, multi-hop structuring rings, and rapid pass-through conduits that evade single-transaction rules.
+AEGIS is an enterprise financial fraud detection and anti-money laundering (AML) intelligence platform built to surface complex coordinated money-mule networks, multi-hop structuring rings, and rapid pass-through conduits that evade traditional static rules.
 
-The detection pipeline combines rule-based temporal analysis, an Isolation Forest behavioral model, graph topology analysis, SHAP feature attribution and rule-based evidence verification. An optional locally hosted LLM produces an advisory narrative. The public claim-to-code status for every capability is tracked in [`docs/CLAIMS_REGISTER.md`](docs/CLAIMS_REGISTER.md).
+The platform provides dual-mode flexibility:
+1. **Lightweight Local Mode:** Zero-config SQLite database, in-process leased worker threadpool, and local audit verification for analyst laptops.
+2. **Distributed Enterprise Mode:** Celery worker fleet, Redis broker & distributed rate limiting, PostgreSQL 16 primary state store with Alembic migrations, and Ed25519-signed audit chains with external WORM / S3 anchoring.
 
-> **Status:** research and evaluation platform. It is not certified for production banking use. Detection models are trained and evaluated on synthetic, detector-aligned data; independent validation has not been performed.
+Every public claim, detector capability, and operational limitation is tracked with mathematical evidence in [`docs/CLAIMS_REGISTER.md`](docs/CLAIMS_REGISTER.md) and [`docs/KNOWN_LIMITATIONS.md`](docs/KNOWN_LIMITATIONS.md).
 
 ---
 
 ## 🏛️ System Architecture
 
-AEGIS runs twelve pipeline stages. The canonical list lives in [`config/pipeline_stages.json`](config/pipeline_stages.json) and is the single source of truth for the README, the API orchestrator trace, the investigation job definitions and the web UI.
+AEGIS executes twelve end-to-end investigation pipeline stages orchestrated asynchronously via distributed workers:
 
-| # | Stage | Label |
-| :--- | :--- | :--- |
-| 1 | `DATA_INGESTION` | Data Ingestion |
-| 2 | `PREPROCESSING` | Preprocessing & Data Quality |
-| 3 | `TEMPORAL_ANALYSIS` | Temporal Velocity & Structuring Rules |
-| 4 | `TRANSFORMER_INFERENCE` | Transformer Sequence Inference |
-| 5 | `BEHAVIORAL_ANALYSIS` | Behavioral Outlier Detection (Isolation Forest) |
-| 6 | `GRAPH_CORRELATION` | Graph Correlation & Cycle Analysis |
-| 7 | `SHAP_EXPLANATION` | SHAP Feature Attribution (TreeExplainer) |
-| 8 | `FORMAL_VERIFICATION` | Rule-Based Evidence Verification |
-| 9 | `THREAT_MEMORY` | Threat Memory Retrieval & Vector Search |
-| 10 | `EVIDENCE_FUSION` | Multi-Layer Evidence Fusion |
-| 11 | `OLLAMA_INVESTIGATION` | Local Investigation Intelligence (Ollama) |
-| 12 | `FINAL_DOSSIER` | Final Compliance Dossier Compilation |
+| # | Stage | Label | Description & Engine |
+| :--- | :--- | :--- | :--- |
+| 1 | `DATA_INGESTION` | Data Ingestion | High-throughput bounded transaction ingestion (`apps/api/app/services/ingestion.py`) |
+| 2 | `PREPROCESSING` | Preprocessing & Data Quality | Schema validation, duplicate filtering, ISO-8601 normalization (`ml/preprocessing/`) |
+| 3 | `TEMPORAL_ANALYSIS` | Temporal Velocity & Structuring Rules | Sliding-window burst, structuring, and velocity rules (`ml/temporal/engine.py`) |
+| 4 | `TRANSFORMER_INFERENCE` | Transformer Sequence Inference | 2-layer sequence Transformer (refused in serving if metadata unverified) |
+| 5 | `BEHAVIORAL_ANALYSIS` | Behavioral Outlier Detection (Isolation Forest) | Unsupervised `IsolationForest` across 8 behavioral dimensions (`ml/behavioral/`) |
+| 6 | `GRAPH_CORRELATION` | Graph Correlation & Cycle Analysis | Directed `NetworkX` graph heuristics: fan-in, fan-out, conduits, cycles |
+| 7 | `SHAP_EXPLANATION` | SHAP Feature Attribution (TreeExplainer) | `shap.TreeExplainer` attribution with strictly verified additivity ($\le 10^{-5}$) |
+| 8 | `FORMAL_VERIFICATION` | Rule-Based Evidence Verification | Rule-based ledger assertions grounding evidence and claims |
+| 9 | `THREAT_MEMORY` | Threat Memory Retrieval & Vector Search | Historical pattern similarity matching via cosine vector search |
+| 10 | `EVIDENCE_FUSION` | Multi-Layer Evidence Fusion | Evidence-weighted composite risk synthesis explicitly labeled `UNVALIDATED_RISK_INDEX` |
+| 11 | `OLLAMA_INVESTIGATION` | Local Investigation Intelligence (Ollama) | Local LLM investigative narrative or deterministic fallback |
+| 12 | `FINAL_DOSSIER` | Final Compliance Dossier Compilation | Auditable investigation dossier artifact with stage traces |
 
 ```
-[1] DATA_INGESTION
+[1] DATA_INGESTION ──────► Bounded 1-hop / 2-hop Subgraph Loader (capping memory)
       │
       ▼
-[2] PREPROCESSING ───────────────► schema validation, normalization, de-duplication
+[2] PREPROCESSING ────────► Schema normalization, deduplication, quality profiling
       │
       ▼
-[3] TEMPORAL_ANALYSIS ───────────► velocity bursts, pass-through, structuring rules
+[3] TEMPORAL_ANALYSIS ────► Velocity bursts, pass-through conduits, structuring
       │
       ▼
-[4] TRANSFORMER_INFERENCE ───────► experimental sequence model (not used in the fused score)
+[4] TRANSFORMER_INFERENCE ► Gated / Refused on missing provenance metadata
       │
       ▼
-[5] BEHAVIORAL_ANALYSIS ─────────► Isolation Forest over behavioral features
+[5] BEHAVIORAL_ANALYSIS ──► Isolation Forest anomaly detector on behavioral features
       │
       ▼
-[6] GRAPH_CORRELATION ───────────► fan-in/fan-out, conduit and cycle detection
+[6] GRAPH_CORRELATION ────► Fan-in/out hubs, circular loops, shared device clusters
       │
       ▼
-[7] SHAP_EXPLANATION ────────────► TreeExplainer attribution for the behavioral model
+[7] SHAP_EXPLANATION ─────► TreeExplainer with fidelity tests (deletion/insertion)
       │
       ▼
-[8] FORMAL_VERIFICATION ─────────► rule-based ledger checks on evidence and claims
+[8] FORMAL_VERIFICATION ──► Ledger grounding assertions on all claims
       │
       ▼
-[9] THREAT_MEMORY ───────────────► cosine similarity against stored patterns
+[9] THREAT_MEMORY ────────► Pattern similarity against known synthetic typologies
       │
       ▼
-[10] EVIDENCE_FUSION ────────────► weighted risk synthesis and confidence estimate
+[10] EVIDENCE_FUSION ─────► Weighted risk index + coverage + disagreement metrics
       │
       ▼
-[11] OLLAMA_INVESTIGATION ───────► local narrative, or deterministic fallback
+[11] OLLAMA_INVESTIGATION ► Local narrative synthesis (or deterministic fallback)
       │
       ▼
-[12] FINAL_DOSSIER ──────────────► auditable investigation artifact
+[12] FINAL_DOSSIER ───────► Immutable signed investigation dossier
 ```
 
 ---
 
-## 🔬 Core Components & Capabilities
+## 🔒 Enterprise Security & Reliability Engineering
 
-### 1. Data Quality & Preprocessing ([`ml/preprocessing/pipeline.py`](ml/preprocessing/pipeline.py))
-- Schema normalization and type casting.
-- Duplicate transaction filtering on `transaction_id`.
-- Missing value profiling, invalid amount isolation (e.g. negative balances), and ISO-8601 normalization.
-- Emits a standardized `PreprocessingReport` with a data quality score.
-
-### 2. Temporal Analysis & Sequence Modeling ([`ml/temporal/engine.py`](ml/temporal/engine.py), [`ml/temporal/transformer.py`](ml/temporal/transformer.py))
-- **Rule heuristics**: velocity bursts, rapid pass-through conduit behavior, and structured sub-threshold payments.
-- **PyTorch Transformer**: sequence encoder used for research. The shipped checkpoint has no training metadata and its output does not currently contribute to the fused risk score (see `docs/CLAIMS_REGISTER.md`).
-
-### 3. Behavioral Anomaly Detection ([`ml/behavioral/detector.py`](ml/behavioral/detector.py))
-- Unsupervised `IsolationForest` profiling accounts across behavioral dimensions:
-  - Transaction velocity per day, unique counterparty dispersion, send/receive ratios, weekend transaction frequency, amount volatility, and max-to-mean amount ratios.
-
-### 4. Graph Correlation & Topology Engine ([`ml/graph/engine.py`](ml/graph/engine.py))
-- Directed graph analysis via `NetworkX` extracting:
-  - **Fan-in topology**: collection hubs converging funds from multiple feeders.
-  - **Fan-out topology**: dispersal hubs distributing funds across accounts.
-  - **Pass-through conduits**: high in-degree and high out-degree bridging nodes.
-  - **Circular cycles**: closed transaction loops ($A \rightarrow B \rightarrow C \rightarrow A$).
-  - **Shared device clusters**: co-located accounts sharing device identifiers.
-
-### 5. Evidence Fusion Engine ([`ml/fusion/engine.py`](ml/fusion/engine.py))
-- Weighted risk formula over the signals that are actually computed:
-  $$R = w_T \cdot T + w_A \cdot A + w_G \cdot G + w_H \cdot H$$
-  A contextual weight is reserved but currently receives no score.
-- Confidence is a heuristic function of signal agreement, evidence volume, verification status and threat-memory relevance. It is not statistically calibrated.
-
-### 6. SHAP-Based Explainability ([`ml/explainability/engine.py`](ml/explainability/engine.py))
-- Feature attributions via `shap.TreeExplainer` on the Isolation Forest model.
-- Identifies risk drivers with directional impact and natural language descriptions.
-
-### 7. Rule-Based Evidence Verification ([`ml/verification/engine.py`](ml/verification/engine.py))
-- Checks evidence items and cited identifiers against the ledger: account existence, transaction existence, participant match and non-null observed values.
-- This is an assertion checker, not a theorem prover. LLM narrative claim verification exists in the module but is not yet wired into the pipeline.
-
-### 8. Threat Memory ([`ml/threat_memory/store.py`](ml/threat_memory/store.py))
-- Local JSON-backed storage for fraud patterns and analyst feedback.
-- In-memory cosine similarity over behavioral signatures. Seed records are synthetic and must be treated as demo data.
-
-### 9. Locally Hosted Intelligence ([`ml/llm/client.py`](ml/llm/client.py))
-- Optional local Ollama (`llama3`) narrative generation, on-premise.
-- Advisory only. If Ollama is unavailable, a deterministic template is returned. Narrative claims are not yet independently verified before display (tracked as B1 in the correctness sprint).
-
+- **PostgreSQL 16 Enterprise Database:** Complete schema parity, asyncpg connection pooling, driver timeouts, transaction boundaries, and versioned Alembic migrations (`0001_baseline_schema`, `0002_production_hardening`).
+- **Distributed Investigation Engine:** Celery + Redis task execution backed by a PostgreSQL-authoritative transactional outbox (`job_outbox`), worker leases with conditional atomic updates, worker heartbeats, exponential backoff retries, and cooperative cancellation.
+- **Cryptographic Audit Trail (Ed25519):** Canonical JSON schema v2 serialization, `pg_advisory_xact_lock` append concurrency, Ed25519 asymmetric signatures, key rotation, signed periodic checkpoints (`audit_checkpoints`), local & S3 Object Lock external anchoring, and an offline auditor verification tool (`scripts/verify_audit_manifest.py`).
+- **Scientific ML Rigor:**
+  - Multi-seed baselines (LogisticRegression, RandomForest, XGBoost, IsolationForest) across layer ablations.
+  - Probability calibration benchmark (Platt scaling & Isotonic regression reducing test ECE from `0.252` to `0.019`).
+  - Serving contract: Live fraud score is strictly output as `score_type="UNVALIDATED_RISK_INDEX"` with `calibration_status="UNAVAILABLE"`.
+  - Explainability fidelity suite verifying SHAP additivity error (`0.0`), progressive deletion safety gain, insertion risk gain, and perturbation stability.
+  - Drift monitoring: Population Stability Index (PSI) and 2-sample Kolmogorov-Smirnov (KS) test.
+- **Security Hardening:** Distributed Redis rate limiting on `/auth/login` (5/min) and `/auth/refresh` (30/min), RBAC user management (`/auth/users`), upload path traversal validation (`validate_upload_filename`), CSV formula injection prevention, and global 403 `AUTHZ_DENIED` security auditing.
+- **Observability:** Prometheus `/metrics` endpoint, structured JSON logging with correlation IDs, and standard `/health/live`, `/health/ready`, and `/health/startup` probes.
 
 ---
 
-## 📊 Empirical Evaluation & Benchmarks
+## 🚀 Quickstart & Deployment
 
-Full benchmark details are documented in [`docs/EVALUATION.md`](docs/EVALUATION.md).
+### 1. Local Development (Lightweight / Zero-Config)
 
-**These numbers come from a synthetic benchmark generated inside `scripts/evaluate_pipeline.py`.** The mule accounts are constructed to match detector thresholds, so the comparison is circular and is not an independent validation. The latest reproducible run on the current machine produced:
-
-| Metric | Siloed Baseline | AEGIS Multi-Layer |
-| :--- | :--- | :--- |
-| **Precision** | `100.00%` | `24.05%` |
-| **Recall (Sensitivity)** | `52.00%` | `76.00%` |
-| **F1-Score** | `0.6842` | `0.3654` |
-| **False Positive Rate (FPR)** | `0.00%` | `75.00%` |
-| **Accuracy** | `88.57%` | `37.14%` |
-
-Latency and anti-hallucination rates are deliberately **not** reported here: the current harness crashes on stage-name mismatches and the narrative verifier is not yet wired into the pipeline. Both are scheduled for the validation sprint (B1/B7).
-
----
-
-## 🚀 Running the Platform
-
-### Option 1: Local Development
-
-#### Prerequisites
-- Python 3.11+
-- Node.js 18+
-- (Optional) [Ollama](https://ollama.ai) with `llama3` for local narrative generation
-
-#### 1. Backend API:
 ```bash
+# 1. Create and activate virtual environment
+python -m venv .venv
+.venv\Scripts\activate  # Windows
+# source .venv/bin/activate  # Linux/macOS
+
+# 2. Install dependencies
+pip install -e apps/api
+pip install -r apps/api/requirements.txt
+
+# 3. Initialize database (Alembic automatic migration)
+python scripts/migrate_database.py
+
+# 4. Provision initial administrator
+python scripts/create_user.py \
+    --email admin@aegis.local \
+    --full-name "Lead Investigator" \
+    --org "Financial Intelligence Unit" \
+    --role ADMIN
+
+# 5. Start API Gateway (runs on port 8000 with leased in-process worker)
 cd apps/api
-# Set PYTHONPATH to include project root
-set PYTHONPATH=.;../../
-python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
-```
-- API Docs: [http://localhost:8000/docs](http://localhost:8000/docs)
-- Pipeline Health: [http://localhost:8000/api/v1/system/pipeline-health](http://localhost:8000/api/v1/system/pipeline-health)
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 
-#### 2. Frontend Web Console:
-```bash
+# 6. Start Web Console (runs on port 3000)
 cd apps/web
 npm install
 npm run dev
 ```
-- Web Application: [http://localhost:3000](http://localhost:3000)
-- Case Investigation Console: [http://localhost:3000/cases](http://localhost:3000/cases)
 
-### Option 2: Docker Compose
+### 2. Distributed Enterprise Production (PostgreSQL + Redis + Celery)
 
 ```bash
-docker compose up --build
+# 1. Configure production environment
+cp .env.example .env
+# Set DATABASE_URL=postgresql+asyncpg://aegis:PASSWORD@host:5432/aegis
+# Set CELERY_BROKER_URL=redis://host:6379/0
+# Set REDIS_URL=redis://host:6379/1
+# Set AUDIT_SIGNING_PRIVATE_KEY=<32-byte-hex-key>
+
+# 2. Apply database migrations
+python scripts/migrate_database.py
+
+# 3. Start Celery worker fleet
+cd apps/api
+celery -A app.worker.celery_app.celery worker --loglevel=info --concurrency=4
+
+# 4. Start FastAPI gateway
+python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 4
+
+# 5. Build and launch Next.js web application
+cd apps/web
+npm run build
+npm run start -- -p 3000
+```
+
+### 3. Docker Compose Stack (`7` Services + Optional Prometheus Profile)
+
+```powershell
+# Configure non-default production secrets (never use .env dev defaults in production)
+$env:ENVIRONMENT="production"; $env:DEBUG="false"
+$env:DB_USER="aegis"; $env:DB_PASSWORD="<strong-pg-password>"; $env:DB_NAME="aegis"
+$env:SECRET_KEY="<unique-48-char-secret>"
+
+# Validate config, build images (python:3.13-slim + node:20-alpine), and start stack
+docker compose config --quiet
+docker compose up -d --build
+
+# Verify migrate (Exited 0) and postgres, redis, api, worker, beat, web all report (healthy)
+docker compose ps -a
 ```
 
 ---
 
 ## 🧪 Testing & Verification
 
-Run the full test suite:
+Run the full automated test suite:
 
 ```bash
-python -m pytest -q
+python -m pytest -v --tb=short
 ```
 
-Run the benchmark evaluation harness (currently generated synthetic data; the latency report is known to be broken):
+The comprehensive test suite covers:
+- PostgreSQL 16 schema parity, async migrations, and concurrent audit writers (`tests/test_postgresql_integration.py`).
+- Distributed worker leases, transactional outbox recovery, cancellation, and bounded loading (`tests/test_distributed_jobs.py`).
+- Ed25519 audit signatures, key rotation, tampering detection, and offline manifest verification (`tests/test_signed_audit_trail.py`).
+- Scientific ML rigor, multi-seed baselines, calibration, XAI fidelity, and drift monitoring (`tests/test_ml_rigor.py`).
+- Security hardening, rate limiting, RBAC user provisioning, path traversal defenses, and Prometheus metrics (`tests/test_security_and_observability.py`).
+- Automated backup/restore snapshot verification and concurrency load testing (`tests/test_backup_and_load.py`).
+
+Execute the offline cryptographic audit manifest verifier:
 
 ```bash
-python scripts/evaluate_pipeline.py
+python scripts/verify_audit_manifest.py --manifest /path/to/audit_manifest.json
 ```
 
-Verify the documented pipeline stages match the code and UI:
+Execute the scientific validation benchmark across 3 seeds:
 
 ```bash
-python scripts/generate_stage_config.py --check
+python scripts/run_scientific_validation.py --seeds 42 123 999
 ```
 
 ---
 
-## 📑 Documentation
+## 📑 Enterprise Documentation Suite
 
-- [Project Structure & Desktop Conversion Guide](docs/PROJECT_STRUCTURE.md)
-- [Claims Register (claim-to-code map)](docs/CLAIMS_REGISTER.md)
-- [Implementation Gap Matrix](docs/AEGIS_IMPLEMENTATION_GAP.md)
-- [Empirical Evaluation & Benchmarking Report](docs/EVALUATION.md)
-- [Final Architectural Implementation Report](docs/AEGIS_FINAL_IMPLEMENTATION_REPORT.md)
+- [Production Release Gate (`v2.0.0-rc.1`)](docs/RELEASE_GATE.md) — Release readiness verdicts, verification matrix, and regression evidence.
+- [Release Notes V2](docs/RELEASE_NOTES_V2.md) — `v2.0.0-rc.1` summary, model alignment, Compose hardening, and upgrade guidance.
+- [Dependency & Security Assessment](docs/DEPENDENCY_SECURITY_ASSESSMENT.md) — `pip-audit`, `bandit`, `npm audit`, and CycloneDX SBOM disposition.
+- [Reproducibility Guide](docs/REPRODUCIBILITY_GUIDE.md) — Locked package versions, artifact SHA-256s, and exact benchmark commands.
+- [Deployment Runbook](docs/DEPLOYMENT_RUNBOOK.md) — Container startup, healthchecks, backups, and rollback steps.
+- [Owner Actions Required](docs/OWNER_ACTIONS.md) — External Kaggle dataset steps, S3 Object Lock WORM setup, and major JS upgrade path.
+- [Production Readiness Audit](docs/PRODUCTION_READINESS_AUDIT.md) — Baseline defect identification & audit register.
+- [Production Readiness Report](docs/PRODUCTION_READINESS_REPORT.md) — Comprehensive executive summary & verification matrix.
+- [System Architecture](docs/ARCHITECTURE.md) — Detailed runtime topology, sequence diagrams, and detection layers.
+- [Database Guide](docs/DATABASE_GUIDE.md) — Schema models, indexes, connection pooling, and Alembic migrations.
+- [Distributed Worker Architecture](docs/DISTRIBUTED_WORKER_ARCHITECTURE.md) — Celery, Redis, outbox, and lease mechanics.
+- [Audit Integrity Design](docs/AUDIT_INTEGRITY_DESIGN.md) — Ed25519 signing, canonical schema v2, and anchoring.
+- [API Reference](docs/API_REFERENCE.md) — Complete v1 REST API specifications.
+- [Threat Model & Security](docs/THREAT_MODEL.md) — STRIDE security analysis and defense matrix.
+- [Security Assessment](docs/SECURITY_ASSESSMENT.md) — Internal vulnerability audit and findings.
+- [Model Cards](docs/MODEL_CARDS.md) — Specifications for all active and baseline ML models.
+- [Dataset Provenance](docs/DATASET_PROVENANCE.md) — Anti-leakage splitting and dataset cards.
+- [Experimental Results](docs/EXPERIMENTAL_RESULTS.md) — Baseline benchmarks, calibration, and layer ablations.
+- [Research Methodology](docs/RESEARCH_METHODOLOGY.md) — Scientific protocol and anti-fabrication mandate.
+- [Operations Runbook](docs/OPERATIONS_RUNBOOK.md) — Alert triaging, worker scaling, and operational procedures.
+- [Backup & Disaster Recovery](docs/BACKUP_RECOVERY.md) — Backup procedures, PITR, and recovery drills.
+- [Performance Report](docs/PERFORMANCE_REPORT.md) — Latency percentiles, throughput, and load testing.
+- [Known Limitations](docs/KNOWN_LIMITATIONS.md) — Honest status register of remaining boundaries.
+- [Engineering Changelog](docs/CHANGELOG.md) — Chronological history of all architectural upgrades.
+- [Claims Register](docs/CLAIMS_REGISTER.md) — Verification status of all public capability claims.

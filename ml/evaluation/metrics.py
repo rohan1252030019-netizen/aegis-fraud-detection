@@ -15,7 +15,7 @@ Design rules:
 from __future__ import annotations
 
 import math
-from typing import Callable, Mapping, Sequence
+from typing import Mapping, Sequence
 
 import numpy as np
 from sklearn.metrics import average_precision_score as _sklearn_average_precision

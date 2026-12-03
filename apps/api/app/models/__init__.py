@@ -2,7 +2,12 @@
 from app.models.enums import *  # noqa
 from app.models.user import Organization, User
 from app.models.transaction import Account, Transaction
-from app.models.audit import Alert, Case, IngestionJob
+from app.models.audit import Alert, Case, IngestionJob, Investigation
+from app.models.audit_log import AuditCheckpoint, AuditEvent
+from app.models.job import InvestigationJobRecord, JobOutbox
+from app.models.mlops import ModelLifecycleRecord
+from app.models.threat_memory import ThreatPatternRecordModel
+from app.models.token import RevokedToken
 
 __all__ = [
     "Organization",
@@ -12,4 +17,12 @@ __all__ = [
     "Alert",
     "Case",
     "IngestionJob",
+    "Investigation",
+    "AuditEvent",
+    "AuditCheckpoint",
+    "InvestigationJobRecord",
+    "JobOutbox",
+    "ModelLifecycleRecord",
+    "ThreatPatternRecordModel",
+    "RevokedToken",
 ]

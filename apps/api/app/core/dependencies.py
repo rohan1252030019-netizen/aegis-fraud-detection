@@ -7,6 +7,7 @@ Security baseline (B5):
 """
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Annotated, Any, Iterable
 from uuid import UUID
 
@@ -41,10 +42,19 @@ READ_ROLES: tuple[str, ...] = (
 
 
 class AuthContext:
-    def __init__(self, user: Any, org_id: UUID | None, role: str):
+    def __init__(
+        self,
+        user: Any,
+        org_id: UUID | None,
+        role: str,
+        jti: str | None = None,
+        token_expires_at: datetime | None = None,
+    ):
         self.user = user
         self.org_id = org_id
         self.role = role
+        self.jti = jti
+        self.token_expires_at = token_expires_at
 
 
 def _unauthorized(detail: str) -> HTTPException:
@@ -88,8 +98,33 @@ async def get_current_auth(
     if not user or not user.is_active:
         raise _unauthorized("User account not found or inactive")
 
+    jti = payload.get("jti")
+    if jti:
+        from app.models.token import RevokedToken
+
+        revoked = (
+            await db.execute(
+                select(RevokedToken).where(RevokedToken.jti == str(jti))
+            )
+        ).scalar_one_or_none()
+        if revoked is not None:
+            raise _unauthorized("Token has been revoked")
+
+    token_expires_at = None
+    if payload.get("exp"):
+        try:
+            token_expires_at = datetime.fromtimestamp(float(payload["exp"]), tz=timezone.utc)
+        except (TypeError, ValueError, OSError):
+            token_expires_at = None
+
     role = str(user.role or UserRole.VIEWER.value)
-    return AuthContext(user=user, org_id=user.org_id, role=role)
+    return AuthContext(
+        user=user,
+        org_id=user.org_id,
+        role=role,
+        jti=str(jti) if jti else None,
+        token_expires_at=token_expires_at,
+    )
 
 
 CurrentAuth = Annotated[AuthContext, Depends(get_current_auth)]

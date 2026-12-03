@@ -172,3 +172,54 @@ def test_experimental_transformer_is_not_blended_into_risk():
     assert evidence.temporal_score == 40.0
     assert evidence.transformer_score == 100.0
     assert evidence.evidence_items == []
+
+
+def test_incompatible_sklearn_runtime_manifest_is_refused(tmp_path):
+    detector = BehavioralAnomalyDetector(model_dir=str(tmp_path))
+    detector.train(_tx_frame(), dataset_name="unit_test")
+
+    meta_path = tmp_path / "isolation_forest_meta.json"
+    manifest = json.loads(meta_path.read_text(encoding="utf-8"))
+    manifest["dependencies"]["scikit_learn"] = "1.7.2"
+    meta_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    status = verify_artifact(tmp_path / "isolation_forest.joblib", meta_path)
+    assert status.status == "INCOMPATIBLE_RUNTIME"
+    assert status.degraded is True
+    assert "scikit-learn" in status.reason
+
+    reloaded = BehavioralAnomalyDetector(model_dir=str(tmp_path))
+    assert reloaded.is_trained is False
+    assert reloaded.model_status == "INCOMPATIBLE_RUNTIME"
+    assert reloaded.degraded is True
+
+
+def test_joblib_manifest_without_dependency_provenance_is_refused(tmp_path):
+    detector = BehavioralAnomalyDetector(model_dir=str(tmp_path))
+    detector.train(_tx_frame(), dataset_name="unit_test")
+
+    meta_path = tmp_path / "isolation_forest_meta.json"
+    manifest = json.loads(meta_path.read_text(encoding="utf-8"))
+    manifest.pop("dependencies", None)
+    meta_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    status = verify_artifact(tmp_path / "isolation_forest.joblib", meta_path)
+    assert status.status == "INCOMPATIBLE_RUNTIME"
+    assert status.degraded is True
+    assert "dependencies.scikit_learn" in status.reason
+
+
+def test_canonical_artifacts_verify_with_dependency_stamps():
+    from ml.registry import build_canonical_registry
+    from ml.supervised.champion import ChampionDetector
+
+    registry = build_canonical_registry()
+    for key in ("champion_supervised_v2", "behavioral_isolation_forest", "temporal_transformer"):
+        entry = registry[key]
+        assert entry.artifact["verification_status"] == "VERIFIED", f"{key}: {entry.artifact}"
+
+    champ = ChampionDetector()
+    assert champ.model_status == "VERIFIED"
+    assert champ.degraded is False
+    assert "dependencies" in champ.meta
+    assert "scikit_learn" in champ.meta["dependencies"]

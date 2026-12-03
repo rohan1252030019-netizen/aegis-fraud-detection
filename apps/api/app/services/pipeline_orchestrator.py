@@ -27,7 +27,7 @@ import asyncio
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any, Callable, Optional
+from typing import Any, Optional
 import pandas as pd
 from ml.preprocessing.pipeline import DataQualityPipeline, PreprocessingReport
 from ml.temporal.engine import TemporalAnalysisEngine
@@ -35,8 +35,11 @@ from ml.behavioral.detector import BehavioralAnomalyDetector
 from ml.graph.engine import FinancialGraphEngine
 from ml.graph.engine_v2 import FinancialGraphEngineV2, configured_variant
 from ml.fusion.engine import EvidenceFusionEngine
-from ml.fusion.evidence import UnifiedRiskProfile, EvidenceItem
+from ml.fusion.engine_v2 import EvidenceFusionV2, LayerEvidenceInput
+from ml.fusion.evidence import EvidenceItem
 from ml.explainability.engine import SHAPExplainabilityEngine
+from ml.graph.intelligence_v2 import GraphIntelligenceV2
+from ml.supervised.champion import ChampionDetector
 from ml.verification.engine import FormalVerificationEngine
 from ml.verification.gate import apply_verification_gate
 from ml.threat_memory.store import ThreatMemoryStore
@@ -74,10 +77,77 @@ class AegisPipelineOrchestrator:
             else FinancialGraphEngine()
         )
         self.fusion_engine = EvidenceFusionEngine()
+        self.champion_detector = ChampionDetector()
+        self.graph_v2 = GraphIntelligenceV2()
+        self.fusion_v2 = EvidenceFusionV2()
+        self._active_lifecycle_marker: str | None = None
         self.shap_engine = SHAPExplainabilityEngine(self.behavioral_detector)
         self.verifier = FormalVerificationEngine()
         self.threat_memory = ThreatMemoryStore()
         self.ollama_client = OllamaIntelligenceClient()
+
+    def reload_active_models(self) -> dict[str, Any]:
+        """Hot-reload active model artifacts in-place and verify integrity."""
+        reloaded: dict[str, Any] = {}
+        self.behavioral_detector._load_verified()
+        if hasattr(self.shap_engine, "explainer"):
+            self.shap_engine.explainer = None
+        if not self.behavioral_detector.degraded:
+            reloaded["behavioral_detector"] = {
+                "version": getattr(self.behavioral_detector, "version", "1.0.0"),
+                "status": "LOADED",
+            }
+        else:
+            reloaded["behavioral_detector"] = {
+                "status": "DEGRADED",
+                "reason": self.behavioral_detector.degraded_reason,
+            }
+
+        self.champion_detector._load_verified()
+        reloaded["champion_supervised_v2"] = {
+            "model_name": (
+                self.champion_detector.bundle.get("model_name")
+                if self.champion_detector.bundle
+                else None
+            ),
+            "status": self.champion_detector.model_status,
+            "degraded": self.champion_detector.degraded,
+        }
+
+        if hasattr(self.temporal_engine, "transformer_engine") and self.temporal_engine.transformer_engine is not None:
+            self.temporal_engine.transformer_engine._load_verified()
+            reloaded["temporal_transformer"] = {
+                "status": self.temporal_engine.transformer_engine.model_status,
+                "deployment_status": self.temporal_engine.transformer_engine.deployment_status,
+                "fusion_eligible": self.temporal_engine.transformer_engine.fusion_eligible,
+            }
+        return reloaded
+
+    async def sync_with_lifecycle_db(self, db: Any) -> bool:
+        """Cross-process worker & API sync: reload artifacts if DB active lifecycle records changed."""
+        try:
+            from sqlalchemy import select
+            from app.models.mlops import ModelLifecycleRecord
+
+            rows = (
+                await db.execute(
+                    select(
+                        ModelLifecycleRecord.model_key,
+                        ModelLifecycleRecord.version,
+                        ModelLifecycleRecord.artifact_sha256,
+                        ModelLifecycleRecord.stage,
+                    ).where(ModelLifecycleRecord.is_active.is_(True))
+                )
+            ).all()
+            marker = "|".join(f"{r[0]}:{r[1]}:{r[2]}:{r[3]}" for r in sorted(rows))
+            if self._active_lifecycle_marker is not None and marker != self._active_lifecycle_marker:
+                self.reload_active_models()
+                self._active_lifecycle_marker = marker
+                return True
+            self._active_lifecycle_marker = marker
+        except Exception:
+            pass
+        return False
 
     def build_context(self, df: pd.DataFrame) -> PipelineContext:
         """Preprocess, build the graph and build the ledger index once."""
@@ -380,6 +450,18 @@ class AegisPipelineOrchestrator:
             threat_memory_matches=t_matches,
             shap_contributions=explanation.to_dict(),
             verification_status=verif_report.overall_status,
+            available_layers={
+                "temporal": True,
+                # A degraded behavioral detector is a heuristic cold start, not
+                # a model score, so its layer is excluded rather than counted
+                # as zero risk.
+                "behavioral": not behav_evidence.degraded,
+                "graph": True,
+                # Threat memory is available even with no match; zero is real.
+                "historical": True,
+                # No contextual feature source is wired into the pipeline yet.
+                "contextual": False,
+            },
         )
         dur_fusion = round((time.monotonic() - t0) * 1000, 2)
         t_end_iso = datetime.now(timezone.utc).isoformat()
@@ -464,9 +546,100 @@ class AegisPipelineOrchestrator:
         dur_total = round((time.monotonic() - start_total) * 1000, 2)
         validate_stage_order([stage["stage"] for stage in trace])
 
+        # Intelligence Engine V2 (Supervised Champion + GraphV2 + Missing-Evidence-Aware Fusion)
+        champ_pred = self.champion_detector.predict_account(account_id, clean_df)
+        g2_res = self.graph_v2.analyze_account(account_id, clean_df)
+        primary_layer = LayerEvidenceInput(
+            layer_name="champion_supervised_v2",
+            score=champ_pred.risk_score,
+            available=not champ_pred.degraded,
+            informative=not champ_pred.degraded,
+            confidence=0.92 if not champ_pred.degraded else 0.0,
+        )
+        supporting_layers = [
+            LayerEvidenceInput(
+                layer_name="graph_intelligence_v2",
+                score=g2_res.graph_risk_score,
+                available=True,
+                informative=g2_res.topology_informative,
+                confidence=0.88 if g2_res.topology_informative else 0.40,
+                reason=g2_res.explanation,
+            ),
+            LayerEvidenceInput(
+                layer_name="temporal_rules",
+                score=temp_evidence.temporal_score,
+                available=True,
+                informative=acc_txs_count >= 2,
+                confidence=0.80 if acc_txs_count >= 2 else 0.40,
+            ),
+            LayerEvidenceInput(
+                layer_name="behavioral_iforest",
+                score=behav_evidence.behavioral_score,
+                available=not behav_evidence.degraded,
+                informative=not behav_evidence.degraded,
+                confidence=0.75 if not behav_evidence.degraded else 0.0,
+            ),
+            LayerEvidenceInput(
+                layer_name="threat_memory",
+                score=hist_score,
+                available=True,
+                informative=bool(t_matches),
+                confidence=0.85 if t_matches else 0.40,
+            ),
+        ]
+        f2_decision = self.fusion_v2.fuse_with_supporting_intelligence(
+            account_id,
+            primary_layer=primary_layer,
+            supporting_layers=supporting_layers,
+        )
+        excluded_layers = []
+        if not self.temporal_engine.transformer_engine.fusion_eligible:
+            excluded_layers.append({
+                "layer": "temporal_transformer",
+                "reason": self.temporal_engine.transformer_engine.degraded_reason or "NOT_PROMOTED",
+            })
+
+        champ_train_meta = (self.champion_detector.meta.get("training") or {}) if not champ_pred.degraded else {}
+        intelligence_v2_payload = {
+            "active_primary_model": champ_pred.model_name if not champ_pred.degraded else "BehavioralAnomalyDetector_Fallback",
+            "model_version": champ_pred.model_version if not champ_pred.degraded else behav_evidence.model_version,
+            "validation_status": (
+                (self.champion_detector.meta.get("deployment") or {}).get("status", "UNVERIFIED")
+                if not champ_pred.degraded
+                else "FALLBACK"
+            ),
+            "dataset_provenance": (
+                f"{champ_train_meta.get('dataset_name', 'unknown')} (SYNTHETIC_INTERNAL; non-bank prevalence)"
+                if not champ_pred.degraded
+                else "synthetic_seed_v1"
+            ),
+            "calibration_status": (
+                "SYNTHETIC_VALIDATION_CALIBRATED" if not champ_pred.degraded else "UNAVAILABLE"
+            ),
+            "score_type": (
+                "SUPERVISED_V2_INDEX" if not champ_pred.degraded else "UNVALIDATED_RISK_INDEX"
+            ),
+            "composite_v2_score": f2_decision.composite_risk_score,
+            "fusion_strategy": f2_decision.fusion_strategy,
+            "evidence_states": f2_decision.layer_states,
+            "evidence_weights": f2_decision.layer_weights,
+            "missing_layers": f2_decision.missing_layers,
+            "excluded_layers": excluded_layers,
+            "contradictory_evidence": f2_decision.contradictory_evidence,
+            "disagreement_std": f2_decision.disagreement_std,
+            "uncertainty": f2_decision.uncertainty,
+            "human_review_recommended": f2_decision.human_review_recommended,
+            "human_review_reason": f2_decision.human_review_reason,
+            "shap_drivers": champ_pred.shap_drivers,
+            "shap_additivity_verified": champ_pred.shap_additivity_verified,
+            "graph_v2_explanation": g2_res.explanation,
+            "supporting_summary": f2_decision.supporting_summary,
+        }
+
         return {
             "account_id": account_id,
             "risk_profile": fused_profile.to_dict(),
+            "intelligence_v2": intelligence_v2_payload,
             "temporal_evidence": {
                 "score": temp_evidence.temporal_score,
                 "transformer_score": temp_evidence.transformer_score,

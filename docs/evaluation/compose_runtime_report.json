@@ -1,0 +1,202 @@
+{
+  "initial_health": {
+    "migrate": {
+      "state": "exited",
+      "health": "",
+      "exit_code": 0
+    },
+    "api": {
+      "state": "running",
+      "health": "healthy",
+      "exit_code": 0
+    },
+    "beat": {
+      "state": "running",
+      "health": "healthy",
+      "exit_code": 0
+    },
+    "postgres": {
+      "state": "running",
+      "health": "healthy",
+      "exit_code": 0
+    },
+    "redis": {
+      "state": "running",
+      "health": "healthy",
+      "exit_code": 0
+    },
+    "web": {
+      "state": "running",
+      "health": "healthy",
+      "exit_code": 0
+    },
+    "worker": {
+      "state": "running",
+      "health": "healthy",
+      "exit_code": 0
+    }
+  },
+  "http_endpoints": {
+    "api_ready_status": 200,
+    "api_ready_body": {
+      "status": "READY",
+      "database": {
+        "status": "CONNECTED",
+        "dialect": "postgresql",
+        "server_version": "16.16 (Debian 16.16-1.pgdg12+1)",
+        "url": "postgresql+asyncpg://***@postgres:5432/aegis",
+        "latency_ms": 1.65,
+        "persistent": true,
+        "pool": {
+          "size": 10,
+          "checked_in": 1,
+          "checked_out": 0,
+          "overflow": -9
+        }
+      },
+      "broker": {
+        "status": "CONNECTED",
+        "url": "redis://redis:6379/1"
+      },
+      "model_registry": {
+        "status": "HEALTHY",
+        "models_total": 6,
+        "degraded_models": [],
+        "unavailable_models": [],
+        "verified_artifacts": [
+          "champion_supervised_v2",
+          "behavioral_isolation_forest",
+          "temporal_transformer"
+        ]
+      }
+    },
+    "web_login_status": 200
+  },
+  "model_parity": {
+    "status": "PASS",
+    "host": {
+      "python": "3.13.14",
+      "champion_status": "VERIFIED",
+      "champion_prob": 0.833333,
+      "champion_score": 83.33,
+      "shap_top_factor": "pagerank",
+      "shap_top_contrib": -0.10964,
+      "behavioral_status": "VERIFIED",
+      "behavioral_score": 50.8,
+      "transformer_status": "VERIFIED",
+      "transformer_score": 31.0,
+      "inconsistent_version_warnings": []
+    },
+    "container": {
+      "python": "3.13.18",
+      "champion_status": "VERIFIED",
+      "champion_prob": 0.833333,
+      "champion_score": 83.33,
+      "shap_top_factor": "pagerank",
+      "shap_top_contrib": -0.10964,
+      "behavioral_status": "VERIFIED",
+      "behavioral_score": 50.8,
+      "transformer_status": "VERIFIED",
+      "transformer_score": 31.0,
+      "inconsistent_version_warnings": []
+    },
+    "max_abs_diff_sklearn_prob": 0.0,
+    "max_abs_diff_shap_contrib": 0.0,
+    "max_abs_diff_behavioral": 0.0,
+    "max_abs_diff_transformer": 0.0
+  },
+  "distributed_probe": {
+    "org_id": "f314c82a-a42a-49f9-93ba-4ce72019e6f3",
+    "account_id": "ACC_COMP_1894cd",
+    "checks": {
+      "1_live_celery_worker_outbox_completion": "PASS",
+      "2_duplicate_delivery_no_duplicate_side_effects": {
+        "status": "PASS",
+        "worker_reply": {
+          "job_id": "job_live_572404f8fc",
+          "outcome": "SKIPPED_OR_UNCLAIMABLE",
+          "worker_id": "celery@951d8c4a6180"
+        }
+      },
+      "3_lease_expiry_and_stale_worker_fencing": "PASS",
+      "4_cancellation_race_protection": "PASS",
+      "5_concurrent_audit_hash_chain_integrity": {
+        "status": "PASS",
+        "events": 9
+      }
+    }
+  },
+  "failure_and_restart_recovery": {
+    "worker_sigkill_recovery": {
+      "job_id": "job_kill_310a60a5",
+      "recovered": {
+        "requeued": [],
+        "dead_lettered": [],
+        "cancelled": []
+      },
+      "dispatched": {
+        "dispatched": 1,
+        "deferred": 0
+      },
+      "final": {
+        "status": "COMPLETED",
+        "attempt_count": 2
+      }
+    },
+    "redis_restart_outbox_recovery": {
+      "job_id": "job_broker_e4099386",
+      "dispatched": {
+        "dispatched": 0,
+        "deferred": 0
+      },
+      "final": {
+        "status": "COMPLETED",
+        "attempt_count": 1
+      }
+    },
+    "graceful_restart_health": {
+      "migrate": {
+        "state": "exited",
+        "health": "",
+        "exit_code": 0
+      },
+      "api": {
+        "state": "running",
+        "health": "healthy",
+        "exit_code": 0
+      },
+      "beat": {
+        "state": "running",
+        "health": "healthy",
+        "exit_code": 0
+      },
+      "postgres": {
+        "state": "running",
+        "health": "healthy",
+        "exit_code": 0
+      },
+      "redis": {
+        "state": "running",
+        "health": "healthy",
+        "exit_code": 0
+      },
+      "web": {
+        "state": "running",
+        "health": "healthy",
+        "exit_code": 0
+      },
+      "worker": {
+        "state": "running",
+        "health": "healthy",
+        "exit_code": 0
+      }
+    },
+    "persistence_after_restart": {
+      "investigations_count": 3,
+      "audit_chain_status": "VERIFIED",
+      "audit_events": 11,
+      "kill_job_status": "COMPLETED",
+      "broker_job_status": "COMPLETED"
+    }
+  }
+}

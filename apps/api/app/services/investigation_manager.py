@@ -1,98 +1,81 @@
-"""
-AEGIS - Background Investigation Job Manager
-Provides asynchronous execution, cancellation, and real-time stage progress polling.
-Strictly implements the 12 required AEGIS pipeline stages.
+"""AEGIS - Distributed Investigation Job Manager.
+
+Submits investigations durably into PostgreSQL (with an outbox record committed
+in the same transaction) and dispatches execution to Celery + Redis when active,
+or to a leased local worker runner when ``EXECUTION_BACKEND=local`` (or ``auto``
+with no Redis broker available in lightweight single-node dev).
+
+PostgreSQL remains the authoritative job state store in all modes.
 """
 from __future__ import annotations
+
 import asyncio
-import time
-import uuid
 from datetime import datetime, timezone
-from typing import Any, Callable, Dict, List, Optional
-import pandas as pd
-from app.services.pipeline_orchestrator import pipeline_orchestrator
-from ml.pipeline_stages import PIPELINE_STAGES, validate_stage_order
+from typing import Any, Dict, List, Optional
+import uuid
 
+from app.core.config import settings
+from app.db.database import AsyncSessionLocal
+from app.services.job_store import (
+    TERMINAL_STATUSES,
+    create_job_with_outbox,
+    dispatch_pending_outbox,
+    list_job_records,
+    load_job_record,
+    mark_cancelled,
+    persist_job_snapshot,
+    queue_diagnostics,
+    record_to_dict,
+    recover_interrupted_jobs,
+)
+from app.worker.celery_app import celery_app, check_redis_broker
+from app.worker.tasks import _enqueue_celery_task, execute_claimed_job
+from ml.pipeline_stages import PIPELINE_STAGES
 
-# Canonical stage definitions live in config/pipeline_stages.json.
 STAGE_DEFINITIONS = PIPELINE_STAGES
 
 
+def _build_initial_stages() -> List[Dict[str, Any]]:
+    return [
+        {
+            "stage": s["stage"],
+            "label": s["label"],
+            "status": "PENDING",
+            "started_at": None,
+            "completed_at": None,
+            "duration_ms": None,
+            "input_count": None,
+            "output_count": None,
+            "error": None,
+        }
+        for s in STAGE_DEFINITIONS
+    ]
+
+
 class InvestigationJob:
+    """In-memory handle used by local dev/unit tests while DB stays authoritative."""
+
     def __init__(self, case_id: str, account_id: str, org_id: Any):
         self.job_id = str(uuid.uuid4())
         self.case_id = case_id
         self.account_id = account_id
         self.org_id = org_id
-        self.status = "PENDING"  # PENDING, RUNNING, COMPLETED, FAILED, CANCELLED
+        self.status = "PENDING"
         self.current_stage = "DATA_INGESTION"
         self.current_stage_label = "Initializing investigation pipeline..."
         self.started_at = datetime.now(timezone.utc).isoformat()
         self.completed_at: Optional[str] = None
         self.elapsed_ms: float = 0.0
-        self.start_monotonic = time.monotonic()
-        self.stages: List[Dict[str, Any]] = [
-            {
-                "stage": s["stage"],
-                "label": s["label"],
-                "status": "PENDING",
-                "started_at": None,
-                "completed_at": None,
-                "duration_ms": None,
-                "input_count": None,
-                "output_count": None,
-                "error": None,
-            }
-            for s in STAGE_DEFINITIONS
-        ]
+        self.stages: List[Dict[str, Any]] = _build_initial_stages()
         self.result: Optional[Dict[str, Any]] = None
         self.error: Optional[str] = None
         self.failed_stage: Optional[str] = None
+        self.execution_backend: str = "local"
         self.is_cancelled: bool = False
+        self.persistence_error: Optional[str] = None
         self._task: Optional[asyncio.Task] = None
 
-    def _start_stage(self, stage_name: str, label: str):
-        self.current_stage = stage_name
-        self.current_stage_label = label
-        now_iso = datetime.now(timezone.utc).isoformat()
-        for s in self.stages:
-            if s["stage"] == stage_name:
-                s["status"] = "RUNNING"
-                s["started_at"] = now_iso
-                break
-
-    def _complete_stage(
-        self,
-        stage_name: str,
-        duration_ms: float,
-        input_count: Optional[int] = None,
-        output_count: Optional[int] = None,
-    ):
-        now_iso = datetime.now(timezone.utc).isoformat()
-        for s in self.stages:
-            if s["stage"] == stage_name:
-                s["status"] = "COMPLETED"
-                s["completed_at"] = now_iso
-                s["duration_ms"] = duration_ms
-                if input_count is not None:
-                    s["input_count"] = input_count
-                if output_count is not None:
-                    s["output_count"] = output_count
-                break
-
-    def _fail_stage(self, stage_name: str, error_msg: str):
-        self.failed_stage = stage_name
-        now_iso = datetime.now(timezone.utc).isoformat()
-        for s in self.stages:
-            if s["stage"] == stage_name:
-                s["status"] = "FAILED"
-                s["completed_at"] = now_iso
-                s["error"] = error_msg
-                break
-
     def to_dict(self) -> Dict[str, Any]:
-        now_mono = time.monotonic()
-        elapsed = round((now_mono - self.start_monotonic) * 1000, 1) if self.status in ["RUNNING", "PENDING"] else self.elapsed_ms
         return {
             "job_id": self.job_id,
             "case_id": self.case_id,
@@ -102,141 +85,105 @@ class InvestigationJob:
             "current_stage_label": self.current_stage_label,
             "started_at": self.started_at,
             "completed_at": self.completed_at,
-            "elapsed_ms": elapsed,
+            "elapsed_ms": self.elapsed_ms,
             "stages": self.stages,
             "error": self.error,
             "failed_stage": self.failed_stage,
             "result": self.result,
+            "live": self.status not in TERMINAL_STATUSES,
+            "source": "database" if self.execution_backend == "celery" else "memory",
+            "execution_backend": self.execution_backend,
+            "recovered": False,
+            "persistence_error": self.persistence_error,
         }
 
-    async def execute(self):
-        self.status = "RUNNING"
-        self.start_monotonic = time.monotonic()
 
-        try:
-            # Stage 1: DATA_INGESTION
-            if self.is_cancelled:
-                self.status = "CANCELLED"
-                return
+class PersistedJobView:
+    """Read-only view backed directly by ``investigation_jobs``."""
 
-            self._start_stage("DATA_INGESTION", "Ingesting transaction data from database...")
-            t0 = time.monotonic()
-            
-            from app.db.database import AsyncSessionLocal
-            from app.models.transaction import Transaction
-            from sqlalchemy import select
-            
-            async with AsyncSessionLocal() as db:
-                txs_res = await db.execute(
-                    select(Transaction)
-                    .where(Transaction.org_id == self.org_id)
-                    .limit(2000)
-                )
-                txs = txs_res.scalars().all()
-                df = pd.DataFrame([
-                    {
-                        "transaction_id": t.transaction_id,
-                        "sender_account_id": t.sender_account_id,
-                        "receiver_account_id": t.receiver_account_id,
-                        "amount": float(t.amount),
-                        "currency": t.currency,
-                        "transaction_type": t.transaction_type,
-                        "timestamp": t.timestamp.isoformat() if t.timestamp else "",
-                    }
-                    for t in txs
-                ])
+    def __init__(self, record):
+        self._record = record
+        self.job_id = record.job_id
+        self.org_id = record.org_id
+        self.case_id = record.case_id
+        self.account_id = record.account_id
+        self.status = record.status
 
-            dur_ingest = round((time.monotonic() - t0) * 1000, 2)
-            self._complete_stage("DATA_INGESTION", dur_ingest, input_count=len(df), output_count=len(df))
-
-            if self.is_cancelled:
-                self.status = "CANCELLED"
-                return
-
-            # Live progress callback forwarded from pipeline_orchestrator
-            def stage_callback(stage_name: str, status: str, meta: Dict[str, Any]):
-                if status == "RUNNING":
-                    self._start_stage(stage_name, meta.get("label", f"Running {stage_name}..."))
-                elif status == "COMPLETED":
-                    self._complete_stage(
-                        stage_name,
-                        meta.get("duration_ms", 0.0),
-                        input_count=meta.get("input_count"),
-                        output_count=meta.get("output_count"),
-                    )
-                elif status == "FAILED":
-                    self._fail_stage(stage_name, meta.get("error", "Stage execution failed"))
-
-            # Execute ML & Detection Pipeline
-            result = await asyncio.to_thread(
-                pipeline_orchestrator.run_account_investigation,
-                self.account_id,
-                df,
-                progress_callback=stage_callback,
-                cancellation_check=lambda: self.is_cancelled,
-            )
-
-            if self.is_cancelled:
-                self.status = "CANCELLED"
-                return
-
-            # Stage 12: FINAL_DOSSIER packaging
-            self._start_stage("FINAL_DOSSIER", "Packaging final compliance audit dossier...")
-            t0 = time.monotonic()
-            result["case_id"] = self.case_id
-            result["job_id"] = self.job_id
-
-            # Incorporate DATA_INGESTION into pipeline_trace
-            ingest_meta = {
-                "stage": "DATA_INGESTION",
-                "status": "COMPLETED",
-                "duration_ms": dur_ingest,
-                "input_count": len(df),
-                "output_count": len(df),
-                "error": None,
-            }
-            # Reorder trace to include all 12 stages in standard order
-            final_trace = [ingest_meta] + result.get("pipeline_trace", [])
-            dur_dossier = round((time.monotonic() - t0) * 1000, 2)
-            dossier_meta = {
-                "stage": "FINAL_DOSSIER",
-                "status": "COMPLETED",
-                "duration_ms": dur_dossier,
-                "input_count": 1,
-                "output_count": 1,
-                "error": None,
-            }
-            final_trace.append(dossier_meta)
-            validate_stage_order([stage["stage"] for stage in final_trace])
-            self._complete_stage("FINAL_DOSSIER", dur_dossier, input_count=1, output_count=1)
-
-            result["pipeline_trace"] = final_trace
-            dur_total = round((time.monotonic() - self.start_monotonic) * 1000, 2)
-            result["total_execution_ms"] = dur_total
-
-            self.status = "COMPLETED"
-            self.completed_at = datetime.now(timezone.utc).isoformat()
-            self.elapsed_ms = dur_total
-            self.result = result
-
-        except asyncio.CancelledError:
-            self.status = "CANCELLED"
-            self.error = "Investigation was cancelled by investigator."
-            self.completed_at = datetime.now(timezone.utc).isoformat()
-            self.elapsed_ms = round((time.monotonic() - self.start_monotonic) * 1000, 1)
-        except Exception as e:
-            self.status = "FAILED"
-            self.error = str(e)
-            if not self.failed_stage:
-                self.failed_stage = self.current_stage
-            self._fail_stage(self.failed_stage, str(e))
-            self.completed_at = datetime.now(timezone.utc).isoformat()
-            self.elapsed_ms = round((time.monotonic() - self.start_monotonic) * 1000, 1)
+    def to_dict(self) -> Dict[str, Any]:
+        return record_to_dict(self._record)
 
 
 class InvestigationJobManager:
     def __init__(self):
-        self._jobs: Dict[str, InvestigationJob] = {}
+        self._local_tasks: Dict[str, asyncio.Task] = {}
+
+    def resolve_execution_backend(self) -> tuple[str, dict[str, Any]]:
+        mode = (settings.EXECUTION_BACKEND or "auto").strip().lower()
+        if mode == "local":
+            return "local", {"mode": "local", "reason": "Configured EXECUTION_BACKEND=local"}
+        broker = check_redis_broker()
+        if mode == "celery":
+            return "celery", {"mode": "celery", "broker": broker}
+        # Auto: only route to Celery when Redis broker responds cleanly.
+        if broker.get("status") == "CONNECTED":
+            return "celery", {"mode": "celery", "broker": broker}
+        return "local", {
+            "mode": "local",
+            "reason": "Redis broker unavailable in auto mode; using leased local worker.",
+            "broker": broker,
+        }
+
+    async def submit_job(
+        self,
+        *,
+        db,
+        case_id: str,
+        account_id: str,
+        org_id: Any,
+        idempotency_key: str | None = None,
+        correlation_id: str | None = None,
+    ) -> dict[str, Any]:
+        """Persist job + outbox atomically inside caller DB transaction and dispatch."""
+        backend, _info = self.resolve_execution_backend()
+        job_id = str(uuid.uuid4())
+        stages = _build_initial_stages()
+
+        record, created = await create_job_with_outbox(
+            db,
+            job_id=job_id,
+            org_id=org_id,
+            case_id=case_id,
+            account_id=account_id,
+            stages=stages,
+            execution_backend=backend,
+            idempotency_key=idempotency_key,
+            correlation_id=correlation_id,
+        )
+        await db.commit()
+        await db.refresh(record)
+
+        if created:
+            if backend == "celery":
+                # Best-effort immediate flush; if broker is down, outbox retains PENDING.
+                await dispatch_pending_outbox(_enqueue_celery_task)
+                refreshed = await load_job_record(record.job_id)
+                if refreshed is not None:
+                    record = refreshed
+            else:
+                task = asyncio.create_task(self._run_local_with_retries(record.job_id))
+                self._local_tasks[record.job_id] = task
+        return record_to_dict(record)
+
+    async def _run_local_with_retries(self, job_id: str) -> None:
+        try:
+            while True:
+                outcome = await execute_claimed_job(job_id)
+                if outcome.get("outcome") != "RETRY_SCHEDULED":
+                    break
+                delay = float(outcome.get("retry_delay_seconds") or 1.0)
+                await asyncio.sleep(min(delay, 30.0))
+        finally:
+            self._local_tasks.pop(job_id, None)
 
     def create_and_start_job(
         self,
@@ -244,26 +191,52 @@ class InvestigationJobManager:
         account_id: str,
         org_id: Any,
     ) -> InvestigationJob:
+        """Backward-compatible helper persisting before spawning local leased worker."""
         job = InvestigationJob(case_id, account_id, org_id)
-        self._jobs[job.job_id] = job
-        # Launch non-blocking background task
-        task = asyncio.create_task(job.execute())
-        job._task = task
+
+        async def _boot() -> None:
+            async with AsyncSessionLocal() as db:
+                await persist_job_snapshot(db, job.to_dict(), org_id)
+                await db.commit()
+            await self._run_local_with_retries(job.job_id)
+
+        job._task = asyncio.create_task(_boot())
+        self._local_tasks[job.job_id] = job._task
         return job
 
-    def get_job(self, job_id: str) -> Optional[InvestigationJob]:
-        return self._jobs.get(job_id)
+    async def get_job(self, job_id: str):
+        record = await load_job_record(job_id)
+        return PersistedJobView(record) if record is not None else None
 
-    def cancel_job(self, job_id: str) -> bool:
-        job = self._jobs.get(job_id)
-        if not job:
+    async def list_jobs(self, org_id: Any, *, limit: int = 25, status: str | None = None) -> list[dict[str, Any]]:
+        rows = await list_job_records(org_id, limit=limit, status=status)
+        return [record_to_dict(r) for r in rows]
+
+    async def cancel_job(self, job_id: str) -> bool:
+        record = await load_job_record(job_id)
+        if record is None:
             return False
-        job.is_cancelled = True
-        if job._task and not job._task.done():
-            job._task.cancel()
-        job.status = "CANCELLED"
-        job.error = "Investigation cancelled by user."
-        return True
+        local_task = self._local_tasks.get(job_id)
+        if local_task and not local_task.done():
+            local_task.cancel()
+        if record.celery_task_id and record.execution_backend == "celery":
+            try:
+                celery_app.control.revoke(record.celery_task_id, terminate=False)
+            except Exception:  # noqa: BLE001 - cooperative DB flag still enforces cancel
+                pass
+        return await mark_cancelled(job_id, "Investigation cancelled by investigator.")
+
+    async def recover_interrupted_jobs(self) -> Dict[str, Any]:
+        return await recover_interrupted_jobs()
+
+    async def diagnostics(self) -> Dict[str, Any]:
+        backend, info = self.resolve_execution_backend()
+        q = await queue_diagnostics()
+        return {
+            "active_backend": backend,
+            "broker_probe": info.get("broker") or check_redis_broker(),
+            **q,
+        }
 
 
 investigation_manager = InvestigationJobManager()

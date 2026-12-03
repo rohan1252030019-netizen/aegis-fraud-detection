@@ -11,7 +11,7 @@ from __future__ import annotations
 import csv
 import io
 import re
-from typing import Any, Optional, Sequence
+from typing import Any, Optional
 import pandas as pd
 
 
