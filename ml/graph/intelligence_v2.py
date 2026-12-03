@@ -19,6 +19,7 @@ from typing import Any, Optional
 import networkx as nx
 import pandas as pd
 
+from ml.features.p0_signals import P0Config
 from ml.fusion.evidence import EvidenceItem, EvidenceSeverity, EvidenceSourceType
 from ml.graph.engine import FinancialGraphEngine, GraphContext
 
@@ -85,8 +86,13 @@ class GraphIntelligenceV2:
     def __init__(self):
         self._builder = FinancialGraphEngine()
 
-    def build_context(self, df: pd.DataFrame) -> dict[str, Any]:
-        ctx = self._builder.build_context(df)
+    def build_context(
+        self,
+        df: pd.DataFrame,
+        *,
+        p0_config: Optional[P0Config] = None,
+    ) -> dict[str, Any]:
+        ctx = self._builder.build_context(df, p0_config=p0_config)
         G = ctx.graph
         try:
             pagerank = nx.pagerank(G, alpha=0.85, max_iter=50) if G.number_of_nodes() > 0 else {}
@@ -100,6 +106,7 @@ class GraphIntelligenceV2:
             "graph_context": ctx,
             "pagerank": pagerank,
             "clustering": clustering,
+            "p0_config": p0_config,
         }
 
     def analyze_account(
@@ -107,12 +114,15 @@ class GraphIntelligenceV2:
         account_id: str,
         df: Optional[pd.DataFrame] = None,
         v2_context: Optional[dict[str, Any]] = None,
+        *,
+        p0_config: Optional[P0Config] = None,
     ) -> GraphIntelligenceV2Result:
         if v2_context is None:
             if df is None or df.empty:
                 return GraphIntelligenceV2Result(account_id=account_id)
-            v2_context = self.build_context(df)
+            v2_context = self.build_context(df, p0_config=p0_config)
 
+        cfg = p0_config or v2_context.get("p0_config") or P0Config()
         ctx: GraphContext = v2_context["graph_context"]
         G = ctx.graph
         if not G.has_node(account_id):
@@ -133,11 +143,10 @@ class GraphIntelligenceV2:
         mutual_cp = senders.intersection(receivers)
         reciprocity = float(len(mutual_cp) / len(all_cp)) if all_cp else 0.0
 
-        # Identify whether graph topology is rich enough to be diagnostic
-        topology_informative = (in_deg + out_deg) >= 3
-
         in_txs = sum(int(d.get("count", 0)) for _, _, d in in_edges)
         out_txs = sum(int(d.get("count", 0)) for _, _, d in out_edges)
+        # Identify whether graph topology AND tx volume are sufficient (cold-start: tx_count < cold_start_min_tx)
+        topology_informative = (in_txs + out_txs) >= cfg.cold_start_min_tx and (in_deg + out_deg) >= 3
         in_repeat_ratio = 1.0 - (in_deg / in_txs) if in_txs > 0 else 0.0
         out_repeat_ratio = 1.0 - (out_deg / out_txs) if out_txs > 0 else 0.0
 
@@ -260,6 +269,29 @@ class GraphIntelligenceV2:
                 score_contribution=pts,
                 rule_or_model="GraphIntelligenceV2_DeviceCluster",
                 description=f"Device shared with {len(shared_dev)} other accounts in cluster.",
+            ))
+
+        # 4. Shared IP farm (1h time-windowed public IPs, skipping private/CGNAT & NAT allowlist)
+        ip_accs, ip_devs = ctx.shared_ip_accounts.get(account_id, (0, 0))
+        if ip_accs >= cfg.shared_ip_min_accounts:
+            pts = min(35.0, 15.0 + 5.0 * ip_accs)
+            risk += pts
+            detected.append({
+                "pattern": "SHARED_IP_FARM",
+                "description": f"Non-allowlisted public IP shared across {ip_accs} accounts within 1h (distinct devices={ip_devs}).",
+                "severity": 0.78,
+            })
+            evidence.append(EvidenceItem(
+                source_type=EvidenceSourceType.GRAPH_TOPOLOGY,
+                source_record=account_id,
+                entity_id=account_id,
+                feature="shared_ip_accounts_1h",
+                observed_value=ip_accs,
+                expected_value=f"< {cfg.shared_ip_min_accounts} accounts per non-allowlisted public IP / 1h",
+                severity=EvidenceSeverity.HIGH,
+                score_contribution=pts,
+                rule_or_model="GraphIntelligenceV2_SharedIPFarm",
+                description=f"Public IP shared across {ip_accs} accounts in 1h window (distinct devices={ip_devs}).",
             ))
 
         final_risk = min(100.0, round(risk, 1))

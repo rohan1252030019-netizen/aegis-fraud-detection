@@ -38,6 +38,7 @@ from ml.fusion.engine import EvidenceFusionEngine
 from ml.fusion.engine_v2 import EvidenceFusionV2, LayerEvidenceInput
 from ml.fusion.evidence import EvidenceItem
 from ml.explainability.engine import SHAPExplainabilityEngine
+from ml.features.p0_signals import P0Config
 from ml.graph.intelligence_v2 import GraphIntelligenceV2
 from ml.supervised.champion import ChampionDetector
 from ml.verification.engine import FormalVerificationEngine
@@ -85,6 +86,29 @@ class AegisPipelineOrchestrator:
         self.verifier = FormalVerificationEngine()
         self.threat_memory = ThreatMemoryStore()
         self.ollama_client = OllamaIntelligenceClient()
+
+    @staticmethod
+    def _build_p0_config() -> P0Config:
+        try:
+            from app.core.config import settings
+            allowlist = getattr(settings, "SHARED_IP_ALLOWLIST", []) or []
+            balance_is_pre = bool(getattr(settings, "BALANCE_IS_PRE_TX", True))
+            bal_sem = str(getattr(settings, "ACCOUNT_BALANCE_SEMANTICS", "PRE_TX" if balance_is_pre else "POST_TX"))
+            if not balance_is_pre and bal_sem == "PRE_TX":
+                bal_sem = "POST_TX"
+            return P0Config(
+                cold_start_min_tx=int(getattr(settings, "COLD_START_MIN_TX", 3)),
+                balance_semantics=bal_sem,
+                geo_max_speed_kmh=float(getattr(settings, "GEO_MAX_SPEED_KMH", 900.0)),
+                shared_ip_window_sec=float(getattr(settings, "SHARED_IP_WINDOW_SECONDS", 3600.0)),
+                shared_ip_min_accounts=int(getattr(settings, "SHARED_IP_MIN_ACCOUNTS", 3)),
+                shared_ip_allowlist=frozenset(str(x).strip() for x in allowlist if str(x).strip()),
+                shared_ip_skip_private_and_cgnat=bool(
+                    getattr(settings, "SHARED_IP_SKIP_PRIVATE_AND_CGNAT", True)
+                ),
+            )
+        except Exception:
+            return P0Config()
 
     def reload_active_models(self) -> dict[str, Any]:
         """Hot-reload active model artifacts in-place and verify integrity."""
@@ -155,8 +179,12 @@ class AegisPipelineOrchestrator:
         clean_df, quality_report = self.preprocessor.process(df)
         preprocessing_ms = round((time.monotonic() - t0) * 1000, 2)
 
+        p0_cfg = self._build_p0_config()
         t0 = time.monotonic()
-        graph_context = self.graph_engine.build_context(clean_df)
+        if isinstance(self.graph_engine, FinancialGraphEngine):
+            graph_context = self.graph_engine.build_context(clean_df, p0_config=p0_cfg)
+        else:
+            graph_context = self.graph_engine.build_context(clean_df)
         graph_build_ms = round((time.monotonic() - t0) * 1000, 2)
 
         t0 = time.monotonic()
@@ -240,13 +268,18 @@ class AegisPipelineOrchestrator:
         trace.append(prep_meta)
         _notify("PREPROCESSING", "COMPLETED", prep_meta)
 
-        # Step 2: Temporal Analysis (Rules: velocity, burst, passthrough, structuring)
+        # Step 2: Temporal Analysis (Rules: velocity, burst, passthrough, structuring + P0)
         _check_cancel()
+        p0_cfg = self._build_p0_config()
         acc_txs_count = len(clean_df[(clean_df["sender_account_id"] == account_id) | (clean_df["receiver_account_id"] == account_id)])
         _notify("TEMPORAL_ANALYSIS", "RUNNING", {"label": "Running Temporal Velocity & Burst Analysis...", "input_count": acc_txs_count})
         t0 = time.monotonic()
         t_start_iso = datetime.now(timezone.utc).isoformat()
-        rule_score, detected_patterns, evidence_list = self.temporal_engine.analyze_rules(account_id, clean_df)
+        rule_score, detected_patterns, evidence_list = self.temporal_engine.analyze_rules(
+            account_id,
+            clean_df,
+            p0_config=p0_cfg,
+        )
         dur_temp = round((time.monotonic() - t0) * 1000, 2)
         t_end_iso = datetime.now(timezone.utc).isoformat()
         temp_meta = {
@@ -271,7 +304,14 @@ class AegisPipelineOrchestrator:
         t_start_iso = datetime.now(timezone.utc).isoformat()
         trans_result = self.temporal_engine.transformer_engine.predict_account(account_id, clean_df)
         t_score = trans_result["temporal_transformer_score"]
-        temp_evidence = self.temporal_engine.blend_results(account_id, rule_score, detected_patterns, evidence_list, t_score)
+        temp_evidence = self.temporal_engine.blend_results(
+            account_id,
+            rule_score,
+            detected_patterns,
+            evidence_list,
+            t_score,
+            informative=acc_txs_count >= p0_cfg.cold_start_min_tx,
+        )
         dur_trans = round((time.monotonic() - t0) * 1000, 2)
         t_end_iso = datetime.now(timezone.utc).isoformat()
         trans_meta = {
@@ -322,11 +362,19 @@ class AegisPipelineOrchestrator:
         _notify("GRAPH_CORRELATION", "RUNNING", {"label": "Running Graph Correlation & Topology Analysis...", "input_count": len(clean_df)})
         t0 = time.monotonic()
         t_start_iso = datetime.now(timezone.utc).isoformat()
-        graph_evidence = self.graph_engine.analyze_account(
-            account_id,
-            clean_df,
-            context=context.graph_context if context is not None else None,
-        )
+        if isinstance(self.graph_engine, FinancialGraphEngine):
+            graph_evidence = self.graph_engine.analyze_account(
+                account_id,
+                clean_df,
+                context=context.graph_context if context is not None else None,
+                p0_config=p0_cfg,
+            )
+        else:
+            graph_evidence = self.graph_engine.analyze_account(
+                account_id,
+                clean_df,
+                context=context.graph_context if context is not None else None,
+            )
         dur_graph = round((time.monotonic() - t0) * 1000, 2)
         t_end_iso = datetime.now(timezone.utc).isoformat()
         graph_meta = {
@@ -548,7 +596,7 @@ class AegisPipelineOrchestrator:
 
         # Intelligence Engine V2 (Supervised Champion + GraphV2 + Missing-Evidence-Aware Fusion)
         champ_pred = self.champion_detector.predict_account(account_id, clean_df)
-        g2_res = self.graph_v2.analyze_account(account_id, clean_df)
+        g2_res = self.graph_v2.analyze_account(account_id, clean_df, p0_config=p0_cfg)
         primary_layer = LayerEvidenceInput(
             layer_name="champion_supervised_v2",
             score=champ_pred.risk_score,
@@ -571,8 +619,8 @@ class AegisPipelineOrchestrator:
                 layer_name="temporal_rules",
                 score=temp_evidence.temporal_score,
                 available=True,
-                informative=acc_txs_count >= 2,
-                confidence=0.80 if acc_txs_count >= 2 else 0.40,
+                informative=acc_txs_count >= p0_cfg.cold_start_min_tx,
+                confidence=0.80 if acc_txs_count >= p0_cfg.cold_start_min_tx else 0.40,
             ),
             LayerEvidenceInput(
                 layer_name="behavioral_iforest",

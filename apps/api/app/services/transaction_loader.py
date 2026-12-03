@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.models.transaction import Transaction
+from ml.features.p0_signals import OPTIONAL_TELEMETRY_COLUMNS
 
 
 def _rows_to_frame(rows: list[Transaction]) -> pd.DataFrame:
@@ -29,22 +30,26 @@ def _rows_to_frame(rows: list[Transaction]) -> pd.DataFrame:
                 "currency",
                 "transaction_type",
                 "timestamp",
+                *OPTIONAL_TELEMETRY_COLUMNS,
             ]
         )
-    return pd.DataFrame(
-        [
-            {
-                "transaction_id": t.transaction_id,
-                "sender_account_id": t.sender_account_id,
-                "receiver_account_id": t.receiver_account_id,
-                "amount": float(t.amount),
-                "currency": t.currency,
-                "transaction_type": t.transaction_type,
-                "timestamp": t.timestamp.isoformat() if t.timestamp else "",
-            }
-            for t in rows
-        ]
-    )
+    records = []
+    for t in rows:
+        meta = t.metadata_json if isinstance(t.metadata_json, dict) else {}
+        rec: dict[str, Any] = {
+            "transaction_id": t.transaction_id,
+            "sender_account_id": t.sender_account_id,
+            "receiver_account_id": t.receiver_account_id,
+            "amount": float(t.amount),
+            "currency": t.currency,
+            "transaction_type": t.transaction_type,
+            "timestamp": t.timestamp.isoformat() if t.timestamp else "",
+        }
+        for col in OPTIONAL_TELEMETRY_COLUMNS:
+            if col in meta:
+                rec[col] = meta[col]
+        records.append(rec)
+    return pd.DataFrame(records)
 
 
 async def load_account_subgraph_transactions(

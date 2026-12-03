@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from typing import Any, Optional
 import networkx as nx
 import pandas as pd
+from ml.features.p0_signals import P0Config, build_shared_ip_context
 from ml.fusion.evidence import EvidenceItem, EvidenceSourceType, EvidenceSeverity
 
 
@@ -38,6 +39,7 @@ class GraphContext:
     graph: nx.DiGraph
     account_devices: dict[str, set[str]] = field(default_factory=dict)
     device_accounts: dict[str, set[str]] = field(default_factory=dict)
+    shared_ip_accounts: dict[str, tuple[int, int]] = field(default_factory=dict)
     max_edge_transactions: int = DEFAULT_MAX_EDGE_TRANSACTIONS
 
     def account_features(self, account_id: str) -> dict[str, Any]:
@@ -155,6 +157,7 @@ class FinancialGraphEngine:
         self,
         df: pd.DataFrame,
         max_edge_transactions: int = DEFAULT_MAX_EDGE_TRANSACTIONS,
+        p0_config: P0Config | None = None,
     ) -> GraphContext:
         """Build an independent graph and identifier index once for a batch."""
         graph = self._build_graph(df, max_edge_transactions)
@@ -164,15 +167,17 @@ class FinancialGraphEngine:
             subset = df[["sender_account_id", "device_id"]].dropna()
             for account, device in subset.itertuples(index=False):
                 account = str(account)
-                device = str(device)
-                if not device:
+                device = str(device).strip()
+                if not device or device.lower() in {"nan", "none", "null", "unknown"}:
                     continue
                 account_devices.setdefault(account, set()).add(device)
                 device_accounts.setdefault(device, set()).add(account)
+        shared_ip_accounts = build_shared_ip_context(df, cfg=p0_config) if df is not None and not df.empty else {}
         return GraphContext(
             graph=graph,
             account_devices=account_devices,
             device_accounts=device_accounts,
+            shared_ip_accounts=shared_ip_accounts,
             max_edge_transactions=max_edge_transactions,
         )
 
@@ -181,15 +186,18 @@ class FinancialGraphEngine:
         account_id: str,
         df: Optional[pd.DataFrame] = None,
         context: Optional[GraphContext] = None,
+        p0_config: Optional[P0Config] = None,
     ) -> GraphEvidence:
         if context is None:
             if df is not None:
                 self.build_graph(df)
             graph = self.G
             shared_dev_accs = self._shared_device_accounts_from_df(account_id, df)
+            shared_ip_map = build_shared_ip_context(df, cfg=p0_config) if df is not None and not df.empty else {}
         else:
             graph = context.graph
             shared_dev_accs = self._shared_device_accounts_from_context(account_id, context)
+            shared_ip_map = context.shared_ip_accounts
 
         if not graph.has_node(account_id):
             return GraphEvidence(account_id=account_id)
@@ -344,6 +352,28 @@ class FinancialGraphEngine:
                 score_contribution=30.0,
                 rule_or_model="GraphEngine_DeviceFingerprint_v1.0",
                 description=f"Hardware collision: Account shares device with {len(shared_dev_accs)} other accounts: {list(shared_dev_accs)[:3]}.",
+            ))
+
+        # Pattern 6 (F16): Time-Windowed Shared IP Farm (excludes CGNAT/private & NAT allowlist)
+        ip_accs, ip_devs = shared_ip_map.get(account_id, (0, 0))
+        if ip_accs >= (p0_config.shared_ip_min_accounts if p0_config else 3):
+            detected.append({
+                "pattern": "SHARED_IP_FARM",
+                "description": f"Public non-allowlisted IP shared across {ip_accs} accounts within 1h window (distinct devices={ip_devs})",
+                "severity": 0.80,
+            })
+            risk_score += 30.0
+            evidence_items.append(EvidenceItem(
+                source_type=EvidenceSourceType.GRAPH_TOPOLOGY,
+                source_record=account_id,
+                entity_id=account_id,
+                feature="shared_ip_accounts_1h",
+                observed_value={"accounts": ip_accs, "distinct_devices": ip_devs},
+                expected_value="< 3 accounts per non-allowlisted public IP / 1h",
+                severity=EvidenceSeverity.HIGH,
+                score_contribution=30.0,
+                rule_or_model="GraphEngine_SharedIP_v1.0",
+                description=f"Coordinated IP cluster: {ip_accs} accounts routed through shared public IP within 1h.",
             ))
 
         final_risk = min(100.0, round(risk_score, 1))

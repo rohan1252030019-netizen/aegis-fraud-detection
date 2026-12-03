@@ -184,3 +184,26 @@ def robust_read_csv(
         dtype=dtype,
     )
     return df
+
+
+_FORMULA_PREFIX_RE = re.compile(r"^[=+\-@\t\r]")
+
+
+def sanitize_csv_cell(value: Any, *, quote: bool = False) -> str:
+    """Neutralize spreadsheet formula-injection prefixes (`=`, `+`, `-`, `@`, `\\t`, `\\r`).
+
+    Matches ``apps/web/src/lib/sanitize.ts`` (`sanitizeCsvCell`) so CSV exports or
+    rendered summaries cannot trigger Excel/Calc formula execution (e.g. `=cmd|'/C calc'!A0`).
+    """
+    if value is None:
+        raw = ""
+    else:
+        try:
+            raw = "" if pd.isna(value) else str(value)
+        except Exception:
+            raw = str(value)
+    safe = f"'{raw}" if _FORMULA_PREFIX_RE.match(raw) else raw
+    if quote:
+        escaped = safe.replace('"', '""')
+        return f'"{escaped}"'
+    return safe

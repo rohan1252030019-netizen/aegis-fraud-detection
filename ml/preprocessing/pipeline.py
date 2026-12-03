@@ -252,7 +252,8 @@ class DataQualityPipeline:
             df["channel"] = df["channel"].fillna("ONLINE").astype(str).str.upper().str.strip()
 
         if "account_balance" in df.columns:
-            df["account_balance"] = pd.to_numeric(df["account_balance"], errors="coerce").fillna(0.0)
+            # Preserve NaN for missing balance telemetry rather than coercing into false 0.0
+            df["account_balance"] = pd.to_numeric(df["account_balance"], errors="coerce")
 
         # 8. Sort chronologically
         if "timestamp" in df.columns:
