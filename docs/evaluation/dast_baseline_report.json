@@ -1,0 +1,44 @@
+{
+  "generated_at": "2026-12-03T18:27:53.675553+00:00",
+  "scanner": "AEGIS Authorized HTTP Security Baseline Probe (OWASP ZAP not installed due to host disk budget)",
+  "passed": 7,
+  "failed": 0,
+  "total": 7,
+  "checks": [
+    {
+      "check": "security_headers_and_api_csp",
+      "status": "PASS",
+      "detail": "csp=\"default-src 'none'; frame-ancestors 'none'; base-uri 'none'\""
+    },
+    {
+      "check": "cors_untrusted_origin_blocked",
+      "status": "PASS",
+      "detail": "acao=None"
+    },
+    {
+      "check": "trace_method_rejected",
+      "status": "PASS",
+      "detail": "status=405"
+    },
+    {
+      "check": "jwt_alg_none_and_anon_denied",
+      "status": "PASS",
+      "detail": "alg_none=401, anon=401"
+    },
+    {
+      "check": "traversal_and_sqli_probes_safe",
+      "status": "PASS",
+      "detail": "trav=404, sqli=401"
+    },
+    {
+      "check": "malformed_json_handled",
+      "status": "PASS",
+      "detail": "status=422"
+    },
+    {
+      "check": "oversized_payload_413_with_cors",
+      "status": "PASS",
+      "detail": "status='HTTP/1.1 413 Content Too Large', cors=True"
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "aegis-api"
-version = "2.0.0-rc.1"
+version = "2.0.0"
 description = "AEGIS - Advanced Financial Fraud & Mule Detection Platform API"
 authors = ["AEGIS Team"]
 python = "^3.13"

@@ -63,10 +63,19 @@ def create_backup_bundle(
         dst_sql = bundle_dir / "postgres_dump.sql"
         if pg_dump_bin:
             subprocess.run([pg_dump_bin, clean_pg, "-f", str(dst_sql)], check=True)
-            manifest_files["postgres_dump.sql"] = {
-                "sha256": _sha256_file(dst_sql),
-                "bytes": dst_sql.stat().st_size,
-            }
+        elif shutil.which("wsl"):
+            proc = subprocess.run(
+                ["wsl", "-d", "Ubuntu-24.04", "-u", "postgres", "pg_dump", clean_pg],
+                capture_output=True,
+                check=True,
+            )
+            dst_sql.write_bytes(proc.stdout)
+        else:
+            raise RuntimeError("Neither pg_dump nor WSL PostgreSQL pg_dump is available for PostgreSQL backup.")
+        manifest_files["postgres_dump.sql"] = {
+            "sha256": _sha256_file(dst_sql),
+            "bytes": dst_sql.stat().st_size,
+        }
 
     for sub_name, src_dir in [
         ("models", models_dir or (ROOT / "ml" / "models")),
@@ -99,6 +108,7 @@ def verify_and_restore_bundle(
     *,
     bundle_dir: Path,
     restore_sqlite_path: Path | None = None,
+    restore_pg_url: str | None = None,
     restore_models_dir: Path | None = None,
     restore_anchors_dir: Path | None = None,
 ) -> dict:
@@ -124,6 +134,21 @@ def verify_and_restore_bundle(
         finally:
             dst_conn.close()
             src_conn.close()
+
+    if restore_pg_url and (bundle / "postgres_dump.sql").exists():
+        clean_pg = restore_pg_url.replace("postgresql+asyncpg://", "postgresql://")
+        sql_bytes = (bundle / "postgres_dump.sql").read_bytes()
+        psql_bin = shutil.which("psql")
+        if psql_bin:
+            subprocess.run([psql_bin, clean_pg, "-v", "ON_ERROR_STOP=1"], input=sql_bytes, check=True)
+        elif shutil.which("wsl"):
+            subprocess.run(
+                ["wsl", "-d", "Ubuntu-24.04", "-u", "postgres", "psql", clean_pg, "-v", "ON_ERROR_STOP=1"],
+                input=sql_bytes,
+                check=True,
+            )
+        else:
+            raise RuntimeError("Neither psql nor WSL psql is available for PostgreSQL restore.")
 
     if restore_models_dir and (bundle / "models").exists():
         shutil.copytree(bundle / "models", restore_models_dir, dirs_exist_ok=True)

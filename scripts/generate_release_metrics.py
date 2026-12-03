@@ -129,7 +129,7 @@ def _summarize_synthetic(iv2: dict[str, Any]) -> dict[str, Any]:
 
 def _render_markdown(summary: dict[str, Any]) -> str:
     lines: list[str] = [
-        "# AEGIS v2.0.0-rc.1 Machine-Generated Release Metrics Tables",
+        "# AEGIS v2.0.0 Machine-Generated Release Metrics Tables",
         "",
         "Generated directly from `ml/models/*.json` and `docs/evaluation/public_datasets.json` via `scripts/generate_release_metrics.py`.",
         "",

@@ -1,4 +1,4 @@
-# AEGIS v2.0.0-rc.1 Machine-Generated Release Metrics Tables
+# AEGIS v2.0.0 Machine-Generated Release Metrics Tables
 
 Generated directly from `ml/models/*.json` and `docs/evaluation/public_datasets.json` via `scripts/generate_release_metrics.py`.
 
@@ -118,8 +118,8 @@ Generated directly from `ml/models/*.json` and `docs/evaluation/public_datasets.
 
 | Artifact Path | Exists | SHA-256 |
 |---|---|---|
-| `ml/models/champion_model.joblib` | `True` | `da4b56148e4b7ff62ad8a9f5e045cfcf9a35d8133f0423afecbe9ce53223e9bc` |
-| `ml/models/champion_model_meta.json` | `True` | `d6aadfd935bcf91fc5842d70ecc610b21b2790e97bb2469f0522c032fab5934b` |
+| `ml/models/champion_model.joblib` | `True` | `1a854aea22a6fc6658275b96b2604fd460888c29bcf199e3c30e70e1f3f8827f` |
+| `ml/models/champion_model_meta.json` | `True` | `d08ff06a1b3608f9a1453ec38264e4ae6924303402effd1bb7a728a656273d5c` |
 | `ml/models/isolation_forest.joblib` | `True` | `4f090ee9721c648cf246dc6a9f1c68f343049a13c9df3fb1f08128caa00064cc` |
 | `ml/models/isolation_forest_meta.json` | `True` | `6a360662b08179d70024adf6efc8eef5755e0b7f3d043ca25731da716431d04c` |
 | `ml/models/temporal_transformer.pt` | `True` | `0d90243b67eafce51fc1dc9375a92699409c6b9674d644afc2e40f78207bd6e0` |

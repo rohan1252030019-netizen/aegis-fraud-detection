@@ -1,0 +1,91 @@
+{
+  "generated_at": "2026-12-03T19:10:41.209902+00:00",
+  "status": "PASS",
+  "duration_sec": 150.56,
+  "throughput_ops_per_sec": 0.27,
+  "uploads": {
+    "batches": 3,
+    "rows_uploaded": 180,
+    "errors": 0,
+    "p50_ms": 843.56,
+    "p95_ms": 1321.57,
+    "p99_ms": 1321.57
+  },
+  "concurrent_reads": {
+    "requests": 30,
+    "concurrency": 8,
+    "errors": 0,
+    "error_rate_pct": 0.0,
+    "p50_ms": 602.58,
+    "p95_ms": 772.93,
+    "p99_ms": 778.08
+  },
+  "celery_investigations_with_sigkill": {
+    "submitted": 8,
+    "completed": 8,
+    "incomplete_or_failed": 0,
+    "submit_p95_ms": 88.64,
+    "job_statuses": {
+      "5a8709ef-783c-4e50-8ced-2ceafa4a90da": "COMPLETED",
+      "15bac51a-316b-43c0-8053-3e05369765b6": "COMPLETED",
+      "a43fe563-4442-4ee5-a8a9-8dc9a7ea9006": "COMPLETED",
+      "a5de4840-5576-4275-87be-1b7bd7e591b3": "COMPLETED",
+      "6b916f2f-87cd-4c7f-b9e7-8b2998606017": "COMPLETED",
+      "667a6c01-dc6e-4fcf-80e5-8199a16571a5": "COMPLETED",
+      "10f29696-497f-466e-931b-c4c3d0eb9b30": "COMPLETED",
+      "64c7d08c-d386-4d19-a341-f48fa653641d": "COMPLETED"
+    }
+  },
+  "audit_chain_post_load": "VERIFIED",
+  "system_telemetry": {
+    "containers": [
+      {
+        "name": "aegis_web",
+        "cpu_perc": "0.00%",
+        "mem_usage": "53.33MiB / 7.612GiB",
+        "mem_perc": "0.68%",
+        "pids": "22"
+      },
+      {
+        "name": "aegis_worker",
+        "cpu_perc": "0.05%",
+        "mem_usage": "529.5MiB / 7.612GiB",
+        "mem_perc": "6.79%",
+        "pids": "8"
+      },
+      {
+        "name": "aegis_api",
+        "cpu_perc": "0.11%",
+        "mem_usage": "340.9MiB / 7.612GiB",
+        "mem_perc": "4.37%",
+        "pids": "34"
+      },
+      {
+        "name": "aegis_beat",
+        "cpu_perc": "0.00%",
+        "mem_usage": "322.4MiB / 7.612GiB",
+        "mem_perc": "4.14%",
+        "pids": "28"
+      },
+      {
+        "name": "aegis_redis",
+        "cpu_perc": "0.44%",
+        "mem_usage": "5.629MiB / 7.612GiB",
+        "mem_perc": "0.07%",
+        "pids": "6"
+      },
+      {
+        "name": "aegis_postgres",
+        "cpu_perc": "0.01%",
+        "mem_usage": "84.65MiB / 7.612GiB",
+        "mem_perc": "1.09%",
+        "pids": "14"
+      }
+    ],
+    "pg_connections": [
+      "active:1",
+      "idle:8"
+    ],
+    "volumes_raw": []
+  }
+}

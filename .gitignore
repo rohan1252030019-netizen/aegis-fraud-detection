@@ -39,12 +39,14 @@ wheels/
 .coverage
 htmlcov/
 
-# Local databases & uploads
+# Local databases, runtime audit anchors & uploads
 *.db
 *.sqlite3
 aegis.db
 uploads/*
 !uploads/.gitkeep
+audit_anchors/
+apps/api/audit_anchors/
 
 # Local public datasets: never commit data files. Keep the README and the
 # bundled sample only. Public datasets are placed locally by an operator.

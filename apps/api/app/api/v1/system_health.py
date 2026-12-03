@@ -259,6 +259,7 @@ async def approve_registered_model(
         description="Administrator approved verified model version.",
     )
     await db.commit()
+    await db.refresh(rec)
     return lifecycle_to_dict(rec)
 
 
@@ -306,6 +307,7 @@ async def activate_registered_model(
         description="Administrator activated verified model version.",
     )
     await db.commit()
+    await db.refresh(rec)
     return lifecycle_to_dict(rec)
 
 
@@ -339,6 +341,7 @@ async def rollback_registered_model(
         description="Administrator rolled back active model version.",
     )
     await db.commit()
+    await db.refresh(rec)
     return lifecycle_to_dict(rec)
 
 

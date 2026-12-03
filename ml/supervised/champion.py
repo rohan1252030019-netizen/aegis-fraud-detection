@@ -309,6 +309,11 @@ def train_and_select_champion(
         model_path, meta_path = artifact_paths(
             target_dir, "champion_model.joblib", "champion_model_meta.json"
         )
+        feat_mean = np.mean(X_tr_arr, axis=0)
+        feat_std = np.where(np.std(X_tr_arr, axis=0) > 1e-6, np.std(X_tr_arr, axis=0), 1.0)
+        tr_z = np.mean(np.abs((X_tr_arr - feat_mean) / feat_std), axis=1)
+        ood_z_threshold = round(float(np.percentile(tr_z, 95)), 4)
+
         bundle = {
             "model_name": champion_name,
             "estimator": fitted_models[champion_name],
@@ -316,6 +321,11 @@ def train_and_select_champion(
             "threshold": champion_report["validation"]["threshold"],
             "feature_names": cols,
             "feature_schema_version": FEATURE_SCHEMA_VERSION,
+            "feature_envelope": {
+                "mean": [round(float(v), 6) for v in feat_mean],
+                "std": [round(float(v), 6) for v in feat_std],
+                "ood_z_threshold": max(3.5, ood_z_threshold),
+            },
         }
         fd, tmp_path = tempfile.mkstemp(dir=target_dir, suffix=".joblib.tmp")
         os.close(fd)
@@ -394,6 +404,8 @@ class ChampionPrediction:
     model_status: str = "UNAVAILABLE"
     degraded: bool = True
     degraded_reason: str = ""
+    ood_detected: bool = False
+    ood_score: float = 0.0
     shap_drivers: list[dict[str, Any]] = field(default_factory=list)
     shap_additivity_verified: bool = False
     extracted_features: dict[str, float] = field(default_factory=dict)
@@ -479,6 +491,17 @@ class ChampionDetector:
         raw_p = float(est.predict_proba(x_vec)[0, 1])
         cal_p = float(np.clip(cal.predict([raw_p * 100.0])[0], 0.0, 1.0))
 
+        ood_score = 0.0
+        ood_detected = False
+        envelope = self.bundle.get("feature_envelope")
+        if isinstance(envelope, dict) and envelope.get("mean") and envelope.get("std"):
+            mu = np.asarray(envelope["mean"], dtype=float)
+            sd = np.where(np.asarray(envelope["std"], dtype=float) > 1e-6, np.asarray(envelope["std"], dtype=float), 1.0)
+            if len(mu) == x_vec.shape[1]:
+                z_mean = float(np.mean(np.abs((x_vec[0] - mu) / sd)))
+                ood_score = round(z_mean, 4)
+                ood_detected = bool(z_mean > float(envelope.get("ood_z_threshold", 3.5)))
+
         shap_drivers: list[dict[str, Any]] = []
         add_ok = False
         if self._explainer is not None:
@@ -512,6 +535,8 @@ class ChampionDetector:
             model_version=str(self.meta.get("version", "2.0.0")),
             model_status=self.model_status,
             degraded=False,
+            ood_detected=ood_detected,
+            ood_score=ood_score,
             shap_drivers=shap_drivers,
             shap_additivity_verified=add_ok,
             extracted_features=feats,

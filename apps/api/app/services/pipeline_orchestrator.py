@@ -555,6 +555,8 @@ class AegisPipelineOrchestrator:
             available=not champ_pred.degraded,
             informative=not champ_pred.degraded,
             confidence=0.92 if not champ_pred.degraded else 0.0,
+            ood_detected=champ_pred.ood_detected,
+            ood_score=champ_pred.ood_score,
         )
         supporting_layers = [
             LayerEvidenceInput(
@@ -628,8 +630,11 @@ class AegisPipelineOrchestrator:
             "contradictory_evidence": f2_decision.contradictory_evidence,
             "disagreement_std": f2_decision.disagreement_std,
             "uncertainty": f2_decision.uncertainty,
+            "abstention_state": f2_decision.abstention_state,
             "human_review_recommended": f2_decision.human_review_recommended,
             "human_review_reason": f2_decision.human_review_reason,
+            "ood_detected": champ_pred.ood_detected,
+            "ood_score": champ_pred.ood_score,
             "shap_drivers": champ_pred.shap_drivers,
             "shap_additivity_verified": champ_pred.shap_additivity_verified,
             "graph_v2_explanation": g2_res.explanation,

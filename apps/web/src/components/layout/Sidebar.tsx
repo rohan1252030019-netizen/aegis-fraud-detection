@@ -109,7 +109,7 @@ export function Sidebar({ onCloseMobile }: SidebarProps) {
             <div className="flex items-center gap-1.5">
               <span className="font-semibold text-sm tracking-tight text-foreground">AEGIS</span>
               <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-muted/80 text-muted-foreground border border-border/40">
-                v1.0
+                v2.0
               </span>
             </div>
             <p className="text-[11px] text-muted-foreground leading-none mt-0.5">

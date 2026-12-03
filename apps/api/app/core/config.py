@@ -27,7 +27,7 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
     DEBUG: bool = True
     APP_NAME: str = "AEGIS"
-    APP_VERSION: str = "2.0.0-rc.1"
+    APP_VERSION: str = "2.0.0"
     API_V1_PREFIX: str = "/api/v1"
 
     # Local development defaults to SQLite. Production must set an explicit

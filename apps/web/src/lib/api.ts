@@ -26,7 +26,7 @@ export function isDemoMode(): boolean {
 export const api = axios.create({
   baseURL: `${BASE_URL}/api/v1`,
   headers: { "Content-Type": "application/json" },
-  timeout: 5000,
+  timeout: 30000,
 });
 
 api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
@@ -220,6 +220,8 @@ api.interceptors.response.use(
 
     const message = status
       ? `AEGIS API returned ${status} for ${url || "this request"}. Check the backend logs and retry.`
+      : error.code === "ECONNABORTED"
+      ? `AEGIS API request timed out for ${url || "this request"}. Retry or inspect server logs.`
       : `Live AEGIS API is unreachable at ${url || BASE_URL}. Start the backend or set NEXT_PUBLIC_DEMO_MODE=true for synthetic demo data.`;
 
     if (error && typeof error === "object") {

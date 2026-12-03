@@ -1,6 +1,6 @@
-# AEGIS (`v2.0.0-rc.1`): Enterprise Multi-Layer Financial Fraud & Anti-Mule Intelligence Platform
+# AEGIS (`v2.0.0`): Enterprise Multi-Layer Financial Fraud & Anti-Mule Intelligence Platform
 
-> **AEGIS (`v2.0.0-rc.1`)**: *An Enterprise Multi-Layer Framework for Explainable Mule-Account and Coordinated Financial Fraud Detection Using Distributed Asynchronous Execution, Graph Correlation, Cryptographically Verifiable Audit Chains, and Scientifically Grounded Multi-Model Baselines.*
+> **AEGIS (`v2.0.0`)**: *An Enterprise Multi-Layer Framework for Explainable Mule-Account and Coordinated Financial Fraud Detection Using Distributed Asynchronous Execution, Graph Correlation, Cryptographically Verifiable Audit Chains, and Scientifically Grounded Multi-Model Baselines.*
 
 ---
 
@@ -158,7 +158,7 @@ $env:ENVIRONMENT="production"; $env:DEBUG="false"
 $env:DB_USER="aegis"; $env:DB_PASSWORD="<strong-pg-password>"; $env:DB_NAME="aegis"
 $env:SECRET_KEY="<unique-48-char-secret>"
 
-# Validate config, build images (python:3.13-slim + node:20-alpine), and start stack
+# Validate config, build images (python:3.13-slim + node:22-alpine), and start stack
 docker compose config --quiet
 docker compose up -d --build
 
@@ -200,12 +200,14 @@ python scripts/run_scientific_validation.py --seeds 42 123 999
 
 ## 📑 Enterprise Documentation Suite
 
-- [Production Release Gate (`v2.0.0-rc.1`)](docs/RELEASE_GATE.md) — Release readiness verdicts, verification matrix, and regression evidence.
-- [Release Notes V2](docs/RELEASE_NOTES_V2.md) — `v2.0.0-rc.1` summary, model alignment, Compose hardening, and upgrade guidance.
-- [Dependency & Security Assessment](docs/DEPENDENCY_SECURITY_ASSESSMENT.md) — `pip-audit`, `bandit`, `npm audit`, and CycloneDX SBOM disposition.
-- [Reproducibility Guide](docs/REPRODUCIBILITY_GUIDE.md) — Locked package versions, artifact SHA-256s, and exact benchmark commands.
-- [Deployment Runbook](docs/DEPLOYMENT_RUNBOOK.md) — Container startup, healthchecks, backups, and rollback steps.
-- [Owner Actions Required](docs/OWNER_ACTIONS.md) — External Kaggle dataset steps, S3 Object Lock WORM setup, and major JS upgrade path.
+- [Production Release Gate (`v2.0.0`)](docs/RELEASE_GATE.md) — Gate A–D verdicts, verification matrix, and regression evidence (`242/242` passed).
+- [Final Release Evidence Index](docs/FINAL_RELEASE_EVIDENCE.md) — Complete artifact & report ledger for `v2.0.0`.
+- [Final Security Audit](docs/FINAL_SECURITY_AUDIT.md) — `PyJWT`, `Next.js 16.5`, SSRF/CSP hardening, `bandit`/`semgrep`/`gitleaks`/`trivy`/`pip-audit`/`npm audit --omit=dev` & HTTP DAST probe.
+- [External Generalization & Calibration Report](docs/EXTERNAL_GENERALIZATION_REPORT.md) — ULB Credit Card validation, GNN post-hoc calibration, `V4->V3.1` shift & OOD abstention.
+- [Browser E2E Verification Report](docs/BROWSER_E2E_REPORT.md) — Playwright Chromium verification across auth, RBAC, CSV upload, investigations, graph, models & audit.
+- [Reliability & Endurance Report](docs/RELIABILITY_TEST_REPORT.md) — 7-service Compose health, `0.0` cross-env parity, bounded load test & SIGKILL recovery.
+- [Release Notes V2](docs/RELEASE_NOTES_V2.md) — V2 summary, model alignment, Compose hardening, and upgrade guidance.
+- [Owner Actions Required](docs/OWNER_ACTIONS.md) — External Kaggle datasets (`IBM AML`/`PaySim`/`Elliptic`/`IEEE-CIS`), S3 Object Lock WORM setup & CI `trivy image`.
 - [Production Readiness Audit](docs/PRODUCTION_READINESS_AUDIT.md) — Baseline defect identification & audit register.
 - [Production Readiness Report](docs/PRODUCTION_READINESS_REPORT.md) — Comprehensive executive summary & verification matrix.
 - [System Architecture](docs/ARCHITECTURE.md) — Detailed runtime topology, sequence diagrams, and detection layers.

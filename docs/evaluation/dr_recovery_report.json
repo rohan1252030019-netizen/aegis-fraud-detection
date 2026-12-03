@@ -1,0 +1,40 @@
+{
+  "generated_at": "2026-12-03T18:35:34.081761+00:00",
+  "status": "PASS",
+  "source_db": "aegis_dr_src",
+  "restored_db": "aegis_dr_test",
+  "backup_duration_sec": 0.466,
+  "restore_and_verify_rto_sec": 13.11,
+  "rpo_note": "Point-in-time / dump-interval RPO depends on cron pg_dump cadence (0 data loss for committed records inside backup bundle).",
+  "manifest_files_verified": 23,
+  "restore_summary": {
+    "verified_files": 23,
+    "restored": true
+  },
+  "restored_verification": {
+    "alembic_head": "0003_threat_memory_table",
+    "counts": {
+      "organizations": 2,
+      "users": 2,
+      "cases": 2,
+      "transactions": 1,
+      "alerts": 1,
+      "model_lifecycle_records": 6,
+      "audit_events": 2
+    },
+    "chain_status": "VERIFIED",
+    "champion_artifact_status": "VERIFIED",
+    "threat_memory_status": {
+      "total_records": 6,
+      "tenant_visible_records": 6,
+      "synthetic_seed_records": 3,
+      "quarantined_records": 3,
+      "degraded": false,
+      "degraded_reason": "",
+      "quarantine_path": null
+    },
+    "api_cases_alpha": 1,
+    "api_cross_tenant_status": 404,
+    "api_audit_status": "VERIFIED"
+  }
+}

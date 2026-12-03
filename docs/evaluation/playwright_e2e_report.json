@@ -1,0 +1,66 @@
+{
+  "generated_at": "2026-12-03T18:50:29.540555+00:00",
+  "passed": 11,
+  "failed": 0,
+  "total": 11,
+  "console_errors": [],
+  "page_errors": [],
+  "unexpected_5xx": [],
+  "checks": [
+    {
+      "check": "live_stack_boot",
+      "status": "PASS",
+      "detail": "API=200, Web=200"
+    },
+    {
+      "check": "unauth_redirect_and_bad_login",
+      "status": "PASS",
+      "detail": "url=http://localhost:3000/login"
+    },
+    {
+      "check": "viewer_rbac_write_blocked",
+      "status": "PASS",
+      "detail": "VIEWER Seal Checkpoint surfaced RBAC denial cleanly"
+    },
+    {
+      "check": "admin_login_dashboard",
+      "status": "PASS",
+      "detail": "Signed in and rendered /dashboard"
+    },
+    {
+      "check": "data_import_csv_pipeline",
+      "status": "PASS",
+      "detail": "Uploaded transactions.csv (500 rows) + e2e_critical_ring.csv cleanly through UI"
+    },
+    {
+      "check": "operational_routes_navigation",
+      "status": "PASS",
+      "detail": "Verified /transactions, /accounts, /alerts, /health rendered live data"
+    },
+    {
+      "check": "cases_investigation_and_decision",
+      "status": "PASS",
+      "detail": "inv_done=True, decision_persisted=True"
+    },
+    {
+      "check": "graph_subgraph_explorer",
+      "status": "PASS",
+      "detail": "svg_count=22"
+    },
+    {
+      "check": "models_registry_lifecycle",
+      "status": "PASS",
+      "detail": "approve_ok=True"
+    },
+    {
+      "check": "audit_chain_and_checkpoint",
+      "status": "PASS",
+      "detail": "Verified hash chain & sealed checkpoint via UI"
+    },
+    {
+      "check": "mobile_viewport_and_session_expiry",
+      "status": "PASS",
+      "detail": "mobile_overflow_px=0, cleared_token_redirect=http://localhost:3000/login"
+    }
+  ]
+}

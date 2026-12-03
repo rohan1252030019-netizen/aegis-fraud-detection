@@ -98,3 +98,20 @@ Never open the system to investigators before running the automated verification
 
 - **Ed25519 Signing Keys:** Asymmetric signing keys (`AUDIT_SIGNING_PRIVATE_KEY`) MUST NOT be stored in the database. They must be backed up via an enterprise secrets vault (e.g., HashiCorp Vault, AWS Secrets Manager, Azure Key Vault).
 - **Public Key Rotation:** If a signing key is rotated, the historical public keys (`AUDIT_SIGNING_PUBLIC_KEY_MAP`) must be preserved in configuration so historical checkpoints can be verified offline by independent auditors.
+
+---
+
+## 6. Verified Clean Disaster Recovery Exercise (Phase 12 Evidence)
+
+**Automated DR Harness:** [verify_disaster_recovery.py](file:///c:/Users/ADMIN/Documents/EDI%20PROJECT/aegis/scripts/verify_disaster_recovery.py)  
+**Machine-Readable Report:** [dr_recovery_report.json](file:///c:/Users/ADMIN/Documents/EDI%20PROJECT/aegis/docs/evaluation/dr_recovery_report.json)  
+**Result:** **`PASS`** (clean restore into disposable PostgreSQL 16 database `aegis_dr_test` without disturbing primary databases or Compose volumes)
+
+| Metric / Verification Check | Verified Value |
+|---|---|
+| Backup Duration (`pg_dump` + models + threat memory + audit anchors + SHA-256 manifest) | **`0.466 s`** (`23` verified files) |
+| Full Restore + Verification RTO (`psql` restore + Alembic check + cryptographic audit + API verification) | **`13.11 s`** |
+| Restored Alembic Head | `0003_threat_memory_table` |
+| Restored Row Counts (`aegis_dr_src` -> `aegis_dr_test`) | `organizations=2`, `users=2`, `cases=2`, `transactions=1`, `alerts=1`, `model_lifecycle_records=6`, `audit_events=2` |
+| Cryptographic Audit & Model Provenance | `chain_status=VERIFIED`, `champion_artifact_status=VERIFIED`, `threat_memory_status.degraded=false` (`6` patterns) |
+| Live FastAPI API Against Restored DB | `GET /api/v1/cases` (`1` org case), cross-tenant access `404` (tenant isolation intact), `GET /api/v1/audit/verify` `VERIFIED` |

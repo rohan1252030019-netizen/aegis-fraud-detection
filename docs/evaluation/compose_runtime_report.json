@@ -45,7 +45,7 @@
         "dialect": "postgresql",
         "server_version": "16.16 (Debian 16.16-1.pgdg12+1)",
         "url": "postgresql+asyncpg://***@postgres:5432/aegis",
-        "latency_ms": 1.65,
+        "latency_ms": 2.51,
         "persistent": true,
         "pool": {
           "size": 10,
@@ -106,16 +106,16 @@
     "max_abs_diff_transformer": 0.0
   },
   "distributed_probe": {
-    "org_id": "f314c82a-a42a-49f9-93ba-4ce72019e6f3",
-    "account_id": "ACC_COMP_1894cd",
+    "org_id": "c6c90332-3b8c-4c32-aadf-73683f12a639",
+    "account_id": "ACC_COMP_8f273d",
     "checks": {
       "1_live_celery_worker_outbox_completion": "PASS",
       "2_duplicate_delivery_no_duplicate_side_effects": {
         "status": "PASS",
         "worker_reply": {
-          "job_id": "job_live_572404f8fc",
+          "job_id": "job_live_94262de7a5",
           "outcome": "SKIPPED_OR_UNCLAIMABLE",
-          "worker_id": "celery@951d8c4a6180"
+          "worker_id": "celery@19fb37a960d4"
         }
       },
       "3_lease_expiry_and_stale_worker_fencing": "PASS",
@@ -128,14 +128,14 @@
   },
   "failure_and_restart_recovery": {
     "worker_sigkill_recovery": {
-      "job_id": "job_kill_310a60a5",
+      "job_id": "job_kill_e15cfc91",
       "recovered": {
         "requeued": [],
         "dead_lettered": [],
         "cancelled": []
       },
       "dispatched": {
-        "dispatched": 1,
+        "dispatched": 0,
         "deferred": 0
       },
       "final": {
@@ -144,7 +144,7 @@
       }
     },
     "redis_restart_outbox_recovery": {
-      "job_id": "job_broker_e4099386",
+      "job_id": "job_broker_123188a6",
       "dispatched": {
         "dispatched": 0,
         "deferred": 0

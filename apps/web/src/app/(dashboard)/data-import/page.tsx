@@ -375,6 +375,7 @@ export default function DataImportPage() {
       try {
         res = await api.post("/upload", formData, {
           headers: { "Content-Type": "multipart/form-data" },
+          timeout: 120000,
         });
       } catch (uploadErr: any) {
         if (uploadErr.response?.data?.detail) {

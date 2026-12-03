@@ -120,4 +120,44 @@ def test_champion_artifact_integrity_and_orchestrator_v2_payload():
     assert v2["validation_status"] == "PROMOTED"
     assert v2["score_type"] == "SUPERVISED_V2_INDEX"
     assert isinstance(v2["shap_drivers"], list)
+    assert "abstention_state" in v2
     assert "temporal_transformer" in [e["layer"] for e in v2["excluded_layers"]]
+
+    # Verify OOD envelope flags extreme distribution shift on live ChampionDetector
+    assert isinstance((champ.bundle or {}).get("feature_envelope"), dict)
+    shifted = pd.DataFrame([
+        {
+            "transaction_id": f"OOD_{i}",
+            "sender_account_id": "ACC_OOD_TEST",
+            "receiver_account_id": f"RCV_{i}",
+            "amount": 9_999_999.0 * (i + 1),
+            "timestamp": f"2026-10-01T00:0{i}:00Z",
+        }
+        for i in range(6)
+    ])
+    ood_pred = champ.predict_account("ACC_OOD_TEST", shifted)
+    assert ood_pred.ood_detected is True
+    assert ood_pred.ood_score > 0.0
+
+
+def test_fusion_v2_abstains_on_ood_or_missing_primary():
+    fusion = EvidenceFusionV2(residual_alpha=0.10)
+    # Missing primary evidence must NEVER report routine automated clearance
+    missing_primary = LayerEvidenceInput("champion", score=0.0, available=False, informative=False, confidence=0.0)
+    legit_temp = LayerEvidenceInput("temporal", score=10.0, available=True, informative=True, confidence=0.90)
+    d1 = fusion.fuse_with_supporting_intelligence(
+        "ACC_MISS", primary_layer=missing_primary, supporting_layers=[legit_temp]
+    )
+    assert d1.human_review_recommended is True
+    assert d1.abstention_state == "ABSTAIN_HUMAN_REVIEW"
+
+    # Out-of-distribution primary score triggers abstention & escalation
+    ood_primary = LayerEvidenceInput(
+        "champion", score=22.0, available=True, informative=True, confidence=0.90, ood_detected=True, ood_score=0.85
+    )
+    d2 = fusion.fuse_with_supporting_intelligence(
+        "ACC_OOD", primary_layer=ood_primary, supporting_layers=[legit_temp]
+    )
+    assert d2.human_review_recommended is True
+    assert d2.abstention_state == "ABSTAIN_HUMAN_REVIEW"
+    assert "Out-of-distribution" in d2.human_review_reason

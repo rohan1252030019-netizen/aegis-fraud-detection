@@ -186,6 +186,18 @@ async def list_cases(
     }
 
 
+@router.get("/cases/investigations")
+async def list_investigation_jobs(
+    auth: DossierAuth,
+    limit: int = Query(25, ge=1, le=200),
+    status: str | None = None,
+):
+    """List durable investigation jobs for the caller's tenant."""
+    org_id = require_org(auth)
+    items = await investigation_manager.list_jobs(org_id, limit=limit, status=status)
+    return {"items": items, "total": len(items)}
+
+
 @router.get("/cases/{case_id}")
 async def get_case(case_id: str, auth: CurrentAuth, db: AsyncSession = Depends(get_db)):
     case = await _load_case_for_org(db, case_id, require_org(auth))
@@ -200,18 +212,6 @@ async def get_case(case_id: str, auth: CurrentAuth, db: AsyncSession = Depends(g
         "final_decision": case.final_decision,
         "created_at": case.created_at.isoformat() if case.created_at else None,
     }
-
-
-@router.get("/cases/investigations")
-async def list_investigation_jobs(
-    auth: DossierAuth,
-    limit: int = Query(25, ge=1, le=200),
-    status: str | None = None,
-):
-    """List durable investigation jobs for the caller's tenant."""
-    org_id = require_org(auth)
-    items = await investigation_manager.list_jobs(org_id, limit=limit, status=status)
-    return {"items": items, "total": len(items)}
 
 
 @router.post("/cases/{case_id}/investigate/{account_id}")

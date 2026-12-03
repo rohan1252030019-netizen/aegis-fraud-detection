@@ -7,14 +7,16 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && \
+    apt-get install -y --no-install-recommends \
     gcc libpq-dev curl postgresql-client && \
     rm -rf /var/lib/apt/lists/*
 
 COPY apps/api/pyproject.toml apps/api/requirements.txt ./
 
 RUN pip install --no-cache-dir -r requirements.txt && \
-    pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch==2.11.0+cpu
+    pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch==2.11.0+cpu && \
+    pip install --no-cache-dir --upgrade "setuptools>=78.1.1" "wheel>=0.46.2" "urllib3>=2.8.0"
 
 COPY apps/api /app
 COPY ml /app/ml
