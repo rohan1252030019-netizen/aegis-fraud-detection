@@ -84,7 +84,7 @@ AEGIS prohibits reporting accuracy on imbalanced fraud datasets (`0.13%` base ra
 
 | Decision Category | Primary Layer | Rationale |
 |---|---|---|
-| Zero/negative amount, bad ISO timestamp, duplicate `transaction_id`, CSV formula injection (`=cmd\|'/C calc'!A0`) | **Deterministic Pre-Ingestion Validation (`Rule`)** | Hard safety & ledger invariants blocked before entering ML (`DataQualityPipeline`, `sanitize_csv_cell`). |
+| Zero/negative amount, bad ISO timestamp, duplicate `transaction_id`, CSV formula injection (`=cmd\|'/C calc'!A0`) | **Deterministic Pre-Ingestion Validation (`Rule`)** | Hard safety & ledger invariants blocked before entering ML. `DataQualityPipeline` neutralizes formula prefixes in text/identifier columns via `sanitize_csv_cell`; numeric fields keep their dtype. |
 | Geo-impossible travel, pre-tx balance drain + new device, SIM-swap/channel flip | **Deterministic Temporal / Context Rules (`TemporalAnalysisEngine`)** | Explicit physical/policy invariants producing auditable compliance reason codes. |
 | Shared IP farm, co-beneficiary syndicate, split-hop peel chain (`A->B->C->D`) | **Graph Topology Engine (`FinancialGraphEngine` / `GraphIntelligenceV2`)** | Exact structural subgraphs & peer concentration interpretable for investigators. |
 | Aged mule windows, micro-smurfing `CV`, FX passthrough, `/24` coordinated timing | **Causal ML Features (`FeatureExtractorV21` / `V22` -> `ChampionDetector`)** | Captures smooth non-linear multi-signal interactions where rigid thresholds generate high FPs. |

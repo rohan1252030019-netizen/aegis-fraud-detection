@@ -255,7 +255,7 @@ AEGIS combines deterministic temporal/graph rules, calibrated tabular ML (`ml/su
 - **Adversarial Threat Model & Integrity Controls:**
   - *Strict `as_of` Causality:* Feature extractors (`FeatureExtractorV2`, `FeatureExtractorV21`) and temporal rules (`TemporalAnalysisEngine.analyze_rules`) accept explicit `as_of` timestamps so future events never leak into historical baselines.
   - *DB Telemetry Persistence:* Upload ingestion (`apps/api/app/services/ingestion.py`) stores optional enrichment fields (`device_id`, `ip_address`, `location`, `country`, `channel`, `merchant_id`, `beneficiary_id`, `account_balance`) in `Transaction.metadata_json` and `transaction_loader.py` reconstructs them for asynchronous re-investigations.
-  - *CSV Formula Injection Defense:* Both `apps/web/src/lib/sanitize.ts` (`sanitizeCsvCell`) and `ml/preprocessing/csv_parser.py` (`sanitize_csv_cell`) neutralize leading spreadsheet prefixes (`=`, `+`, `-`, `@`, `\t`, `\r`).
+  - *CSV Formula Injection Defense:* `apps/web/src/lib/sanitize.ts` (`sanitizeCsvCell`) neutralizes spreadsheet prefixes (`=`, `+`, `-`, `@`, `\t`, `\r`) on CSV export; `ml/preprocessing/csv_parser.py` (`sanitize_csv_cell`) applies the same rule to text/identifier columns inside `DataQualityPipeline` before analysis and DB persistence. Numeric columns (`amount`, `account_balance`) are deliberately left untouched.
 
 ### Evaluation Strategy & Layer Responsibility Matrix
 

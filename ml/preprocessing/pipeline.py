@@ -21,6 +21,7 @@ from ml.preprocessing.schema_adapter import (
     CANONICAL_REQUIRED_COLUMNS,
     CANONICAL_OPTIONAL_COLUMNS,
 )
+from ml.preprocessing.csv_parser import CSV_TEXT_COLUMNS, sanitize_csv_cell
 
 REQUIRED_COLUMNS = set(CANONICAL_REQUIRED_COLUMNS)
 OPTIONAL_COLUMNS = set(CANONICAL_OPTIONAL_COLUMNS)
@@ -254,6 +255,14 @@ class DataQualityPipeline:
         if "account_balance" in df.columns:
             # Preserve NaN for missing balance telemetry rather than coercing into false 0.0
             df["account_balance"] = pd.to_numeric(df["account_balance"], errors="coerce")
+
+        # 7b. Neutralize spreadsheet formula injection at the ingestion boundary.
+        # Only text/identifier columns are touched; numeric fields keep their dtype.
+        for col in CSV_TEXT_COLUMNS:
+            if col in df.columns:
+                df[col] = df[col].map(
+                    lambda value: sanitize_csv_cell(value) if isinstance(value, str) else value
+                )
 
         # 8. Sort chronologically
         if "timestamp" in df.columns:

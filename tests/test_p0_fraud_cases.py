@@ -440,17 +440,33 @@ def test_tc11_csv_formula_injection_sanitization():
     assert sanitize_csv_cell("+1+1") == "'+1+1"
     assert sanitize_csv_cell("-2+3") == "'-2+3"
     assert sanitize_csv_cell("@SUM(1+1)") == "'@SUM(1+1)"
+    assert sanitize_csv_cell(" =1+1") == "' =1+1"
     assert sanitize_csv_cell("SAFE_ACC_01") == "SAFE_ACC_01"
 
+    payloads = [payload, "+1+1", "-1+1", "@SUM(A1)", " =1+1"]
+    rows = "".join(
+        f'TX_CSV_{i},ACC_{i},{i}_ACC,{1500 + i},2026-06-15T10:0{i}:00Z,"{p}"\n'
+        for i, p in enumerate(payloads)
+    )
     csv_bytes = (
         "transaction_id,sender_account_id,receiver_account_id,amount,timestamp,merchant_id\n"
-        f"TX_CSV_1,ACC_1,ACC_2,1500,2026-06-15T10:00:00Z,\"{payload}\"\n"
+        + rows
     ).encode("utf-8")
     parsed = robust_read_csv(csv_bytes)
-    assert len(parsed) == 1
+    assert len(parsed) == len(payloads)
     clean_df, report = DataQualityPipeline().process(parsed)
     assert report.schema_findings["valid"] is True
-    assert len(clean_df) == 1
+    assert len(clean_df) == len(payloads)
+    stored = clean_df.set_index("transaction_id")["merchant_id"].to_dict()
+    assert stored["TX_CSV_0"] == "'=cmd|'/C calc'!A0"
+    assert stored["TX_CSV_1"] == "'+1+1"
+    assert stored["TX_CSV_2"] == "'-1+1"
+    assert stored["TX_CSV_3"] == "'@SUM(A1)"
+    # Optional-field cleanup strips surrounding whitespace first, so the stored
+    # value is the neutralized form of the trimmed payload.
+    assert stored["TX_CSV_4"] == "'=1+1"
+    # Numeric columns must remain numeric and unchanged by the text sanitizer.
+    assert clean_df["amount"].tolist() == [1500.0, 1501.0, 1502.0, 1503.0, 1504.0]
 
 
 def test_tc13_missing_optional_columns_and_db_telemetry_preservation():
