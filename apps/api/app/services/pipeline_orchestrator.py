@@ -64,6 +64,8 @@ class PipelineContext:
     preprocessing_ms: float = 0.0
     graph_build_ms: float = 0.0
     verification_index_ms: float = 0.0
+    v2_graph_context: Any = None
+    graph_v2_build_ms: float = 0.0
 
 
 class AegisPipelineOrchestrator:
@@ -187,6 +189,12 @@ class AegisPipelineOrchestrator:
             graph_context = self.graph_engine.build_context(clean_df)
         graph_build_ms = round((time.monotonic() - t0) * 1000, 2)
 
+        # Graph-V2 (structural intelligence) shares the same batch window and is
+        # built exactly once per batch; per-account rebuilds were O(accounts * rows).
+        t0 = time.monotonic()
+        v2_graph_context = self.graph_v2.build_context(clean_df, p0_config=p0_cfg)
+        graph_v2_build_ms = round((time.monotonic() - t0) * 1000, 2)
+
         t0 = time.monotonic()
         verification_context = self.verifier.build_context(clean_df)
         verification_index_ms = round((time.monotonic() - t0) * 1000, 2)
@@ -207,6 +215,8 @@ class AegisPipelineOrchestrator:
             preprocessing_ms=preprocessing_ms,
             graph_build_ms=graph_build_ms,
             verification_index_ms=verification_index_ms,
+            v2_graph_context=v2_graph_context,
+            graph_v2_build_ms=graph_v2_build_ms,
         )
 
     def run_account_investigation(
@@ -596,7 +606,12 @@ class AegisPipelineOrchestrator:
 
         # Intelligence Engine V2 (Supervised Champion + GraphV2 + Missing-Evidence-Aware Fusion)
         champ_pred = self.champion_detector.predict_account(account_id, clean_df)
-        g2_res = self.graph_v2.analyze_account(account_id, clean_df, p0_config=p0_cfg)
+        g2_res = self.graph_v2.analyze_account(
+            account_id,
+            clean_df,
+            v2_context=context.v2_graph_context if context is not None else None,
+            p0_config=p0_cfg,
+        )
         primary_layer = LayerEvidenceInput(
             layer_name="champion_supervised_v2",
             score=champ_pred.risk_score,

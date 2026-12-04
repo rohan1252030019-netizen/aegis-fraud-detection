@@ -140,6 +140,42 @@ def test_champion_artifact_integrity_and_orchestrator_v2_payload():
     assert ood_pred.ood_score > 0.0
 
 
+def test_pipeline_builds_graph_v2_context_once_per_batch(monkeypatch):
+    """H1 regression: a shared PipelineContext must reuse one Graph-V2 build for N accounts."""
+    orch = AegisPipelineOrchestrator()
+    t0 = datetime(2026, 6, 1, 10, 0, tzinfo=timezone.utc)
+    df = pd.DataFrame(
+        [
+            {
+                "transaction_id": f"G2_{i}",
+                "sender_account_id": f"G2_ACC_{i}",
+                "receiver_account_id": f"G2_MERCH_{i}",
+                "amount": 100.0 + i,
+                "timestamp": (t0 + timedelta(minutes=i)).isoformat(),
+                "device_id": "G2_DEV",
+                "channel": "UPI",
+            }
+            for i in range(3)
+        ]
+    )
+
+    calls = {"count": 0}
+    real_build = GraphIntelligenceV2.build_context
+
+    def _counting_build(self, *args, **kwargs):
+        calls["count"] += 1
+        return real_build(self, *args, **kwargs)
+
+    monkeypatch.setattr(GraphIntelligenceV2, "build_context", _counting_build)
+
+    context = orch.build_context(df)
+    assert calls["count"] == 1
+    for i in range(3):
+        orch.run_account_investigation(f"G2_ACC_{i}", df, context=context)
+    # One shared build for the batch, not one rebuild per account.
+    assert calls["count"] == 1
+
+
 def test_fusion_v2_abstains_on_ood_or_missing_primary():
     fusion = EvidenceFusionV2(residual_alpha=0.10)
     # Missing primary evidence must NEVER report routine automated clearance
