@@ -261,6 +261,7 @@ class EvidenceFusionV2:
         *,
         primary_layer: LayerEvidenceInput,
         supporting_layers: list[LayerEvidenceInput],
+        insufficient_evidence: bool = False,
     ) -> FusionV2Decision:
         all_layers = [primary_layer] + supporting_layers
         states = {layer.layer_name: layer.state.value for layer in all_layers}
@@ -345,12 +346,21 @@ class EvidenceFusionV2:
             )
         if contradictory:
             review_reasons.append(f"Contradictory multi-layer signals (std={disagreement})")
+        if insufficient_evidence:
+            review_reasons.append(
+                "Cold-start / insufficient evidence (temporal and graph layers both uninformative)"
+            )
         if uncertainty >= 0.45:
             review_reasons.append(f"Elevated investigation uncertainty ({uncertainty:.2f})")
         human_review = bool(review_reasons)
         abstention_state = (
             "ABSTAIN_HUMAN_REVIEW"
-            if (getattr(primary_layer, "ood_detected", False) or uncertainty >= 0.45 or not (primary_layer.available and primary_layer.informative))
+            if (
+                insufficient_evidence
+                or getattr(primary_layer, "ood_detected", False)
+                or uncertainty >= 0.45
+                or not (primary_layer.available and primary_layer.informative)
+            )
             else ("ESCALATED_HIGH_RISK" if human_review else "AUTOMATED_DECISION")
         )
 

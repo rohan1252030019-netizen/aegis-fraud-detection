@@ -354,6 +354,15 @@ def test_tc07_cold_start_account_safety():
     g2 = GraphIntelligenceV2().analyze_account("ACC_COLD", df)
     assert g2.topology_informative is False
 
+    # End-to-end: sparse cold-start evidence must not auto-clear (M8 regression).
+    from app.services.pipeline_orchestrator import AegisPipelineOrchestrator
+
+    inv = AegisPipelineOrchestrator().run_account_investigation("ACC_COLD", df)
+    v2 = inv["intelligence_v2"]
+    assert v2["abstention_state"] == "ABSTAIN_HUMAN_REVIEW"
+    assert v2["human_review_recommended"] is True
+    assert "COLD_START_UNINFORMATIVE" in v2["reason_codes"]
+
 
 def test_tc08_legitimate_payroll_low_risk():
     """TC-08:

@@ -176,6 +176,24 @@ def test_pipeline_builds_graph_v2_context_once_per_batch(monkeypatch):
     assert calls["count"] == 1
 
 
+def test_fusion_v2_explicit_insufficient_evidence_abstains_without_ood():
+    """M8 regression: cold-start / insufficient evidence must abstain even when OOD never fires."""
+    fusion = EvidenceFusionV2(residual_alpha=0.10)
+    primary = LayerEvidenceInput("champion", score=30.0, available=True, informative=True, confidence=0.92)
+    temporal = LayerEvidenceInput("temporal", score=0.0, available=True, informative=False, confidence=0.40)
+    graph = LayerEvidenceInput("graph", score=0.0, available=True, informative=False, confidence=0.40)
+
+    decision = fusion.fuse_with_supporting_intelligence(
+        "ACC_COLD_EVIDENCE",
+        primary_layer=primary,
+        supporting_layers=[temporal, graph],
+        insufficient_evidence=True,
+    )
+    assert decision.abstention_state == "ABSTAIN_HUMAN_REVIEW"
+    assert decision.human_review_recommended is True
+    assert "insufficient evidence" in decision.human_review_reason.lower()
+
+
 def test_fusion_v2_abstains_on_ood_or_missing_primary():
     fusion = EvidenceFusionV2(residual_alpha=0.10)
     # Missing primary evidence must NEVER report routine automated clearance

@@ -652,10 +652,15 @@ class AegisPipelineOrchestrator:
                 confidence=0.85 if t_matches else 0.40,
             ),
         ]
+        temporal_informative = acc_txs_count >= p0_cfg.cold_start_min_tx
+        graph_informative = bool(g2_res.topology_informative)
         f2_decision = self.fusion_v2.fuse_with_supporting_intelligence(
             account_id,
             primary_layer=primary_layer,
             supporting_layers=supporting_layers,
+            # Cold-start accounts (< cold_start_min_tx) with no topology are not
+            # "routine clearances" even when the champion emits a low score.
+            insufficient_evidence=(not temporal_informative and not graph_informative),
         )
         excluded_layers = []
         if not self.temporal_engine.transformer_engine.fusion_eligible:
