@@ -38,6 +38,7 @@ from app.services.audit_crypto import (
     verify_checkpoint_signature,
     verify_entry_signature,
 )
+from ml.features.privacy import mask_device_for_log, mask_ip_for_log, mask_location_for_log
 
 GENESIS_HASH = "0" * 64
 SYSTEM_CHAIN = "SYSTEM"
@@ -90,6 +91,12 @@ def redact_sensitive_payload(payload: Any) -> Any:
             key_lower = str(k).lower()
             if any(tok in key_lower for tok in _SENSITIVE_KEY_TOKENS) or key_lower == "token":
                 cleaned[k] = "[REDACTED]"
+            elif key_lower == "ip_address":
+                cleaned[k] = mask_ip_for_log(str(v) if v is not None else "")
+            elif key_lower == "device_id":
+                cleaned[k] = mask_device_for_log(str(v) if v is not None else "")
+            elif key_lower == "location":
+                cleaned[k] = mask_location_for_log(str(v) if v is not None else "")
             else:
                 cleaned[k] = redact_sensitive_payload(v)
         return cleaned

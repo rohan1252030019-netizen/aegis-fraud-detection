@@ -649,6 +649,39 @@ class AegisPipelineOrchestrator:
                 "reason": self.temporal_engine.transformer_engine.degraded_reason or "NOT_PROMOTED",
             })
 
+        # Ordered unique explainable reason codes across temporal + graph layers
+        reason_codes: list[str] = []
+        for code in (
+            list(getattr(temp_evidence, "reason_codes", []) or [])
+            + [str(p.get("pattern", "")) for p in graph_evidence.detected_patterns]
+            + [str(p.get("pattern", "")) for p in g2_res.detected_patterns]
+        ):
+            if code and code not in reason_codes:
+                reason_codes.append(code)
+        if acc_txs_count < p0_cfg.cold_start_min_tx and "COLD_START_UNINFORMATIVE" not in reason_codes:
+            reason_codes.append("COLD_START_UNINFORMATIVE")
+
+        # Whale OOD scale-invariant triage hint (parallel normalized context when OOD triggers)
+        supporting_summary = f2_decision.supporting_summary
+        if champ_pred.ood_detected:
+            from ml.features.extractor_v2 import FeatureExtractorV2
+
+            v2_feats = FeatureExtractorV2.extract_account(
+                account_id,
+                clean_df,
+                include_v2_1=True,
+                p0_config=p0_cfg,
+            )
+            scale_inv_note = (
+                f" [Scale-Invariant OOD Triage: passthrough_24h={v2_feats.get('passthrough_ratio_24h', 0.0):.2f}, "
+                f"amount_cv={v2_feats.get('amount_cv', 0.0):.2f}, reciprocity={v2_feats.get('reciprocity_ratio', 0.0):.2f}, "
+                f"drain_max={v2_feats.get('balance_drain_ratio_max', 0.0):.2f}]"
+            )
+            supporting_summary = f"{supporting_summary}{scale_inv_note}".strip()
+
+        expl_dict = explanation.to_dict()
+        expl_dict["reason_codes"] = reason_codes
+
         champ_train_meta = (self.champion_detector.meta.get("training") or {}) if not champ_pred.degraded else {}
         intelligence_v2_payload = {
             "active_primary_model": champ_pred.model_name if not champ_pred.degraded else "BehavioralAnomalyDetector_Fallback",
@@ -686,7 +719,8 @@ class AegisPipelineOrchestrator:
             "shap_drivers": champ_pred.shap_drivers,
             "shap_additivity_verified": champ_pred.shap_additivity_verified,
             "graph_v2_explanation": g2_res.explanation,
-            "supporting_summary": f2_decision.supporting_summary,
+            "supporting_summary": supporting_summary,
+            "reason_codes": reason_codes,
         }
 
         return {
@@ -726,7 +760,7 @@ class AegisPipelineOrchestrator:
                     else {}
                 ),
             },
-            "explainability": explanation.to_dict(),
+            "explainability": expl_dict,
             "formal_verification": verif_report.to_dict(),
             "narrative_verification": narrative_check,
             "dossier_status": gate_result["dossier_status"],

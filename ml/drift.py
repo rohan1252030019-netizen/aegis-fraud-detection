@@ -111,3 +111,35 @@ def assess_feature_drift(
         "features": feature_report,
         "alerts": alerts,
     }
+
+
+DRIFT_FEATURES_V2_1: tuple[str, ...] = (
+    *BEHAVIORAL_FEATURES,
+    "passthrough_ratio_24h",
+    "passthrough_ratio_7d",
+    "balance_drain_ratio_max",
+    "geo_max_implied_kmh",
+    "shared_ip_accounts_1h",
+    "probe_then_spike_ratio",
+    "low_cv_cluster_count_24h",
+    "fx_normalized_passthrough_ratio",
+    "peel_chain_depth_6h",
+    "decayed_velocity_score",
+)
+
+
+def assess_v21_feature_drift(
+    baseline_df: pd.DataFrame,
+    current_df: pd.DataFrame,
+    *,
+    psi_warning: float = 0.10,
+    psi_critical: float = 0.25,
+) -> dict[str, Any]:
+    """Monitor PSI + KS drift across behavioral + V2.1 P0/P1 fraud signal columns."""
+    return assess_feature_drift(
+        baseline_df,
+        current_df,
+        features=list(DRIFT_FEATURES_V2_1),
+        psi_warning=psi_warning,
+        psi_critical=psi_critical,
+    )

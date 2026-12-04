@@ -28,6 +28,7 @@ from typing import Any, Optional, Sequence
 
 import numpy as np
 
+from ml.features.config_loader import load_detection_thresholds
 from ml.model_store import MODEL_DIR
 
 SEED_PATTERN_IDS = {
@@ -279,6 +280,11 @@ class ThreatMemoryStore:
             cos_sim = float(np.dot(q_vec, target_vec) / (norm_q * norm_t))
 
             if cos_sim >= threshold:
+                fb_cap = float(load_detection_thresholds().get("threat_memory_feedback_weight_cap", 0.35))
+                if record.origin == "INVESTIGATOR_FEEDBACK" and record.confirmed_status == "FALSE_POSITIVE":
+                    eff_weight = round(min(1.0, max(0.05, fb_cap)), 4)
+                else:
+                    eff_weight = 1.0
                 matches.append({
                     "pattern_id": record.pattern_id,
                     "pattern_type": record.pattern_type,
@@ -292,6 +298,7 @@ class ThreatMemoryStore:
                     "synthetic_seed": record.origin == SYNTHETIC_SEED,
                     "org_id": record.org_id,
                     "verification_status": record.verification_status,
+                    "feedback_weight": eff_weight,
                 })
 
         matches.sort(key=lambda match: match["similarity_score"], reverse=True)
@@ -353,3 +360,35 @@ class ThreatMemoryStore:
                 "degraded_reason": self.degraded_reason,
                 "quarantine_path": self.quarantine_path,
             }
+
+    def sample_for_blind_reverification(
+        self,
+        *,
+        sample_size: int = 5,
+        seed: int = 42,
+        org_id: Optional[str] = None,
+    ) -> list[dict[str, Any]]:
+        """Draw deterministic blind audit sample across verified feedback entries to detect poisoning."""
+        effective_org = str(org_id or self.default_org_id) if (org_id or self.default_org_id) else None
+        with self._lock:
+            pool = [
+                r for r in self.records
+                if r.verification_status == "VERIFIED"
+                and r.origin != SYNTHETIC_SEED
+                and (effective_org is None or r.org_id is None or str(r.org_id) == effective_org)
+            ]
+        if not pool or sample_size <= 0:
+            return []
+        rng = np.random.default_rng(seed)
+        k = min(int(sample_size), len(pool))
+        idx = rng.choice(len(pool), size=k, replace=False)
+        return [
+            {
+                "pattern_id": pool[int(i)].pattern_id,
+                "pattern_type": pool[int(i)].pattern_type,
+                "confirmed_status": pool[int(i)].confirmed_status,
+                "origin": pool[int(i)].origin,
+                "risk_score": pool[int(i)].risk_score,
+            }
+            for i in idx
+        ]

@@ -196,6 +196,82 @@ Execute the scientific validation benchmark across 3 seeds:
 python scripts/run_scientific_validation.py --seeds 42 123 999
 ```
 
+Compare `V2.0` (52 features) vs `V2.1` (71 P0 features) with validation-calibrated thresholds:
+
+```bash
+python scripts/evaluate_v21_comparison.py --seed 42 --target-fpr 0.01
+```
+
+---
+
+## 🛡️ Fraud Coverage & Roadmap
+
+See [`docs/FRAUD_COVERAGE.md`](docs/FRAUD_COVERAGE.md) for full standalone specification, [`docs/ROADMAP.md`](docs/ROADMAP.md) for milestone ordering (`v2.1`–`v2.3`), [`docs/issues/`](docs/issues/) for backlog issues, and [`docs/PRIVACY_NOTES.md`](docs/PRIVACY_NOTES.md) for telemetry PII masking rules.
+
+AEGIS combines deterministic temporal/graph rules, calibrated tabular ML (`ml/supervised/champion.py`), topology intelligence (`ml/graph/intelligence_v2.py`), and missing-evidence-aware abstention (`ml/fusion/engine_v2.py`).
+
+### Coverage Progression (`v2.0.0` Baseline vs `v2.1.0` P0 vs Planned)
+
+| Fraud Typology | `v2.0.0` Coverage | `v2.1.0` (P0) Status | Engine / Signal Source |
+| :--- | :--- | :--- | :--- |
+| Classic rapid passthrough mule | Covered (lifetime ratio `[0.85, 1.15]`) | Hardened (exact float `[0.850, 1.150]`) | `TemporalAnalysisEngine.analyze_rules` |
+| Aged dormant-turned-mule (diluted lifetime history) | Gap | **Implemented (`F5`)** (`WINDOWED_PASSTHROUGH`, `24h`/`7d` + baseline Z-score) | `ml/features/p0_signals.py`, `ml/temporal/engine.py` |
+| Account Takeover (ATO) balance sweep | Gap | **Implemented (`F1`)** (`balance_drain_ratio_max`, explicit `PRE_TX`/`POST_TX` semantics, new device / channel switch) | `ml/features/p0_signals.py`, `ml/temporal/engine.py` |
+| Geo-impossible travel / ATO sweep | Gap | **Implemented (`F2`)** (`GEO_IMPOSSIBLE_TRAVEL`, `ATO_GEO_SWEEP`, Haversine km/h >= 900 + normalized city lookup) | `ml/features/p0_signals.py`, `ml/temporal/engine.py` |
+| Micro-probe -> large cashout spike | Gap | **Implemented (`F3`)** (`MICRO_PROBE_SPIKE`, `np.searchsorted` + monotonic deque $O(N \log N)$) | `ml/features/p0_signals.py`, `ml/temporal/engine.py` |
+| Shared IP botnet / emulator farm | Gap (device-only) | **Implemented (`F16`)** (`SHARED_IP_FARM`, 1h sliding window, RFC1918/CGNAT/allowlist exclusion) | `ml/graph/engine.py`, `ml/graph/intelligence_v2.py` |
+| Multi-hop laundering loops (>= 3 hops) | Covered | Covered (`cycles_3plus`, excludes 2-node `A <-> B` pairs) | `ml/graph/intelligence_v2.py` |
+| Missing telemetry & cold-start accounts | Partial (`graph` only, `temporal >= 2`) | **Implemented (`P0`)** (`tx_count < 3` marks `temporal` & `graph` `informative=False`, `has_*_telemetry` flags) | `ml/features/p0_signals.py`, `pipeline_orchestrator.py` |
+| Multi-session threshold smurfing / co-beneficiary / peel chains | Gap | **Planned (`P1`/`P2`)** (`F4`, `F6`–`F15`) | `v2.1` / `v2.2` / `v2.3` roadmap |
+
+### Feature & Typology Catalogue (`F1`–`F16`)
+
+| ID | Signal / Typology | Priority | Implementation / Scope |
+| :--- | :--- | :--- | :--- |
+| `F1` | **Account Takeover (ATO) -> Full Balance Sweep** (`balance_drain_ratio_max`) | **P0 (Done)** | `PRE_TX` default semantics (`amount / account_balance`); configurable `POST_TX`; pairs with new device or 1h channel switch (`ATO_BALANCE_DRAIN`). |
+| `F2` | **Geo-Impossible Travel** (`geo_max_implied_kmh`) | **P0 (Done)** | Canonical city lookup + `lat,lon` parser; spherical Haversine velocity (`>= 900 km/h`); sets `geo_unresolved_location_flag=1.0` instead of false alarms on unknown towns. |
+| `F3` | **Micro-Probing / Card Testing -> Big Hit** (`probe_then_spike_ratio`) | **P0 (Done)** | Outbound `<= 25` followed within 1h by `>= 20x` spike (`>= 500`); vectorized `np.searchsorted` + deque ($O(N \log N)$). |
+| `F4` | **SIM-Swap / Credential Reset -> Night Cash-Out** | **P0 (Queued)** | Device change + first-time `beneficiary_id` + `00:00–05:00` transfer surge (`new_device_new_beneficiary_flag`). |
+| `F5` | **Aged Mule / "Masked History" Laundering** (`24h`/`7d` + baseline Z-score) | **P0 (Done)** | Core-field-only detection of sudden passthrough bursts (`WINDOWED_PASSTHROUGH`) diluted in lifetime ratios. |
+| `F6` | **Co-Beneficiary Mule Syndicate** | **P1 (Planned)** | Multiple unrelated senders (`> 5`) with `shared_device_accounts = 0` funnelling to 1 `beneficiary_id`. |
+| `F7` | **Sub-Rule Micro-Smurfing (`< 2,000`)** | **P1 (Planned)** | Low-CV repeated transfers (`CV < 0.08`, exact amounts below the legacy `2000..9999` structuring window). |
+| `F8` | **Cross-Currency FX Arbitrage / Layering Hop** | **P1 (Planned)** | Rapid inbound `USD` -> outbound `EUR`/`GBP`/`INR` within `<= 2h` using FX-normalized passthrough ratios. |
+| `F9` | **Shell Merchant Collusion / Cash-Out Proxy** | **P1 (Planned)** | High volume concentration (`merchant_hhi > 0.70`) + high-ticket off-peak settlements. |
+| `F10` | **Vishing / Social-Engineering Guided Transfer** | **P1 (Planned)** | Known `device_id`/`location` combined with ascending step-up amounts to a novel `beneficiary_id`. |
+| `F11` | **Card BIN Brute-Force Enumeration** | **P1 (Planned)** | Sub-10s multi-account sequential attempts originating from a single `ip_address` or `device_id`. |
+| `F12` | **Synchronized "Batch Drop" Syndicate** | **P2 (Planned)** | Tight cross-account timestamp synchronization (`std(ts) < 120s`) across `/24` IP subnet cohorts. |
+| `F13` | **Split-Hop Peel Chain (`A -> B -> C -> D`)** | **P1 (Planned)** | Monotonic 5–15% decay (`0.85 <= hop_out/hop_in <= 0.98`) across `>= 3` directed hops within `6h` when closed cycles are absent. |
+| `F14` | **Circular Loan-Repayment / Wash Trading Loop** | **P2 (Planned)** | High `reciprocity_ratio > 0.80` + high turnover with near-zero `net_flow`. |
+| `F15` | **Credit Card Refund / Chargeback Bust-Out** | **P2 (Planned)** | Credit-limit burst followed by `REFUND`/`REVERSAL` flows across alternative channels. |
+| `F16` | **Shared IP Subnets Without Device Reuse (Emulator Farm)** (`shared_ip_accounts_1h`) | **P0 (Done)** | Correlates `>= 3` distinct accounts per eligible public IP within 1h; skips RFC1918, `100.64.0.0/10` CGNAT, and `SHARED_IP_ALLOWLIST`. |
+
+### Edge Cases, False-Positive Controls & Adversarial Threat Model
+
+- **Edge Cases & False-Positive Controls:**
+  - **Carrier CGNAT & Office NAT (`F16`):** Private IPs (`10.x`, `172.16.x`, `192.168.x`), carrier CGNAT (`100.64.0.0/10`), and explicitly configured enterprise NATs (`SHARED_IP_ALLOWLIST`) never generate `SHARED_IP_FARM` alerts.
+  - **Location String Variance (`F2`):** `"Mumbai"` and `"Mumbai, IN"` normalize to identical coordinates (`0.0 km/h`); unmapped rural towns raise `geo_unresolved_location_flag=1.0` without triggering impossible travel.
+  - **Legitimate Payroll & Bill-Splitting (`GraphIntelligenceV2`):** High counterparty repeat ratios discount asymmetric hub penalties; 2-node reciprocal pairs (`A <-> B`) are excluded from 3+-hop circular ring alerts.
+  - **Cold-Start & Missing Columns:** Accounts with `< COLD_START_MIN_TX` (`3`) transactions mark `is_cold_start=1.0` and set `temporal_rules` & `graph_intelligence_v2` `informative=False` for `EvidenceFusionV2` abstention. Optional telemetry columns preserve explicit `has_*_telemetry` presence flags instead of fabricating zero-value anomalies.
+- **Adversarial Threat Model & Integrity Controls:**
+  - *Strict `as_of` Causality:* Feature extractors (`FeatureExtractorV2`, `FeatureExtractorV21`) and temporal rules (`TemporalAnalysisEngine.analyze_rules`) accept explicit `as_of` timestamps so future events never leak into historical baselines.
+  - *DB Telemetry Persistence:* Upload ingestion (`apps/api/app/services/ingestion.py`) stores optional enrichment fields (`device_id`, `ip_address`, `location`, `country`, `channel`, `merchant_id`, `beneficiary_id`, `account_balance`) in `Transaction.metadata_json` and `transaction_loader.py` reconstructs them for asynchronous re-investigations.
+  - *CSV Formula Injection Defense:* Both `apps/web/src/lib/sanitize.ts` (`sanitizeCsvCell`) and `ml/preprocessing/csv_parser.py` (`sanitize_csv_cell`) neutralize leading spreadsheet prefixes (`=`, `+`, `-`, `@`, `\t`, `\r`).
+
+### Evaluation Strategy & Layer Responsibility Matrix
+
+- **Evaluation Protocol (`scripts/evaluate_v21_comparison.py`, `scripts/evaluate_real_world_v2.py`):**
+  - Strictly chronological, entity-disjoint train/validation/test splits (`verify_temporal_entity_split`).
+  - Operating thresholds calibrated on validation sets via target FPR (`select_threshold_for_fpr`) — never hardcoded to `0.5`.
+  - Reported metrics: **PR-AUC** (primary for class imbalance), **ROC-AUC**, **Recall @ FPR <= 1%**, **False Positives per 1,000 legit accounts**, **Recall @ Precision >= 80%**, **Precision@10**, **Brier score**, and **ECE**.
+  - On the external OpenML ULB credit-card transaction benchmark (`docs/evaluation/release_metrics_summary.json`), `sup_xgboost_reg` achieved `ROC-AUC = 0.9788` / `PR-AUC = 0.7699` and `sup_random_forest_d8` achieved `PR-AUC = 0.7820` (`graph_and_sequence_applicable = false`, single-transaction prediction unit).
+
+| Layer | Module | Primary Role | Missing / Sparse Data Behavior |
+| :--- | :--- | :--- | :--- |
+| **Temporal Rules** | `ml/temporal/engine.py` | Fast, deterministic pattern reason codes (`RAPID_PASSTHROUGH`, `WINDOWED_PASSTHROUGH`, `ATO_BALANCE_DRAIN`, `GEO_IMPOSSIBLE_TRAVEL`, `MICRO_PROBE_SPIKE`) | Marks `informative=False` when `tx_count < 3`; disables optional rules when `has_*_telemetry == 0`. |
+| **Graph Intelligence** | `ml/graph/engine.py`, `ml/graph/intelligence_v2.py` | Multi-hop rings (`>= 3`), fan-in/out hubs with repeat-ratio discounts, device clusters, `SHARED_IP_FARM` | Excludes CGNAT/private/allowlisted IPs; `topology_informative=False` when `tx_count < 3` or degree `< 3`. |
+| **Supervised ML** | `ml/supervised/champion.py` (`FeatureExtractorV2` / `V21`) | Calibrated non-linear interaction scoring across `52` (V2.0) or `71` (V2.1) causal features with TreeSHAP attribution | Flags `ood_detected` on domain shift; schema-versioned artifacts preserve `v2.0.0` compatibility. |
+| **Evidence Fusion** | `ml/fusion/engine_v2.py` | Aggregates calibrated/supporting signals weighted by `informative` state, confidence, and conflict | Triggers `ABSTAIN_HUMAN_REVIEW` when primary OOD/degraded or supporting coverage is insufficient. |
+
 ---
 
 ## 📑 Enterprise Documentation Suite
