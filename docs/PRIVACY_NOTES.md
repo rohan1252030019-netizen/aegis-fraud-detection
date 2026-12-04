@@ -15,7 +15,10 @@ AEGIS ingestion optionally accepts fields used for fraud & ATO detection (`ml/fe
 
 - **Helper Module:** `ml/features/privacy.py` (`hash_pii_token`, `mask_ip_for_log`, `mask_device_for_log`, `mask_location_for_log`, `sanitize_log_telemetry`).
 - **Integration Point:** `apps/api/app/services/audit_log.py` (`redact_sensitive_payload`) automatically masks `ip_address`, `device_id`, and `location` inside audit JSON payloads before canonical hashing and Ed25519 signing.
-- **Salt Management:** Defaults cleanly to `AEGIS_PII_MASK_SALT`; in production deployments, inject an environment-managed secret salt via KMS/Docker Secrets so cross-environment log hashes cannot be rainbow-reversed.
+- **Salt Management:** `AEGIS_PII_MASK_SALT` is the only stable salt source.
+  - **Production (`ENVIRONMENT=production`):** the API refuses to start (module-import `RuntimeError`) when the salt is missing; inject it via KMS/Docker Secrets so cross-environment log hashes cannot be rainbow-reversed.
+  - **Development/test:** when the variable is unset, a random per-process salt is generated (`secrets.token_hex(16)`) and a single warning is logged. Hashes are deterministic only within that process; set the variable to correlate hashes across restarts.
+  - No constant fallback salt exists in code.
 
 ## 3. Data Retention & Fixture Boundaries
 

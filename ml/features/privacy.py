@@ -7,11 +7,43 @@ non-reversible correlation hashes (`ip_<sha12>`, `dev_<sha12>`, `loc_<sha12>`).
 from __future__ import annotations
 
 import hashlib
+import logging
 import os
+import secrets
 from typing import Any
 
+logger = logging.getLogger(__name__)
+
 _PII_FIELDS = frozenset({"ip_address", "device_id", "location"})
-_SALT = os.environ.get("AEGIS_PII_MASK_SALT", "aegis-pii-log-salt-v1")
+_SALT_ENV_VAR = "AEGIS_PII_MASK_SALT"
+
+
+def _resolve_salt() -> str:
+    """Return the log-pseudonym salt, failing closed in production.
+
+    Precedence: explicit environment secret -> random per-process salt (dev/test).
+    A constant fallback is deliberately forbidden so log hashes cannot be
+    rainbow-tabled across deployments.
+    """
+    configured = os.environ.get(_SALT_ENV_VAR, "").strip()
+    if configured:
+        return configured
+    environment = os.environ.get("ENVIRONMENT", "development").strip().lower()
+    if environment == "production":
+        raise RuntimeError(
+            f"{_SALT_ENV_VAR} must be set to an environment-managed secret in production; "
+            "refusing to start with a predictable PII log-mask salt."
+        )
+    generated = secrets.token_hex(16)
+    logger.warning(
+        "%s is not set; using a random per-process PII log-mask salt. "
+        "Cross-process log correlation will not be stable until a secret is configured.",
+        _SALT_ENV_VAR,
+    )
+    return generated
+
+
+_SALT = _resolve_salt()
 
 
 def hash_pii_token(value: str, prefix: str = "pii") -> str:
