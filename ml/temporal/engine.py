@@ -6,7 +6,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
 import pandas as pd
+from ml.features.config_loader import load_detection_thresholds
 from ml.features.p0_signals import P0Config, compute_account_p0_signals
+from ml.features.p1_p2_signals import compute_account_p1_p2_signals
 from ml.fusion.evidence import EvidenceItem, EvidenceSourceType, EvidenceSeverity
 from ml.temporal.transformer import TemporalTransformerEngine
 
@@ -281,6 +283,155 @@ class TemporalAnalysisEngine:
                 rule_or_model="Rule_MicroProbeSpike_v1.0",
                 description=f"Small balance-testing probe followed within 1h by {probe_ratio:.1f}x outbound sweep.",
             ))
+
+        # P1 & P2 Causal Signals
+        tcfg = load_detection_thresholds()
+        p1p2_out = compute_account_p1_p2_signals(
+            account_id,
+            acc_txs,
+            sends,
+            receives,
+            as_of=as_of,
+            thresholds=tcfg,
+        )
+        p1_feats = p1p2_out["features"]
+
+        # Edge downgrade: festival retail bursts across established merchants on owner device
+        if p1p2_out["is_festival_burst_benign"] and any(p["pattern"] == "BURST_ACTIVITY" for p in detected):
+            score = max(0.0, score - 25.0)
+            for p in detected:
+                if p["pattern"] == "BURST_ACTIVITY":
+                    p["severity"] = 0.25
+                    p["description"] += " [downgraded: established retail merchant & owner device]"
+
+        # Pattern 8 (F7): Sub-2000 Micro-Smurfing
+        min_micro_cnt = int(tcfg.get("micro_structuring_min_count", 5))
+        if p1_feats["low_cv_cluster_count_24h"] >= min_micro_cnt:
+            detected.append({
+                "pattern": "MICRO_STRUCTURING",
+                "description": f"Uniform sub-threshold outbound batch ({int(p1_feats['low_cv_cluster_count_24h'])} low-CV txs in 24h)",
+                "severity": 0.72,
+            })
+            score += 25.0
+            evidence_list.append(EvidenceItem(
+                source_type=EvidenceSourceType.TEMPORAL_RULE,
+                source_record=str(sends.iloc[-1].get("transaction_id", "")) if not sends.empty else account_id,
+                entity_id=account_id,
+                feature="low_cv_cluster_count_24h",
+                observed_value=int(p1_feats["low_cv_cluster_count_24h"]),
+                expected_value=f"< {min_micro_cnt} uniform sub-2000 splits",
+                severity=EvidenceSeverity.MEDIUM,
+                score_contribution=25.0,
+                rule_or_model="Rule_MicroStructuring_v1.0",
+                description="Uniform repeated micro-transfers structured below legacy reporting thresholds.",
+            ))
+
+        # Pattern 9 (F8): Cross-Currency FX Passthrough Layering
+        fx_ratio = p1_feats["fx_normalized_passthrough_ratio"]
+        p_min = float(tcfg.get("passthrough_ratio_min", 0.85))
+        p_max = float(tcfg.get("passthrough_ratio_max", 1.15))
+        if p1_feats["currency_diversity_24h"] >= 2.0 and (p_min - 1e-9) <= fx_ratio <= (p_max + 1e-9):
+            detected.append({
+                "pattern": "FX_PASSTHROUGH_LAYERING",
+                "description": f"Cross-currency inbound/outbound passthrough ratio={fx_ratio:.3f} (USD-normalized)",
+                "severity": 0.82,
+            })
+            score += 35.0
+            evidence_list.append(EvidenceItem(
+                source_type=EvidenceSourceType.TEMPORAL_RULE,
+                source_record=str(sends.iloc[-1].get("transaction_id", "")) if not sends.empty else account_id,
+                entity_id=account_id,
+                feature="fx_normalized_passthrough_ratio",
+                observed_value=round(fx_ratio, 3),
+                expected_value="Single-currency or < 0.85 / > 1.15",
+                severity=EvidenceSeverity.HIGH,
+                score_contribution=35.0,
+                rule_or_model="Rule_FXLayering_v1.0",
+                description="Rapid cross-currency inflow and outflow closely matching under USD FX conversion.",
+            ))
+
+        # Pattern 10 (F4): SIM-Swap / Credential Reset Night Cashout
+        if p1_feats["new_device_new_beneficiary_flag"] >= 1.0:
+            detected.append({
+                "pattern": "SIM_SWAP_NIGHT_CASHOUT",
+                "description": "New device sending funds to novel beneficiary during off-hour [00:00-05:00) window",
+                "severity": 0.82,
+            })
+            score += 35.0
+            evidence_list.append(EvidenceItem(
+                source_type=EvidenceSourceType.TEMPORAL_RULE,
+                source_record=str(sends.iloc[-1].get("transaction_id", "")) if not sends.empty else account_id,
+                entity_id=account_id,
+                feature="new_device_new_beneficiary_flag",
+                observed_value=1.0,
+                expected_value="0.0",
+                severity=EvidenceSeverity.HIGH,
+                score_contribution=35.0,
+                rule_or_model="Rule_SimSwapNightCashout_v1.0",
+                description="New device paired with first-time beneficiary transfer during high-risk night hours.",
+            ))
+
+        # Pattern 11 (F9): Shell Merchant Collusion
+        if (
+            len(acc_txs) >= 5
+            and p1_feats["merchant_hhi"] >= float(tcfg.get("shell_merchant_min_hhi", 0.70))
+            and p1_feats["merchant_night_tx_ratio"] >= float(tcfg.get("shell_merchant_min_night_ratio", 0.50))
+        ):
+            detected.append({
+                "pattern": "SHELL_MERCHANT_COLLUSION",
+                "description": f"Merchant concentration HHI={p1_feats['merchant_hhi']:.2f} with night ratio={p1_feats['merchant_night_tx_ratio']:.2f}",
+                "severity": 0.75,
+            })
+            score += 25.0
+
+        # Pattern 12 (F10): Vishing Ascending Step-Up Sequence
+        min_steps = int(tcfg.get("vishing_min_ascending_steps", 3))
+        if (
+            p1_feats["ascending_amount_sequence_1h"] >= min_steps
+            and p1_feats["novel_counterparty_ratio"] >= 0.60
+            and p1_feats["amount_vs_user_p95"] >= 2.0
+        ):
+            detected.append({
+                "pattern": "VISHING_ASCENDING_TRANSFER",
+                "description": f"Escalating sequence of {int(p1_feats['ascending_amount_sequence_1h'])} novel transfers in 1h (>=2x p95)",
+                "severity": 0.78,
+            })
+            score += 30.0
+
+        # Pattern 13 (F11): Card BIN Brute-Force Enumeration
+        if p1_feats["sub_10sec_burst_count"] >= int(tcfg.get("bin_bruteforce_sub10s_count", 4)):
+            detected.append({
+                "pattern": "BIN_BRUTE_FORCE_BURST",
+                "description": f"Detected {int(p1_feats['sub_10sec_burst_count'])} sub-10s enumeration bursts",
+                "severity": 0.78,
+            })
+            score += 30.0
+
+        # Pattern 14: Low-and-Slow Drip Passthrough (30d/90d)
+        if (
+            not any(p["pattern"] in {"RAPID_PASSTHROUGH", "WINDOWED_PASSTHROUGH"} for p in detected)
+            and len(sends) >= 3
+            and len(receives) >= 3
+            and (
+                (p_min - 1e-9) <= p1_feats["passthrough_ratio_30d"] <= (p_max + 1e-9)
+                or (p_min - 1e-9) <= p1_feats["passthrough_ratio_90d"] <= (p_max + 1e-9)
+            )
+        ):
+            slow_r = p1_feats["passthrough_ratio_30d"] or p1_feats["passthrough_ratio_90d"]
+            detected.append({
+                "pattern": "LOW_AND_SLOW_PASSTHROUGH",
+                "description": f"Long-horizon (30d/90d) drip passthrough ratio={slow_r:.3f}",
+                "severity": 0.74,
+            })
+            score += 30.0
+
+        # Explicit Payroll Whitelist Indicator (zero risk penalty)
+        if p1p2_out["is_payroll_whitelisted"] and score == 0.0:
+            detected.append({
+                "pattern": "LEGITIMATE_PAYROLL_PATTERN",
+                "description": "Recurring inbound-free dispersal signature consistent with payroll hub",
+                "severity": 0.0,
+            })
 
         return round(score, 1), detected, evidence_list
 

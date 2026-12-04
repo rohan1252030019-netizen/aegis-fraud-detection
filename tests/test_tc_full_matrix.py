@@ -12,7 +12,6 @@ import uuid
 from fastapi.testclient import TestClient
 import numpy as np
 import pandas as pd
-import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -86,7 +85,6 @@ def _isolated_api_client(tmp_path: Path, monkeypatch):
     return TestClient(app), eng, factory, org_id, tok
 
 
-@pytest.mark.xfail(reason="Pending Phase 3 P1 F6 Co-Beneficiary issue", strict=False)
 def test_tc05_co_beneficiary_syndicate():
     """TC-05 (P1 F6):
     Input: 8 distinct senders (zero shared devices/IPs) sending to shared `beneficiary_id=BEN_777` in 3h.
@@ -113,7 +111,6 @@ def test_tc05_co_beneficiary_syndicate():
     assert any("BENEFICIARY" in p["pattern"] for p in g2.detected_patterns)
 
 
-@pytest.mark.xfail(reason="Pending Phase 3 P1 F7 Micro-Structuring issue", strict=False)
 def test_tc06_sub_2000_micro_structuring():
     """TC-06 (P1 F7):
     Input: 7 transfers of `$1,450.00` within 45 minutes (`CV=0`, below `$2,000` rule floor).
@@ -347,7 +344,6 @@ def test_tc17_and_tc18_ood_and_unavailable_primary_force_abstention():
     assert res_unavail.human_review_recommended is True
 
 
-@pytest.mark.xfail(reason="Pending Phase 3 P1 F8 FX-Layering issue", strict=False)
 def test_tc19_cross_currency_fx_layering():
     """TC-19 (P1 F8):
     Input: `+10,000 USD` inbound, `-9,150 EUR` outbound within 20 minutes.
@@ -379,7 +375,6 @@ def test_tc19_cross_currency_fx_layering():
     assert any(p["pattern"] == "FX_PASSTHROUGH_LAYERING" for p in detected)
 
 
-@pytest.mark.xfail(reason="Pending Phase 3 P1 F13 Peel-Chain issue", strict=False)
 def test_tc20_directed_peel_chain_depth3():
     """TC-20 (P1 F13):
     Input: Directed path `ACC_0 -> ACC_1 ($10k) -> ACC_2 ($9.3k) -> ACC_3 ($8.7k)` within 90 min.

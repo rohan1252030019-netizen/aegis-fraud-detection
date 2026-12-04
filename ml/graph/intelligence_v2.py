@@ -19,6 +19,7 @@ from typing import Any, Optional
 import networkx as nx
 import pandas as pd
 
+from ml.features.config_loader import load_detection_thresholds
 from ml.features.p0_signals import P0Config
 from ml.fusion.evidence import EvidenceItem, EvidenceSeverity, EvidenceSourceType
 from ml.graph.engine import FinancialGraphEngine, GraphContext
@@ -293,6 +294,68 @@ class GraphIntelligenceV2:
                 rule_or_model="GraphIntelligenceV2_SharedIPFarm",
                 description=f"Public IP shared across {ip_accs} accounts in 1h window (distinct devices={ip_devs}).",
             ))
+
+        # 5. P1 F6 Co-Beneficiary Syndicate
+        tcfg = load_detection_thresholds()
+        p1_p2 = ctx.p1_p2_context or {}
+        min_ben = int(tcfg.get("co_beneficiary_min_senders", 5))
+        _, ben_indeg, _ = p1_p2.get("beneficiary_map", {}).get(account_id, (0, 0, 0.0))
+        if ben_indeg >= min_ben:
+            pts = 35.0
+            risk += pts
+            detected.append({
+                "pattern": "CO_BENEFICIARY_CONCENTRATION",
+                "description": f"{ben_indeg} distinct senders routing funds to shared external beneficiary",
+                "severity": 0.80,
+            })
+            evidence.append(EvidenceItem(
+                source_type=EvidenceSourceType.GRAPH_TOPOLOGY,
+                source_record=account_id,
+                entity_id=account_id,
+                feature="beneficiary_in_degree",
+                observed_value=ben_indeg,
+                expected_value=f"< {min_ben} senders per beneficiary",
+                severity=EvidenceSeverity.HIGH,
+                score_contribution=pts,
+                rule_or_model="GraphIntelligenceV2_CoBeneficiary",
+                description=f"{ben_indeg} senders converging onto common external beneficiary endpoint.",
+            ))
+
+        # 6. P1 F13 Directed Peel Chain (depth >= 3 within 6h, decay 0.85..0.98)
+        min_peel = int(tcfg.get("peel_chain_min_hops", 3))
+        peel_depth, peel_cons = p1_p2.get("peel_chain_map", {}).get(account_id, (0, 0.0))
+        if peel_depth >= min_peel:
+            pts = 40.0
+            risk += pts
+            detected.append({
+                "pattern": "PEEL_CHAIN_DETECTED",
+                "description": f"Split-hop peel chain depth={peel_depth} in 6h (mean hop ratio={peel_cons:.3f})",
+                "severity": 0.85,
+            })
+            evidence.append(EvidenceItem(
+                source_type=EvidenceSourceType.GRAPH_TOPOLOGY,
+                source_record=account_id,
+                entity_id=account_id,
+                feature="peel_chain_depth_6h",
+                observed_value=peel_depth,
+                expected_value="No monotonic slight-decay forwarding chains",
+                severity=EvidenceSeverity.CRITICAL,
+                score_contribution=pts,
+                rule_or_model="GraphIntelligenceV2_PeelChain",
+                description=f"Directed {peel_depth}-hop peel chain detected within 6h.",
+            ))
+
+        # 7. Payroll Whitelist Pattern Notice (when inbound=0 & repeat dispersal without risk)
+        payroll_wl = {str(x).strip() for x in (tcfg.get("payroll_allowlist", []) or []) if str(x).strip()}
+        if account_id in payroll_wl or (in_deg == 0 and out_deg >= 4 and out_repeat_ratio >= 0.40 and len(shared_dev) == 0 and ip_accs == 0 and peel_depth == 0):
+            if account_id in payroll_wl:
+                risk = 0.0
+                detected = []
+            detected.append({
+                "pattern": "LEGITIMATE_PAYROLL_PATTERN",
+                "description": "High repeat outbound dispersal with zero inflows/passthrough consistent with payroll",
+                "severity": 0.0,
+            })
 
         final_risk = min(100.0, round(risk, 1))
         pr_val = float(v2_context["pagerank"].get(account_id, 0.0))

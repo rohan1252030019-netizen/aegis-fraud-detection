@@ -1,0 +1,87 @@
+# AEGIS Unified Detection Thresholds & Operational Policy (v2.1.0)
+# Centralized configuration replacing hardcoded rule/feature constants.
+# Every parameter includes its domain/security justification.
+
+# --- Cold-Start & Uncertainty Gating ---
+# Accounts with < 3 transactions lack reliable variance/topology; force informative=False -> ABSTAIN_HUMAN_REVIEW.
+cold_start_min_tx: 3
+
+# --- Account Balance Semantics (F1) ---
+# Confirmed via ml/preprocessing/schema_adapter.py ("Pre-transaction account balance") and sample CSV ledger.
+balance_is_pre_tx: true
+# Trigger threshold when single debit consumes >= 85% of pre-tx balance alongside ATO context.
+balance_drain_alert_ratio: 0.85
+
+# --- Passthrough Bounds (F5 & Legacy Rule) ---
+# Exact closed interval [0.85, 1.15] accounts for 0-15% bank/FX transfer deductions without widening FPs.
+passthrough_ratio_min: 0.85
+passthrough_ratio_max: 1.15
+# Z-score threshold vs account's own >7d history separating aged mule activation from baseline variance.
+passthrough_zscore_min: 2.0
+# Long-window lookback thresholds catching low-and-slow weekly drip laundering.
+slow_drip_window_30d_sec: 2592000.0
+slow_drip_window_90d_sec: 7776000.0
+
+# --- Geo-Impossible Travel (F2) ---
+# Commercial jet cruise speed ~900 km/h; implied velocities above this over >= 50 km indicate spoofing/ATO.
+geo_max_speed_kmh: 900.0
+geo_min_distance_km: 50.0
+
+# --- Shared IP & Spoofed Device Farms (F16) ---
+# 1h sliding correlation across >= 3 distinct accounts catches bot/emulator farms behind shared proxies.
+shared_ip_window_sec: 3600.0
+shared_ip_min_accounts: 3
+# Exclude RFC1918 private LAN and RFC6598 100.64.0.0/10 carrier-grade NAT to avoid mobile/office FPs.
+shared_ip_skip_private_and_cgnat: true
+shared_ip_allowlist: []
+
+# --- Micro-Probing / Card Testing (F3) ---
+# Probe transfers <= 25 followed within 1h by >= 20x spike (>= 500) reflect penny-drop validation before sweep.
+probe_max_amount: 25.0
+probe_spike_window_sec: 3600.0
+probe_min_ratio: 20.0
+probe_min_spike_amount: 500.0
+
+# --- P1 Detection Thresholds (F4, F6-F11, F13) ---
+# F4 SIM-Swap Night Cash-Out: local/UTC quiet hours [00:00, 05:00) paired with new device & first-time beneficiary.
+night_hour_start: 0
+night_hour_end: 5
+# F6 Co-Beneficiary Syndicate: >= 5 unrelated sender accounts paying the same beneficiary_id.
+co_beneficiary_min_senders: 5
+co_beneficiary_window_sec: 86400.0
+# F7 Micro-Smurfing: uniform sub-2000 splits (CV < 0.08 across >= 5 txs in 24h) below legacy 2000..9999 floor.
+micro_structuring_max_amount: 2000.0
+micro_structuring_min_count: 5
+micro_structuring_max_cv: 0.08
+# F8 Cross-Currency FX Layering: rapid cross-currency conversion within 2h using configurable FX rates.
+fx_layering_window_sec: 7200.0
+# F9 Shell Merchant Collusion: high HHI (> 0.70) concentration with >= 50% off-peak volume.
+shell_merchant_min_hhi: 0.70
+shell_merchant_min_night_ratio: 0.50
+# F10 Vishing Ascending Sequence: >= 3 strictly increasing transfers in 1h reaching >= 2x user p95.
+vishing_min_ascending_steps: 3
+# F11 BIN Brute-Force: >= 4 rapid outbound/auth events separated by < 10s, or >= 5 distinct accounts per IP in 10m.
+bin_bruteforce_sub10s_count: 4
+bin_bruteforce_ip_accounts_10m: 5
+# F13 Split-Hop Peel Chain: >= 3 directed hops within 6h losing 2-15% (out/in in [0.85, 0.98]) per hop.
+peel_chain_decay_min: 0.85
+peel_chain_decay_max: 0.98
+peel_chain_min_hops: 3
+peel_chain_window_sec: 21600.0
+
+# --- Whitelists & Adversarial Guardrails ---
+payroll_allowlist: []
+adversarial_decay_half_life_sec: 3600.0
+threat_memory_feedback_weight_cap: 0.35
+
+# --- Reference FX Rates to USD (configurable; override cleanly without code edits) ---
+fx_rates_to_usd:
+  USD: 1.0
+  EUR: 1.085
+  GBP: 1.27
+  INR: 0.012
+  AED: 0.2723
+  SGD: 0.745
+  CAD: 0.73
+  AUD: 0.65
+  JPY: 0.0067

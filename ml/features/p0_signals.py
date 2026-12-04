@@ -11,7 +11,7 @@ Covers:
 from __future__ import annotations
 
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 import ipaddress
 import math
@@ -20,6 +20,8 @@ from typing import Any, Collection
 
 import numpy as np
 import pandas as pd
+
+from ml.features.config_loader import load_detection_thresholds
 
 OPTIONAL_TELEMETRY_COLUMNS: tuple[str, ...] = (
     "device_id",
@@ -105,22 +107,32 @@ _COUNTRY_SUFFIX_RE = re.compile(
 )
 
 
+def _cfg_default(key: str, fallback: Any) -> Any:
+    return load_detection_thresholds().get(key, fallback)
+
+
 @dataclass(frozen=True)
 class P0Config:
-    """Configurable thresholds and semantics for P0 fraud signals."""
+    """Configurable thresholds and semantics for P0 fraud signals loaded from YAML defaults."""
 
-    cold_start_min_tx: int = 3
-    balance_semantics: str = "PRE_TX"  # "PRE_TX" or "POST_TX"
-    geo_max_speed_kmh: float = 900.0
-    geo_min_distance_km: float = 50.0
-    shared_ip_window_sec: float = 3600.0
-    shared_ip_min_accounts: int = 3
-    shared_ip_allowlist: frozenset[str] = frozenset()
-    shared_ip_skip_private_and_cgnat: bool = True
-    probe_max_amount: float = 25.0
-    probe_spike_window_sec: float = 3600.0
-    probe_min_ratio: float = 20.0
-    probe_min_spike_amount: float = 500.0
+    cold_start_min_tx: int = field(default_factory=lambda: int(_cfg_default("cold_start_min_tx", 3)))
+    balance_semantics: str = field(
+        default_factory=lambda: "PRE_TX" if bool(_cfg_default("balance_is_pre_tx", True)) else "POST_TX"
+    )
+    geo_max_speed_kmh: float = field(default_factory=lambda: float(_cfg_default("geo_max_speed_kmh", 900.0)))
+    geo_min_distance_km: float = field(default_factory=lambda: float(_cfg_default("geo_min_distance_km", 50.0)))
+    shared_ip_window_sec: float = field(default_factory=lambda: float(_cfg_default("shared_ip_window_sec", 3600.0)))
+    shared_ip_min_accounts: int = field(default_factory=lambda: int(_cfg_default("shared_ip_min_accounts", 3)))
+    shared_ip_allowlist: frozenset[str] = field(
+        default_factory=lambda: frozenset(str(x) for x in (_cfg_default("shared_ip_allowlist", []) or []))
+    )
+    shared_ip_skip_private_and_cgnat: bool = field(
+        default_factory=lambda: bool(_cfg_default("shared_ip_skip_private_and_cgnat", True))
+    )
+    probe_max_amount: float = field(default_factory=lambda: float(_cfg_default("probe_max_amount", 25.0)))
+    probe_spike_window_sec: float = field(default_factory=lambda: float(_cfg_default("probe_spike_window_sec", 3600.0)))
+    probe_min_ratio: float = field(default_factory=lambda: float(_cfg_default("probe_min_ratio", 20.0)))
+    probe_min_spike_amount: float = field(default_factory=lambda: float(_cfg_default("probe_min_spike_amount", 500.0)))
 
 
 _CGNAT_NET = ipaddress.ip_network("100.64.0.0/10")
