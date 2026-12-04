@@ -14,4 +14,4 @@
 | **Phase 6** | Evaluation (`evaluate_v21_comparison.py` + Fusion abstention metrics, no accuracy metric) | **DONE** | `V2.0 (52)` vs `V2.1 (76)` vs `V2.2 (103)` + Fusion V2 abstention measured on seed=42 | 2026-12-04 08:12 |
 | **Phase 6.5** | API/UI Reason Codes, PII Log Masking (`docs/PRIVACY_NOTES.md`), YAML Config, CI Coverage | **DONE** | `reason_codes` in API + Next.js UI; `audit_log.py` masks IP/device/loc; `.github/workflows/ci.yml` saves `coverage.xml` | 2026-12-04 08:12 |
 | **Phase 7** | GitHub Issues (`docs/issues/*.md`) + `docs/ROADMAP.md` | **DONE** | 13 copy-paste issues across `v2.1`–`v2.3` + dependency roadmap | 2026-12-04 08:12 |
-| **Phase 8** | `README.md` / `docs/FRAUD_COVERAGE.md` finalization & clean commit history | **DONE** | `268 passed, 2 skipped`, `82%` cov (`coverage.xml`), `ruff check` + `tsc --noEmit` 0 errors | 2026-12-04 08:15 |
+| **Phase 8** | `README.md` / `docs/FRAUD_COVERAGE.md` finalization & clean commit history | **DONE** | `268 passed, 2 skipped`, `82%` cov (`coverage.xml`), `ruff check` + `tsc --noEmit` + Next.js `npm run build` (14/14 routes) 0 errors | 2026-12-04 08:17 |
