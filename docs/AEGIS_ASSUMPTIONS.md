@@ -21,3 +21,15 @@
 - **Same-Device Travel Continuity (`F2`):** When consecutive geolocation hops share the same non-empty `device_id` and implied velocity exceeds `geo_max_speed_kmh` slightly (or is `< 900 km/h`), severity is downgraded rather than auto-escalated as an ATO sweep.
 - **FX Conversion Table (`F8`):** Offline deterministic FX reference rates are stored in configurable mapping (`DEFAULT_FX_RATES_TO_USD`) in config/module constants so no network calls are required and rates are overrideable without code changes.
 - **Live PostgreSQL & Network Retraining:** No external network dataset downloads or heavy multi-seed GPU training are executed autonomously; offline `scripts/evaluate_v21_comparison.py` runs on synthetic splits and any unavailable PostgreSQL 16 service is reported honestly as `SKIPPED` (`NOT RUN` for external datasets).
+
+## Independent Review Decisions (2026-12-06)
+- **Severity policy:** Any remaining High finding blocks merge (`MERGE-READY: NO`); Medium/Low must be fixed or recorded in `docs/AEGIS_BLOCKERS.md`.
+- **Graph V2 scope:** The V2 structural graph is built once per batch in `AegisPipelineOrchestrator.build_context`, stored on `PipelineContext.v2_graph_context`, and passed as `v2_context=` for every account.
+- **Cold-start abstention:** Uses an explicit `insufficient_evidence` flag in `EvidenceFusionV2`, not an OOD dependency.
+- **CSV sanitization:** Applied only to text/identifier columns in `DataQualityPipeline`; numeric columns are untouched; leading whitespace is handled via `raw.lstrip()`.
+- **PII salt:** Production fails fast without `AEGIS_PII_MASK_SALT`; dev/test uses a random per-process `secrets.token_hex(16)` salt with one warning. No constant fallback.
+- **Config precedence:** Explicit environment/`Settings` override > `config/detection_thresholds.yaml` > code fallback. `P0Config` reads YAML; the pipeline applies only explicit `Settings` overrides.
+- **Payroll heuristic:** `LEGITIMATE_PAYROLL_PATTERN` is suppressed when `ASYMMETRIC_FAN_OUT` already fired; the explicit operator `payroll_allowlist` remains authoritative and still clears risk/patterns.
+- **Feature count:** V2.1 is `52 + 24 = 76` features, asserted from `len(FEATURE_NAMES_V2_1)` rather than a hardcoded claim.
+- **Benchmark truth:** On synthetic `seed=42`, V2.1 (76) PR-AUC matches V2.0 (52) at `0.9871`; V2.2 (103) is `0.9861`. Champion stays V2.0 (52, schema `2.0.0`) until an explicit operator promotion.
+
