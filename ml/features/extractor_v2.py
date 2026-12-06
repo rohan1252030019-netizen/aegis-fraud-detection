@@ -25,7 +25,22 @@ import networkx as nx
 import numpy as np
 import pandas as pd
 
+from ml.features.p0_signals import (
+    FEATURE_NAMES_V2_1_EXTRA,
+    OPTIONAL_TELEMETRY_COLUMNS,
+    P0Config,
+    build_shared_ip_context,
+    compute_account_p0_signals,
+)
+from ml.features.p1_p2_signals import (
+    FEATURE_NAMES_P1_P2,
+    build_p1_p2_batch_context,
+    compute_account_p1_p2_signals,
+)
+
 FEATURE_SCHEMA_VERSION = "2.0.0"
+FEATURE_SCHEMA_VERSION_V2_1 = "2.1.0"
+FEATURE_SCHEMA_VERSION_V2_2 = "2.2.0"
 
 # Excluded columns that must never enter model feature vectors
 FORBIDDEN_FEATURE_COLUMNS = frozenset({
@@ -104,6 +119,9 @@ FEATURE_NAMES_V2: tuple[str, ...] = (
     "avg_neighbor_degree",
 )
 
+FEATURE_NAMES_V2_1: tuple[str, ...] = FEATURE_NAMES_V2 + FEATURE_NAMES_V2_1_EXTRA
+FEATURE_NAMES_V2_2: tuple[str, ...] = FEATURE_NAMES_V2_1 + FEATURE_NAMES_P1_P2
+
 # Common internal reporting / review tiers (used strictly as proximity ratio, never binary truth)
 _REPORTING_TIERS = np.array(
     [5_000.0, 10_000.0, 20_000.0, 25_000.0, 40_000.0, 50_000.0, 60_000.0, 100_000.0],
@@ -114,6 +132,14 @@ _REPORTING_TIERS = np.array(
 def feature_schema_digest() -> str:
     payload = json.dumps(
         {"version": FEATURE_SCHEMA_VERSION, "features": list(FEATURE_NAMES_V2)},
+        sort_keys=True,
+    )
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
+
+
+def v2_1_feature_schema_digest() -> str:
+    payload = json.dumps(
+        {"version": FEATURE_SCHEMA_VERSION_V2_1, "features": list(FEATURE_NAMES_V2_1)},
         sort_keys=True,
     )
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
@@ -200,7 +226,14 @@ def _prepare_causal_frame(
 ) -> pd.DataFrame:
     if df is None or df.empty:
         return pd.DataFrame(
-            columns=["transaction_id", "sender_account_id", "receiver_account_id", "amount", "timestamp", "device_id"]
+            columns=[
+                "transaction_id",
+                "sender_account_id",
+                "receiver_account_id",
+                "amount",
+                "timestamp",
+                *OPTIONAL_TELEMETRY_COLUMNS,
+            ]
         )
     clean = df.copy()
     clean["ts"] = pd.to_datetime(clean["timestamp"], errors="coerce", utc=True)
@@ -216,7 +249,8 @@ def _prepare_causal_frame(
     if "device_id" not in clean.columns:
         clean["device_id"] = ""
     else:
-        clean["device_id"] = clean["device_id"].fillna("").astype(str)
+        clean["device_id"] = clean["device_id"].where(clean["device_id"].notna(), "").astype(str)
+        clean.loc[clean["device_id"].str.lower().isin({"nan", "none", "null", "unknown"}), "device_id"] = ""
     if "transaction_id" not in clean.columns:
         clean["transaction_id"] = [f"ROW_{i}" for i in range(len(clean))]
     else:
@@ -488,14 +522,71 @@ class FeatureExtractorV2:
         as_of: datetime | None = None,
         prepared_df: pd.DataFrame | None = None,
         graph_stats: dict[str, Any] | None = None,
+        include_v2_1: bool = False,
+        include_p1_p2: bool = False,
+        p0_config: P0Config | None = None,
+        shared_ip_context: dict[str, tuple[int, int]] | None = None,
+        p1_p2_context: dict[str, Any] | None = None,
     ) -> dict[str, float]:
         clean = prepared_df if prepared_df is not None else _prepare_causal_frame(df, as_of=as_of)
         if clean.empty:
-            return {name: 0.0 for name in FEATURE_NAMES_V2}
+            base_names = (
+                FEATURE_NAMES_V2_2
+                if include_p1_p2
+                else (FEATURE_NAMES_V2_1 if include_v2_1 else FEATURE_NAMES_V2)
+            )
+            empty_feats = {name: 0.0 for name in base_names}
+            if include_v2_1 or include_p1_p2:
+                empty_feats["is_cold_start"] = 1.0
+                empty_feats["probe_then_spike_ratio"] = 1.0
+            return empty_feats
         stats = graph_stats if graph_stats is not None else _build_causal_graph_stats(clean)
         send_rows = clean[clean["sender_account_id"] == account_id]
         recv_rows = clean[clean["receiver_account_id"] == account_id]
-        return _compute_single_account(account_id, send_rows, recv_rows, stats)
+        feats = _compute_single_account(account_id, send_rows, recv_rows, stats)
+        acc_txs = None
+        if include_v2_1 or include_p1_p2:
+            cfg = p0_config or P0Config()
+            ip_ctx = (
+                shared_ip_context
+                if shared_ip_context is not None
+                else build_shared_ip_context(clean, cfg=cfg)
+            )
+            acc_txs = clean[
+                (clean["sender_account_id"] == account_id)
+                | (clean["receiver_account_id"] == account_id)
+            ]
+            p0 = compute_account_p0_signals(
+                account_id,
+                acc_txs,
+                send_rows,
+                recv_rows,
+                as_of=as_of,
+                cfg=cfg,
+                shared_ip_stats=ip_ctx.get(account_id),
+            )
+            feats.update(p0["features"])
+        if include_p1_p2:
+            if acc_txs is None:
+                acc_txs = clean[
+                    (clean["sender_account_id"] == account_id)
+                    | (clean["receiver_account_id"] == account_id)
+                ]
+            p1_ctx = (
+                p1_p2_context
+                if p1_p2_context is not None
+                else build_p1_p2_batch_context(clean)
+            )
+            p1p2 = compute_account_p1_p2_signals(
+                account_id,
+                acc_txs,
+                send_rows,
+                recv_rows,
+                as_of=as_of,
+                batch_ctx=p1_ctx,
+            )
+            feats.update(p1p2["features"])
+        return feats
 
     @staticmethod
     def extract_batch(
@@ -504,12 +595,17 @@ class FeatureExtractorV2:
         *,
         as_of: datetime | None = None,
         per_account_cutoff: Mapping[str, datetime] | None = None,
+        include_v2_1: bool = False,
+        include_p1_p2: bool = False,
+        p0_config: P0Config | None = None,
     ) -> pd.DataFrame:
-        """Compute exact V2 features for a batch of accounts.
+        """Compute exact V2 (or V2.1 P0 / V2.2 P1-P2) features for a batch of accounts.
 
         If `per_account_cutoff` is provided, each account is strictly isolated to transactions
         at or before its own cutoff timestamp (eliminating cross-account future leaks).
         """
+        cfg = p0_config or P0Config()
+        want_v21 = bool(include_v2_1 or include_p1_p2)
         if per_account_cutoff:
             rows = []
             for acc in accounts:
@@ -519,11 +615,46 @@ class FeatureExtractorV2:
                 s_rows = clean_acc[clean_acc["sender_account_id"] == acc]
                 r_rows = clean_acc[clean_acc["receiver_account_id"] == acc]
                 feat = _compute_single_account(acc, s_rows, r_rows, stats_acc)
+                acc_txs = None
+                if want_v21:
+                    acc_txs = clean_acc[
+                        (clean_acc["sender_account_id"] == acc)
+                        | (clean_acc["receiver_account_id"] == acc)
+                    ]
+                    ip_ctx = build_shared_ip_context(clean_acc, cfg=cfg)
+                    p0 = compute_account_p0_signals(
+                        acc,
+                        acc_txs,
+                        s_rows,
+                        r_rows,
+                        as_of=cutoff,
+                        cfg=cfg,
+                        shared_ip_stats=ip_ctx.get(acc),
+                    )
+                    feat.update(p0["features"])
+                if include_p1_p2:
+                    if acc_txs is None:
+                        acc_txs = clean_acc[
+                            (clean_acc["sender_account_id"] == acc)
+                            | (clean_acc["receiver_account_id"] == acc)
+                        ]
+                    p1_ctx = build_p1_p2_batch_context(clean_acc)
+                    p1p2 = compute_account_p1_p2_signals(
+                        acc,
+                        acc_txs,
+                        s_rows,
+                        r_rows,
+                        as_of=cutoff,
+                        batch_ctx=p1_ctx,
+                    )
+                    feat.update(p1p2["features"])
                 rows.append({"account_id": acc, **feat})
             return pd.DataFrame(rows)
 
         clean = _prepare_causal_frame(df, as_of=as_of)
         stats = _build_causal_graph_stats(clean)
+        ip_ctx = build_shared_ip_context(clean, cfg=cfg) if want_v21 else None
+        p1_ctx = build_p1_p2_batch_context(clean) if include_p1_p2 else None
         send_groups = {k: g for k, g in clean.groupby("sender_account_id", sort=False)}
         recv_groups = {k: g for k, g in clean.groupby("receiver_account_id", sort=False)}
         empty = clean.iloc[0:0]
@@ -533,5 +664,139 @@ class FeatureExtractorV2:
             s_rows = send_groups.get(acc, empty)
             r_rows = recv_groups.get(acc, empty)
             feat = _compute_single_account(acc, s_rows, r_rows, stats)
+            acc_txs = None
+            if want_v21:
+                if s_rows.empty:
+                    acc_txs = r_rows
+                elif r_rows.empty:
+                    acc_txs = s_rows
+                else:
+                    acc_txs = clean.loc[s_rows.index.union(r_rows.index)]
+                p0 = compute_account_p0_signals(
+                    acc,
+                    acc_txs,
+                    s_rows,
+                    r_rows,
+                    as_of=as_of,
+                    cfg=cfg,
+                    shared_ip_stats=ip_ctx.get(acc) if ip_ctx else None,
+                )
+                feat.update(p0["features"])
+            if include_p1_p2:
+                if acc_txs is None:
+                    acc_txs = clean.loc[s_rows.index.union(r_rows.index)] if not (s_rows.empty and r_rows.empty) else empty
+                p1p2 = compute_account_p1_p2_signals(
+                    acc,
+                    acc_txs,
+                    s_rows,
+                    r_rows,
+                    as_of=as_of,
+                    batch_ctx=p1_ctx,
+                )
+                feat.update(p1p2["features"])
             rows.append({"account_id": acc, **feat})
         return pd.DataFrame(rows)
+
+
+class FeatureExtractorV22(FeatureExtractorV2):
+    """V2.2 Full Causal Extractor (V2 52 + P0 24 + P1/P2/Adversarial 27 = 103 features)."""
+
+    schema_version = FEATURE_SCHEMA_VERSION_V2_2
+    feature_names = list(FEATURE_NAMES_V2_2)
+
+    @staticmethod
+    def extract_account(
+        account_id: str,
+        df: pd.DataFrame,
+        *,
+        as_of: datetime | None = None,
+        prepared_df: pd.DataFrame | None = None,
+        graph_stats: dict[str, Any] | None = None,
+        include_v2_1: bool = True,
+        include_p1_p2: bool = True,
+        p0_config: P0Config | None = None,
+        shared_ip_context: dict[str, tuple[int, int]] | None = None,
+        p1_p2_context: dict[str, Any] | None = None,
+    ) -> dict[str, float]:
+        return FeatureExtractorV2.extract_account(
+            account_id,
+            df,
+            as_of=as_of,
+            prepared_df=prepared_df,
+            graph_stats=graph_stats,
+            include_v2_1=include_v2_1,
+            include_p1_p2=include_p1_p2,
+            p0_config=p0_config,
+            shared_ip_context=shared_ip_context,
+            p1_p2_context=p1_p2_context,
+        )
+
+    @staticmethod
+    def extract_batch(
+        df: pd.DataFrame,
+        accounts: Sequence[str],
+        *,
+        as_of: datetime | None = None,
+        per_account_cutoff: Mapping[str, datetime] | None = None,
+        include_v2_1: bool = True,
+        include_p1_p2: bool = True,
+        p0_config: P0Config | None = None,
+    ) -> pd.DataFrame:
+        return FeatureExtractorV2.extract_batch(
+            df,
+            accounts,
+            as_of=as_of,
+            per_account_cutoff=per_account_cutoff,
+            include_v2_1=include_v2_1,
+            include_p1_p2=include_p1_p2,
+            p0_config=p0_config,
+        )
+
+
+class FeatureExtractorV21(FeatureExtractorV2):
+    """Backward-compatible V2.1 Feature Extractor (52 V2 + 24 P0 signal features = 76)."""
+
+    schema_version = FEATURE_SCHEMA_VERSION_V2_1
+    feature_names = list(FEATURE_NAMES_V2_1)
+
+    @staticmethod
+    def extract_account(
+        account_id: str,
+        df: pd.DataFrame,
+        *,
+        as_of: datetime | None = None,
+        prepared_df: pd.DataFrame | None = None,
+        graph_stats: dict[str, Any] | None = None,
+        include_v2_1: bool = True,
+        p0_config: P0Config | None = None,
+        shared_ip_context: dict[str, tuple[int, int]] | None = None,
+    ) -> dict[str, float]:
+        return FeatureExtractorV2.extract_account(
+            account_id,
+            df,
+            as_of=as_of,
+            prepared_df=prepared_df,
+            graph_stats=graph_stats,
+            include_v2_1=include_v2_1,
+            p0_config=p0_config,
+            shared_ip_context=shared_ip_context,
+        )
+
+    @staticmethod
+    def extract_batch(
+        df: pd.DataFrame,
+        accounts: Sequence[str],
+        *,
+        as_of: datetime | None = None,
+        per_account_cutoff: Mapping[str, datetime] | None = None,
+        include_v2_1: bool = True,
+        p0_config: P0Config | None = None,
+    ) -> pd.DataFrame:
+        return FeatureExtractorV2.extract_batch(
+            df,
+            accounts,
+            as_of=as_of,
+            per_account_cutoff=per_account_cutoff,
+            include_v2_1=include_v2_1,
+            p0_config=p0_config,
+        )

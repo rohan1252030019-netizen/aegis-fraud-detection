@@ -17,6 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.transaction import Account, Transaction
+from ml.features.p0_signals import OPTIONAL_TELEMETRY_COLUMNS
 
 SQLITE_IN_CHUNK = 500
 
@@ -150,6 +151,25 @@ async def persist_transactions(
             amount = Decimal(str(record["amount"]))
             sender = str(record["sender_account_id"])
             receiver = str(record["receiver_account_id"])
+            meta_json: dict[str, Any] = {}
+            for opt_col in OPTIONAL_TELEMETRY_COLUMNS:
+                val = record.get(opt_col)
+                if val is None:
+                    continue
+                try:
+                    if pd.isna(val):
+                        continue
+                except Exception:
+                    pass
+                if opt_col == "account_balance":
+                    try:
+                        meta_json[opt_col] = float(val)
+                    except (TypeError, ValueError):
+                        continue
+                else:
+                    s_val = str(val).strip()
+                    if s_val and s_val.lower() not in {"nan", "none", "null"}:
+                        meta_json[opt_col] = s_val
             db.add(
                 Transaction(
                     org_id=org_id,
@@ -160,6 +180,7 @@ async def persist_transactions(
                     currency=str(record.get("currency", "INR")),
                     transaction_type=str(record.get("transaction_type", "TRANSFER")),
                     timestamp=timestamp,
+                    metadata_json=meta_json or None,
                 )
             )
             _accumulate(activity, sender, amount, timestamp, "sent")

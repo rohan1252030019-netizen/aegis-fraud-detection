@@ -19,16 +19,37 @@ jobs:
         run: |
           pip install -r apps/api/requirements.txt
           pip install --index-url https://download.pytorch.org/whl/cpu torch==2.11.0+cpu
-          pip install pytest pytest-asyncio ruff pip-audit bandit
+          pip install pytest pytest-asyncio pytest-cov ruff pip-audit bandit
       - name: Ruff Static Lint
         run: ruff check apps/api ml scripts tests
       - name: Security SAST & Dependency Audit
         run: |
           bandit -r apps/api/app ml -ll
           pip-audit -r apps/api/requirements.txt
-      - name: Core Unit, Security, Distributed Jobs & ML Suites
+      - name: Core Unit, Security, Distributed Jobs & ML Suites (with Coverage)
         run: |
-          pytest -q --tb=short --ignore=tests/test_postgresql_integration.py
+          pytest -q --tb=short --ignore=tests/test_postgresql_integration.py --cov=apps/api/app --cov=ml --cov-report=xml:coverage.xml --cov-report=term-missing
+      - name: Upload Coverage Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: aegis-pytest-coverage
+          path: coverage.xml
+
+  perf-benchmarks:
+    name: Performance Smoke Benchmarks (perf marker)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install Backend Dependencies
+        run: |
+          pip install -r apps/api/requirements.txt
+          pip install --index-url https://download.pytorch.org/whl/cpu torch==2.11.0+cpu
+          pip install pytest pytest-asyncio
+      - name: Run Performance Smoke Benchmarks
+        run: pytest -m perf -v --tb=short
 
   postgres-and-redis-integration:
     name: Live PostgreSQL 16 & Redis Integration

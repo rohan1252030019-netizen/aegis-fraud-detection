@@ -22,9 +22,20 @@
 | `DATABASE_URL` | `postgresql+asyncpg://...` | PostgreSQL 16 + `pgvector` recommended (`pgvector/pgvector:pg16`). |
 | `REDIS_HOST`, `REDIS_PORT`, `EXECUTION_BACKEND` | `redis`, `6379`, `celery` | Required for distributed Celery workers & Redis login rate limiting. |
 | `ALLOWED_ORIGINS` | Exact origin allowlist | e.g. `https://aegis.internal` or `http://localhost:3000`. |
+| `SHARED_IP_ALLOWLIST` | Required before enabling `F16` on live traffic when tenants share public egress IPs | Comma-separated public IPv4 addresses/CIDRs for corporate office NAT, VPN concentrators, or shared public Wi-Fi. Private RFC1918 and carrier CGNAT (`100.64.0.0/10`) are skipped automatically; allowlisted public IPs never raise `SHARED_IP_FARM`. |
+| `AEGIS_PII_MASK_SALT` | Required in production | `>= 32`-char secret used for stable cross-process PII log masking. Production fails fast when unset; dev/test falls back to a random per-process salt. |
 | `NEXT_PUBLIC_DEMO_MODE` | `false` | Disables synthetic demo shortcuts in UI. |
 | `AUDIT_ANCHOR_BACKEND` | `local_file` (dev/pilot) / `object_lock_s3` (GA) | `local_file` writes JSONL checkpoints to `AUDIT_ANCHOR_PATH` (`/app/audit_anchors`). Provision S3 Object Lock (`COMPLIANCE`) for regulated GA (`docs/OWNER_ACTIONS.md`). |
 | `AUDIT_SIGNING_PRIVATE_KEY_PEM`, `AUDIT_SIGNING_KEY_ID` | External KMS/Vault injected | Never store private keys inside `.env` committed to Git or DB. |
+
+### 2A. Pre-deploy checklist: public office NAT
+
+Before pointing production traffic at AEGIS, confirm the `F16` shared-IP rule cannot flag legitimate shared egress:
+
+1. Inventory every public egress IP/CIDR used by corporate offices, VPN concentrators, and shared public Wi-Fi.
+2. Add them to `SHARED_IP_ALLOWLIST` (comma-separated) and restart the API/worker so `Settings` reloads.
+3. Verify with `python -m pytest tests/test_p0_fraud_cases.py -k shared_ip -q` (`test_tc04_shared_ip_farm_and_office_nat_exclusions`).
+4. Keep `SHARED_IP_SKIP_PRIVATE_AND_CGNAT=true` (default) so RFC1918 and `100.64.0.0/10` never raise `SHARED_IP_FARM`.
 
 ---
 

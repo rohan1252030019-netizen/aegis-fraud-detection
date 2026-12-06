@@ -184,3 +184,47 @@ def robust_read_csv(
         dtype=dtype,
     )
     return df
+
+
+_FORMULA_PREFIX_RE = re.compile(r"^[=+\-@\t\r]")
+
+# Text/identifier columns that can appear in CSV exports. Numeric columns such as
+# ``amount`` and ``account_balance`` are deliberately excluded: prefixing ``-500``
+# with an apostrophe would break numeric validation.
+CSV_TEXT_COLUMNS: tuple[str, ...] = (
+    "transaction_id",
+    "sender_account_id",
+    "receiver_account_id",
+    "merchant_id",
+    "beneficiary_id",
+    "device_id",
+    "ip_address",
+    "location",
+    "country",
+    "channel",
+    "currency",
+    "transaction_type",
+)
+
+
+def sanitize_csv_cell(value: Any, *, quote: bool = False) -> str:
+    """Neutralize spreadsheet formula-injection prefixes (`=`, `+`, `-`, `@`, `\\t`, `\\r`).
+
+    Matches ``apps/web/src/lib/sanitize.ts`` (`sanitizeCsvCell`) so CSV exports or
+    rendered summaries cannot trigger Excel/Calc formula execution (e.g. `=cmd|'/C calc'!A0`).
+    Leading whitespace is ignored when detecting the prefix, so ``" =1+1"`` is
+    neutralized as well.
+    """
+    if value is None:
+        raw = ""
+    else:
+        try:
+            raw = "" if pd.isna(value) else str(value)
+        except Exception:
+            raw = str(value)
+    safe = f"'{raw}" if _FORMULA_PREFIX_RE.match(raw.lstrip()) else raw
+    if quote:
+        escaped = safe.replace('"', '""')
+        return f'"{escaped}"'
+    return safe
+

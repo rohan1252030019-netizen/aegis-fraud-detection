@@ -1261,6 +1261,22 @@ ${(investigationData.threat_memory_matches || [])
                           {investigationData.intelligence_v2.human_review_recommended ? "RECOMMENDED" : "ROUTINE"} — {investigationData.intelligence_v2.human_review_reason}
                         </span>
                       </div>
+                      {Array.isArray((investigationData.intelligence_v2 as any)?.reason_codes) &&
+                        (investigationData.intelligence_v2 as any).reason_codes.length > 0 && (
+                        <div className="md:col-span-2 pt-1">
+                          <span className="text-slate-500 block mb-1">Detected Signal Reason Codes</span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {((investigationData.intelligence_v2 as any).reason_codes as string[]).map((code: string) => (
+                              <span
+                                key={code}
+                                className="px-2 py-0.5 rounded bg-cyan-950/70 border border-cyan-500/30 text-cyan-200 font-mono text-[11px]"
+                              >
+                                {code}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>

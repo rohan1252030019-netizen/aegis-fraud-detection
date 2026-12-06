@@ -25,7 +25,7 @@ VERIFIED REPORT ARTIFACT
 from __future__ import annotations
 import asyncio
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from typing import Any, Optional
 import pandas as pd
@@ -38,6 +38,7 @@ from ml.fusion.engine import EvidenceFusionEngine
 from ml.fusion.engine_v2 import EvidenceFusionV2, LayerEvidenceInput
 from ml.fusion.evidence import EvidenceItem
 from ml.explainability.engine import SHAPExplainabilityEngine
+from ml.features.p0_signals import P0Config
 from ml.graph.intelligence_v2 import GraphIntelligenceV2
 from ml.supervised.champion import ChampionDetector
 from ml.verification.engine import FormalVerificationEngine
@@ -63,6 +64,8 @@ class PipelineContext:
     preprocessing_ms: float = 0.0
     graph_build_ms: float = 0.0
     verification_index_ms: float = 0.0
+    v2_graph_context: Any = None
+    graph_v2_build_ms: float = 0.0
 
 
 class AegisPipelineOrchestrator:
@@ -85,6 +88,40 @@ class AegisPipelineOrchestrator:
         self.verifier = FormalVerificationEngine()
         self.threat_memory = ThreatMemoryStore()
         self.ollama_client = OllamaIntelligenceClient()
+
+    @staticmethod
+    def _build_p0_config() -> P0Config:
+        """Build the batch P0 config: explicit env/Settings > YAML > code fallback."""
+        try:
+            from app.core.config import settings
+
+            overrides: dict[str, Any] = {}
+            if getattr(settings, "COLD_START_MIN_TX", None) is not None:
+                overrides["cold_start_min_tx"] = int(settings.COLD_START_MIN_TX)
+            if getattr(settings, "GEO_MAX_SPEED_KMH", None) is not None:
+                overrides["geo_max_speed_kmh"] = float(settings.GEO_MAX_SPEED_KMH)
+            if getattr(settings, "SHARED_IP_WINDOW_SECONDS", None) is not None:
+                overrides["shared_ip_window_sec"] = float(settings.SHARED_IP_WINDOW_SECONDS)
+            if getattr(settings, "SHARED_IP_MIN_ACCOUNTS", None) is not None:
+                overrides["shared_ip_min_accounts"] = int(settings.SHARED_IP_MIN_ACCOUNTS)
+            if getattr(settings, "SHARED_IP_ALLOWLIST", None) is not None:
+                overrides["shared_ip_allowlist"] = frozenset(
+                    str(x).strip() for x in settings.SHARED_IP_ALLOWLIST if str(x).strip()
+                )
+            if getattr(settings, "SHARED_IP_SKIP_PRIVATE_AND_CGNAT", None) is not None:
+                overrides["shared_ip_skip_private_and_cgnat"] = bool(
+                    settings.SHARED_IP_SKIP_PRIVATE_AND_CGNAT
+                )
+            bal_sem = getattr(settings, "ACCOUNT_BALANCE_SEMANTICS", None)
+            if bal_sem is not None and str(bal_sem).strip():
+                overrides["balance_semantics"] = str(bal_sem).strip().upper()
+            elif getattr(settings, "BALANCE_IS_PRE_TX", None) is not None:
+                overrides["balance_semantics"] = (
+                    "PRE_TX" if bool(settings.BALANCE_IS_PRE_TX) else "POST_TX"
+                )
+            return replace(P0Config(), **overrides)
+        except Exception:
+            return P0Config()
 
     def reload_active_models(self) -> dict[str, Any]:
         """Hot-reload active model artifacts in-place and verify integrity."""
@@ -155,9 +192,19 @@ class AegisPipelineOrchestrator:
         clean_df, quality_report = self.preprocessor.process(df)
         preprocessing_ms = round((time.monotonic() - t0) * 1000, 2)
 
+        p0_cfg = self._build_p0_config()
         t0 = time.monotonic()
-        graph_context = self.graph_engine.build_context(clean_df)
+        if isinstance(self.graph_engine, FinancialGraphEngine):
+            graph_context = self.graph_engine.build_context(clean_df, p0_config=p0_cfg)
+        else:
+            graph_context = self.graph_engine.build_context(clean_df)
         graph_build_ms = round((time.monotonic() - t0) * 1000, 2)
+
+        # Graph-V2 (structural intelligence) shares the same batch window and is
+        # built exactly once per batch; per-account rebuilds were O(accounts * rows).
+        t0 = time.monotonic()
+        v2_graph_context = self.graph_v2.build_context(clean_df, p0_config=p0_cfg)
+        graph_v2_build_ms = round((time.monotonic() - t0) * 1000, 2)
 
         t0 = time.monotonic()
         verification_context = self.verifier.build_context(clean_df)
@@ -179,6 +226,8 @@ class AegisPipelineOrchestrator:
             preprocessing_ms=preprocessing_ms,
             graph_build_ms=graph_build_ms,
             verification_index_ms=verification_index_ms,
+            v2_graph_context=v2_graph_context,
+            graph_v2_build_ms=graph_v2_build_ms,
         )
 
     def run_account_investigation(
@@ -240,13 +289,25 @@ class AegisPipelineOrchestrator:
         trace.append(prep_meta)
         _notify("PREPROCESSING", "COMPLETED", prep_meta)
 
-        # Step 2: Temporal Analysis (Rules: velocity, burst, passthrough, structuring)
+        # Step 2: Temporal Analysis (Rules: velocity, burst, passthrough, structuring + P0)
         _check_cancel()
+        p0_cfg = self._build_p0_config()
         acc_txs_count = len(clean_df[(clean_df["sender_account_id"] == account_id) | (clean_df["receiver_account_id"] == account_id)])
         _notify("TEMPORAL_ANALYSIS", "RUNNING", {"label": "Running Temporal Velocity & Burst Analysis...", "input_count": acc_txs_count})
         t0 = time.monotonic()
         t_start_iso = datetime.now(timezone.utc).isoformat()
-        rule_score, detected_patterns, evidence_list = self.temporal_engine.analyze_rules(account_id, clean_df)
+        shared_ip_stats = None
+        batch_ctx = None
+        if context is not None:
+            shared_ip_stats = context.graph_context.shared_ip_accounts.get(account_id)
+            batch_ctx = context.graph_context.p1_p2_context
+        rule_score, detected_patterns, evidence_list = self.temporal_engine.analyze_rules(
+            account_id,
+            clean_df,
+            p0_config=p0_cfg,
+            shared_ip_stats=shared_ip_stats,
+            batch_ctx=batch_ctx,
+        )
         dur_temp = round((time.monotonic() - t0) * 1000, 2)
         t_end_iso = datetime.now(timezone.utc).isoformat()
         temp_meta = {
@@ -271,7 +332,14 @@ class AegisPipelineOrchestrator:
         t_start_iso = datetime.now(timezone.utc).isoformat()
         trans_result = self.temporal_engine.transformer_engine.predict_account(account_id, clean_df)
         t_score = trans_result["temporal_transformer_score"]
-        temp_evidence = self.temporal_engine.blend_results(account_id, rule_score, detected_patterns, evidence_list, t_score)
+        temp_evidence = self.temporal_engine.blend_results(
+            account_id,
+            rule_score,
+            detected_patterns,
+            evidence_list,
+            t_score,
+            informative=acc_txs_count >= p0_cfg.cold_start_min_tx,
+        )
         dur_trans = round((time.monotonic() - t0) * 1000, 2)
         t_end_iso = datetime.now(timezone.utc).isoformat()
         trans_meta = {
@@ -322,11 +390,19 @@ class AegisPipelineOrchestrator:
         _notify("GRAPH_CORRELATION", "RUNNING", {"label": "Running Graph Correlation & Topology Analysis...", "input_count": len(clean_df)})
         t0 = time.monotonic()
         t_start_iso = datetime.now(timezone.utc).isoformat()
-        graph_evidence = self.graph_engine.analyze_account(
-            account_id,
-            clean_df,
-            context=context.graph_context if context is not None else None,
-        )
+        if isinstance(self.graph_engine, FinancialGraphEngine):
+            graph_evidence = self.graph_engine.analyze_account(
+                account_id,
+                clean_df,
+                context=context.graph_context if context is not None else None,
+                p0_config=p0_cfg,
+            )
+        else:
+            graph_evidence = self.graph_engine.analyze_account(
+                account_id,
+                clean_df,
+                context=context.graph_context if context is not None else None,
+            )
         dur_graph = round((time.monotonic() - t0) * 1000, 2)
         t_end_iso = datetime.now(timezone.utc).isoformat()
         graph_meta = {
@@ -548,7 +624,12 @@ class AegisPipelineOrchestrator:
 
         # Intelligence Engine V2 (Supervised Champion + GraphV2 + Missing-Evidence-Aware Fusion)
         champ_pred = self.champion_detector.predict_account(account_id, clean_df)
-        g2_res = self.graph_v2.analyze_account(account_id, clean_df)
+        g2_res = self.graph_v2.analyze_account(
+            account_id,
+            clean_df,
+            v2_context=context.v2_graph_context if context is not None else None,
+            p0_config=p0_cfg,
+        )
         primary_layer = LayerEvidenceInput(
             layer_name="champion_supervised_v2",
             score=champ_pred.risk_score,
@@ -571,8 +652,8 @@ class AegisPipelineOrchestrator:
                 layer_name="temporal_rules",
                 score=temp_evidence.temporal_score,
                 available=True,
-                informative=acc_txs_count >= 2,
-                confidence=0.80 if acc_txs_count >= 2 else 0.40,
+                informative=acc_txs_count >= p0_cfg.cold_start_min_tx,
+                confidence=0.80 if acc_txs_count >= p0_cfg.cold_start_min_tx else 0.40,
             ),
             LayerEvidenceInput(
                 layer_name="behavioral_iforest",
@@ -589,10 +670,15 @@ class AegisPipelineOrchestrator:
                 confidence=0.85 if t_matches else 0.40,
             ),
         ]
+        temporal_informative = acc_txs_count >= p0_cfg.cold_start_min_tx
+        graph_informative = bool(g2_res.topology_informative)
         f2_decision = self.fusion_v2.fuse_with_supporting_intelligence(
             account_id,
             primary_layer=primary_layer,
             supporting_layers=supporting_layers,
+            # Cold-start accounts (< cold_start_min_tx) with no topology are not
+            # "routine clearances" even when the champion emits a low score.
+            insufficient_evidence=(not temporal_informative and not graph_informative),
         )
         excluded_layers = []
         if not self.temporal_engine.transformer_engine.fusion_eligible:
@@ -600,6 +686,39 @@ class AegisPipelineOrchestrator:
                 "layer": "temporal_transformer",
                 "reason": self.temporal_engine.transformer_engine.degraded_reason or "NOT_PROMOTED",
             })
+
+        # Ordered unique explainable reason codes across temporal + graph layers
+        reason_codes: list[str] = []
+        for code in (
+            list(getattr(temp_evidence, "reason_codes", []) or [])
+            + [str(p.get("pattern", "")) for p in graph_evidence.detected_patterns]
+            + [str(p.get("pattern", "")) for p in g2_res.detected_patterns]
+        ):
+            if code and code not in reason_codes:
+                reason_codes.append(code)
+        if acc_txs_count < p0_cfg.cold_start_min_tx and "COLD_START_UNINFORMATIVE" not in reason_codes:
+            reason_codes.append("COLD_START_UNINFORMATIVE")
+
+        # Whale OOD scale-invariant triage hint (parallel normalized context when OOD triggers)
+        supporting_summary = f2_decision.supporting_summary
+        if champ_pred.ood_detected:
+            from ml.features.extractor_v2 import FeatureExtractorV2
+
+            v2_feats = FeatureExtractorV2.extract_account(
+                account_id,
+                clean_df,
+                include_v2_1=True,
+                p0_config=p0_cfg,
+            )
+            scale_inv_note = (
+                f" [Scale-Invariant OOD Triage: passthrough_24h={v2_feats.get('passthrough_ratio_24h', 0.0):.2f}, "
+                f"amount_cv={v2_feats.get('amount_cv', 0.0):.2f}, reciprocity={v2_feats.get('reciprocity_ratio', 0.0):.2f}, "
+                f"drain_max={v2_feats.get('balance_drain_ratio_max', 0.0):.2f}]"
+            )
+            supporting_summary = f"{supporting_summary}{scale_inv_note}".strip()
+
+        expl_dict = explanation.to_dict()
+        expl_dict["reason_codes"] = reason_codes
 
         champ_train_meta = (self.champion_detector.meta.get("training") or {}) if not champ_pred.degraded else {}
         intelligence_v2_payload = {
@@ -638,7 +757,8 @@ class AegisPipelineOrchestrator:
             "shap_drivers": champ_pred.shap_drivers,
             "shap_additivity_verified": champ_pred.shap_additivity_verified,
             "graph_v2_explanation": g2_res.explanation,
-            "supporting_summary": f2_decision.supporting_summary,
+            "supporting_summary": supporting_summary,
+            "reason_codes": reason_codes,
         }
 
         return {
@@ -678,7 +798,7 @@ class AegisPipelineOrchestrator:
                     else {}
                 ),
             },
-            "explainability": explanation.to_dict(),
+            "explainability": expl_dict,
             "formal_verification": verif_report.to_dict(),
             "narrative_verification": narrative_check,
             "dossier_status": gate_result["dossier_status"],

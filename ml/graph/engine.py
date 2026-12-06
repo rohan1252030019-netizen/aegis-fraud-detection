@@ -20,6 +20,9 @@ from dataclasses import dataclass, field
 from typing import Any, Optional
 import networkx as nx
 import pandas as pd
+from ml.features.config_loader import load_detection_thresholds
+from ml.features.p0_signals import P0Config, build_shared_ip_context
+from ml.features.p1_p2_signals import build_p1_p2_batch_context
 from ml.fusion.evidence import EvidenceItem, EvidenceSourceType, EvidenceSeverity
 
 
@@ -38,6 +41,8 @@ class GraphContext:
     graph: nx.DiGraph
     account_devices: dict[str, set[str]] = field(default_factory=dict)
     device_accounts: dict[str, set[str]] = field(default_factory=dict)
+    shared_ip_accounts: dict[str, tuple[int, int]] = field(default_factory=dict)
+    p1_p2_context: dict[str, Any] = field(default_factory=dict)
     max_edge_transactions: int = DEFAULT_MAX_EDGE_TRANSACTIONS
 
     def account_features(self, account_id: str) -> dict[str, Any]:
@@ -155,6 +160,7 @@ class FinancialGraphEngine:
         self,
         df: pd.DataFrame,
         max_edge_transactions: int = DEFAULT_MAX_EDGE_TRANSACTIONS,
+        p0_config: P0Config | None = None,
     ) -> GraphContext:
         """Build an independent graph and identifier index once for a batch."""
         graph = self._build_graph(df, max_edge_transactions)
@@ -164,15 +170,19 @@ class FinancialGraphEngine:
             subset = df[["sender_account_id", "device_id"]].dropna()
             for account, device in subset.itertuples(index=False):
                 account = str(account)
-                device = str(device)
-                if not device:
+                device = str(device).strip()
+                if not device or device.lower() in {"nan", "none", "null", "unknown"}:
                     continue
                 account_devices.setdefault(account, set()).add(device)
                 device_accounts.setdefault(device, set()).add(account)
+        shared_ip_accounts = build_shared_ip_context(df, cfg=p0_config) if df is not None and not df.empty else {}
+        p1_p2_context = build_p1_p2_batch_context(df) if df is not None and not df.empty else {}
         return GraphContext(
             graph=graph,
             account_devices=account_devices,
             device_accounts=device_accounts,
+            shared_ip_accounts=shared_ip_accounts,
+            p1_p2_context=p1_p2_context,
             max_edge_transactions=max_edge_transactions,
         )
 
@@ -181,15 +191,20 @@ class FinancialGraphEngine:
         account_id: str,
         df: Optional[pd.DataFrame] = None,
         context: Optional[GraphContext] = None,
+        p0_config: Optional[P0Config] = None,
     ) -> GraphEvidence:
         if context is None:
             if df is not None:
                 self.build_graph(df)
             graph = self.G
             shared_dev_accs = self._shared_device_accounts_from_df(account_id, df)
+            shared_ip_map = build_shared_ip_context(df, cfg=p0_config) if df is not None and not df.empty else {}
+            p1_p2_ctx = build_p1_p2_batch_context(df) if df is not None and not df.empty else {}
         else:
             graph = context.graph
             shared_dev_accs = self._shared_device_accounts_from_context(account_id, context)
+            shared_ip_map = context.shared_ip_accounts
+            p1_p2_ctx = context.p1_p2_context
 
         if not graph.has_node(account_id):
             return GraphEvidence(account_id=account_id)
@@ -345,6 +360,85 @@ class FinancialGraphEngine:
                 rule_or_model="GraphEngine_DeviceFingerprint_v1.0",
                 description=f"Hardware collision: Account shares device with {len(shared_dev_accs)} other accounts: {list(shared_dev_accs)[:3]}.",
             ))
+
+        # Pattern 6 (F16): Time-Windowed Shared IP Farm (excludes CGNAT/private & NAT allowlist)
+        ip_accs, ip_devs = shared_ip_map.get(account_id, (0, 0))
+        if ip_accs >= (p0_config.shared_ip_min_accounts if p0_config else 3):
+            detected.append({
+                "pattern": "SHARED_IP_FARM",
+                "description": f"Public non-allowlisted IP shared across {ip_accs} accounts within 1h window (distinct devices={ip_devs})",
+                "severity": 0.80,
+            })
+            risk_score += 30.0
+            evidence_items.append(EvidenceItem(
+                source_type=EvidenceSourceType.GRAPH_TOPOLOGY,
+                source_record=account_id,
+                entity_id=account_id,
+                feature="shared_ip_accounts_1h",
+                observed_value={"accounts": ip_accs, "distinct_devices": ip_devs},
+                expected_value="< 3 accounts per non-allowlisted public IP / 1h",
+                severity=EvidenceSeverity.HIGH,
+                score_contribution=30.0,
+                rule_or_model="GraphEngine_SharedIP_v1.0",
+                description=f"Coordinated IP cluster: {ip_accs} accounts routed through shared public IP within 1h.",
+            ))
+
+        # Pattern 7 (F6): Co-Beneficiary Mule Syndicate
+        tcfg = load_detection_thresholds()
+        min_ben_senders = int(tcfg.get("co_beneficiary_min_senders", 5))
+        ben_other, ben_indeg, _ = p1_p2_ctx.get("beneficiary_map", {}).get(account_id, (0, 0, 0.0))
+        if ben_indeg >= min_ben_senders:
+            detected.append({
+                "pattern": "CO_BENEFICIARY_CONCENTRATION",
+                "description": f"{ben_indeg} distinct senders funneling funds to shared beneficiary endpoint",
+                "severity": 0.80,
+            })
+            risk_score += 35.0
+            evidence_items.append(EvidenceItem(
+                source_type=EvidenceSourceType.GRAPH_TOPOLOGY,
+                source_record=account_id,
+                entity_id=account_id,
+                feature="beneficiary_in_degree",
+                observed_value=ben_indeg,
+                expected_value=f"< {min_ben_senders} unrelated senders per beneficiary",
+                severity=EvidenceSeverity.HIGH,
+                score_contribution=35.0,
+                rule_or_model="GraphEngine_CoBeneficiary_v1.0",
+                description=f"Syndicate payout concentration: {ben_indeg} senders converged on one beneficiary.",
+            ))
+
+        # Pattern 8 (F13): Split-Hop Peel Chain (A -> B -> C -> D decay 0.85..0.98 in 6h)
+        min_peel_hops = int(tcfg.get("peel_chain_min_hops", 3))
+        peel_depth, peel_cons = p1_p2_ctx.get("peel_chain_map", {}).get(account_id, (0, 0.0))
+        if peel_depth >= min_peel_hops:
+            detected.append({
+                "pattern": "PEEL_CHAIN_DETECTED",
+                "description": f"Directed peel chain depth={peel_depth} within 6h (mean hop ratio={peel_cons:.3f})",
+                "severity": 0.85,
+            })
+            risk_score += 40.0
+            evidence_items.append(EvidenceItem(
+                source_type=EvidenceSourceType.GRAPH_TOPOLOGY,
+                source_record=account_id,
+                entity_id=account_id,
+                feature="peel_chain_depth_6h",
+                observed_value=peel_depth,
+                expected_value="No monotonic slight-decay forwarding chains",
+                severity=EvidenceSeverity.CRITICAL,
+                score_contribution=40.0,
+                rule_or_model="GraphEngine_PeelChain_v1.0",
+                description=f"Layering peel chain of {peel_depth} sequential hops detected within 6h window.",
+            ))
+
+        # Pattern 9 (F12): Synchronized /24 IP Batch Drop
+        batch_cooc, prefix24_sz = p1_p2_ctx.get("batch_drop_map", {}).get(account_id, (0.0, 0))
+        if prefix24_sz >= 4 and batch_cooc >= 0.60:
+            detected.append({
+                "pattern": "SYNCHRONIZED_BATCH_DROP",
+                "description": f"/24 IP subnet burst across {prefix24_sz} accounts (cooccurrence={batch_cooc:.2f})",
+                "severity": 0.72,
+            })
+            risk_score += 25.0
 
         final_risk = min(100.0, round(risk_score, 1))
 
