@@ -296,10 +296,17 @@ class AegisPipelineOrchestrator:
         _notify("TEMPORAL_ANALYSIS", "RUNNING", {"label": "Running Temporal Velocity & Burst Analysis...", "input_count": acc_txs_count})
         t0 = time.monotonic()
         t_start_iso = datetime.now(timezone.utc).isoformat()
+        shared_ip_stats = None
+        batch_ctx = None
+        if context is not None:
+            shared_ip_stats = context.graph_context.shared_ip_accounts.get(account_id)
+            batch_ctx = context.graph_context.p1_p2_context
         rule_score, detected_patterns, evidence_list = self.temporal_engine.analyze_rules(
             account_id,
             clean_df,
             p0_config=p0_cfg,
+            shared_ip_stats=shared_ip_stats,
+            batch_ctx=batch_ctx,
         )
         dur_temp = round((time.monotonic() - t0) * 1000, 2)
         t_end_iso = datetime.now(timezone.utc).isoformat()

@@ -69,3 +69,48 @@ def test_temporal_uses_batch_ctx_for_bin_bruteforce_ip_signal():
         "ACC_IP", frame, batch_ctx=batch_ctx
     )
     assert "BIN_BRUTE_FORCE_BURST" in [p["pattern"] for p in patterns]
+
+
+def _shared_ip_frame() -> pd.DataFrame:
+    t0 = datetime(2026, 6, 15, 10, 0, tzinfo=timezone.utc)
+    rows = []
+    for acc_idx in range(3):
+        for tx_idx in range(2):
+            rows.append(
+                {
+                    "transaction_id": f"SIP_{acc_idx}_{tx_idx}",
+                    "sender_account_id": f"ACC_SIP_{acc_idx}",
+                    "receiver_account_id": f"MERCH_{acc_idx}_{tx_idx}",
+                    "amount": 100.0 + acc_idx,
+                    "timestamp": (t0 + timedelta(minutes=tx_idx)).isoformat(),
+                    "ip_address": "45.33.32.10",
+                    "device_id": f"DEV_{acc_idx}",
+                }
+            )
+    return pd.DataFrame(rows)
+
+
+def test_pipeline_passes_graph_batch_context_into_temporal(monkeypatch):
+    """The orchestrator must reuse its batch graph context instead of dropping it."""
+    from app.services.pipeline_orchestrator import AegisPipelineOrchestrator
+
+    orch = AegisPipelineOrchestrator()
+    df = _shared_ip_frame()
+    ctx = orch.build_context(df)
+
+    expected_stats = ctx.graph_context.shared_ip_accounts.get("ACC_SIP_0")
+    assert expected_stats is not None
+    assert expected_stats[0] >= 3
+
+    captured: dict[str, object] = {}
+    original = orch.temporal_engine.analyze_rules
+
+    def spy(account_id, frame, **kwargs):
+        captured.update(kwargs)
+        return original(account_id, frame, **kwargs)
+
+    monkeypatch.setattr(orch.temporal_engine, "analyze_rules", spy)
+    orch.run_account_investigation("ACC_SIP_0", df, context=ctx)
+
+    assert captured.get("shared_ip_stats") == expected_stats
+    assert captured.get("batch_ctx") is ctx.graph_context.p1_p2_context
