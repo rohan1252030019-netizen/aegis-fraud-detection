@@ -124,6 +124,11 @@ def build_p1_p2_batch_context(
         if b_mask.any():
             b_sub = work.loc[b_mask, ["_sender", "_ts_sec"]].copy()
             b_sub["_ben"] = bens.loc[b_mask]
+            # Trailing co-beneficiary window (does not mix recipients from older uploads).
+            co_ben_window = float(cfg.get("co_beneficiary_window_sec", 86400.0))
+            if co_ben_window > 0.0 and not b_sub.empty:
+                latest_ts = int(b_sub["_ts_sec"].max())
+                b_sub = b_sub[b_sub["_ts_sec"] >= latest_ts - int(co_ben_window)]
             # Per beneficiary distinct senders across batch / trailing window
             ben_senders: dict[str, set[str]] = defaultdict(set)
             ben_tx_cnt: dict[str, int] = defaultdict(int)

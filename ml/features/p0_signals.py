@@ -119,6 +119,9 @@ class P0Config:
     balance_semantics: str = field(
         default_factory=lambda: "PRE_TX" if bool(_cfg_default("balance_is_pre_tx", True)) else "POST_TX"
     )
+    balance_drain_alert_ratio: float = field(
+        default_factory=lambda: float(_cfg_default("balance_drain_alert_ratio", 0.85))
+    )
     geo_max_speed_kmh: float = field(default_factory=lambda: float(_cfg_default("geo_max_speed_kmh", 900.0)))
     geo_min_distance_km: float = field(default_factory=lambda: float(_cfg_default("geo_min_distance_km", 50.0)))
     shared_ip_window_sec: float = field(default_factory=lambda: float(_cfg_default("shared_ip_window_sec", 3600.0)))
@@ -465,7 +468,7 @@ def compute_account_p0_signals(
         if np.any(valid):
             ratios = np.clip(amt[valid] / denom[valid], 0.0, 1.0)
             drain_max = round(float(np.max(ratios)), 4)
-            drain_high_cnt = int(np.sum(ratios >= 0.90))
+            drain_high_cnt = int(np.sum(ratios >= c.balance_drain_alert_ratio))
 
     # Channel switches within 1h window (on outbound/account transactions)
     chan_switch_1h = 0

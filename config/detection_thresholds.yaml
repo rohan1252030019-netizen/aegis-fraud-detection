@@ -1,6 +1,7 @@
 # AEGIS Unified Detection Thresholds & Operational Policy (v2.1.0)
 # Centralized configuration replacing hardcoded rule/feature constants.
 # Every parameter includes its domain/security justification.
+# Precedence: explicit environment/Settings override > this YAML > code fallback.
 
 # --- Cold-Start & Uncertainty Gating ---
 # Accounts with < 3 transactions lack reliable variance/topology; force informative=False -> ABSTAIN_HUMAN_REVIEW.
@@ -11,6 +12,8 @@ cold_start_min_tx: 3
 balance_is_pre_tx: true
 # Trigger threshold when single debit consumes >= 85% of pre-tx balance alongside ATO context.
 balance_drain_alert_ratio: 0.85
+# Repeated high-drain threshold (>= 92% on two or more debits) triggers without extra ATO context.
+balance_drain_repeat_ratio: 0.92
 
 # --- Passthrough Bounds (F5 & Legacy Rule) ---
 # Exact closed interval [0.85, 1.15] accounts for 0-15% bank/FX transfer deductions without widening FPs.

@@ -25,7 +25,7 @@ VERIFIED REPORT ARTIFACT
 from __future__ import annotations
 import asyncio
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from typing import Any, Optional
 import pandas as pd
@@ -91,24 +91,35 @@ class AegisPipelineOrchestrator:
 
     @staticmethod
     def _build_p0_config() -> P0Config:
+        """Build the batch P0 config: explicit env/Settings > YAML > code fallback."""
         try:
             from app.core.config import settings
-            allowlist = getattr(settings, "SHARED_IP_ALLOWLIST", []) or []
-            balance_is_pre = bool(getattr(settings, "BALANCE_IS_PRE_TX", True))
-            bal_sem = str(getattr(settings, "ACCOUNT_BALANCE_SEMANTICS", "PRE_TX" if balance_is_pre else "POST_TX"))
-            if not balance_is_pre and bal_sem == "PRE_TX":
-                bal_sem = "POST_TX"
-            return P0Config(
-                cold_start_min_tx=int(getattr(settings, "COLD_START_MIN_TX", 3)),
-                balance_semantics=bal_sem,
-                geo_max_speed_kmh=float(getattr(settings, "GEO_MAX_SPEED_KMH", 900.0)),
-                shared_ip_window_sec=float(getattr(settings, "SHARED_IP_WINDOW_SECONDS", 3600.0)),
-                shared_ip_min_accounts=int(getattr(settings, "SHARED_IP_MIN_ACCOUNTS", 3)),
-                shared_ip_allowlist=frozenset(str(x).strip() for x in allowlist if str(x).strip()),
-                shared_ip_skip_private_and_cgnat=bool(
-                    getattr(settings, "SHARED_IP_SKIP_PRIVATE_AND_CGNAT", True)
-                ),
-            )
+
+            overrides: dict[str, Any] = {}
+            if getattr(settings, "COLD_START_MIN_TX", None) is not None:
+                overrides["cold_start_min_tx"] = int(settings.COLD_START_MIN_TX)
+            if getattr(settings, "GEO_MAX_SPEED_KMH", None) is not None:
+                overrides["geo_max_speed_kmh"] = float(settings.GEO_MAX_SPEED_KMH)
+            if getattr(settings, "SHARED_IP_WINDOW_SECONDS", None) is not None:
+                overrides["shared_ip_window_sec"] = float(settings.SHARED_IP_WINDOW_SECONDS)
+            if getattr(settings, "SHARED_IP_MIN_ACCOUNTS", None) is not None:
+                overrides["shared_ip_min_accounts"] = int(settings.SHARED_IP_MIN_ACCOUNTS)
+            if getattr(settings, "SHARED_IP_ALLOWLIST", None) is not None:
+                overrides["shared_ip_allowlist"] = frozenset(
+                    str(x).strip() for x in settings.SHARED_IP_ALLOWLIST if str(x).strip()
+                )
+            if getattr(settings, "SHARED_IP_SKIP_PRIVATE_AND_CGNAT", None) is not None:
+                overrides["shared_ip_skip_private_and_cgnat"] = bool(
+                    settings.SHARED_IP_SKIP_PRIVATE_AND_CGNAT
+                )
+            bal_sem = getattr(settings, "ACCOUNT_BALANCE_SEMANTICS", None)
+            if bal_sem is not None and str(bal_sem).strip():
+                overrides["balance_semantics"] = str(bal_sem).strip().upper()
+            elif getattr(settings, "BALANCE_IS_PRE_TX", None) is not None:
+                overrides["balance_semantics"] = (
+                    "PRE_TX" if bool(settings.BALANCE_IS_PRE_TX) else "POST_TX"
+                )
+            return replace(P0Config(), **overrides)
         except Exception:
             return P0Config()
 

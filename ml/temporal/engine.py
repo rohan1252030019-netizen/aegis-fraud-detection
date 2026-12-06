@@ -44,6 +44,12 @@ class TemporalAnalysisEngine:
             return 0.0, [], []
 
         cfg = p0_config or P0Config()
+        tcfg = load_detection_thresholds()
+        p_min = float(tcfg.get("passthrough_ratio_min", 0.85))
+        p_max = float(tcfg.get("passthrough_ratio_max", 1.15))
+        p_z = float(tcfg.get("passthrough_zscore_min", 2.0))
+        drain_alert = float(tcfg.get("balance_drain_alert_ratio", 0.85))
+        drain_repeat = float(tcfg.get("balance_drain_repeat_ratio", 0.92))
         work = df.copy()
         work["ts"] = pd.to_datetime(work["timestamp"], errors="coerce", utc=True)
         work = work.dropna(subset=["ts"])
@@ -100,7 +106,7 @@ class TemporalAnalysisEngine:
             total_recv = float(receives["amount"].sum())
             ratio = (total_sent / total_recv) if total_recv > 0.0 else 0.0
 
-            if total_recv > 0.0 and (0.85 - 1e-9) <= ratio <= (1.15 + 1e-9):
+            if total_recv > 0.0 and (p_min - 1e-9) <= ratio <= (p_max + 1e-9):
                 detected.append({
                     "pattern": "RAPID_PASSTHROUGH",
                     "description": f"Funds received (${round(total_recv, 2)}) dispersed in near-equal amount (${round(total_sent, 2)})",
@@ -113,7 +119,7 @@ class TemporalAnalysisEngine:
                     entity_id=account_id,
                     feature="passthrough_disbursement_ratio",
                     observed_value=round(ratio, 3),
-                    expected_value="< 0.85 or > 1.15",
+                    expected_value=f"< {p_min:.2f} or > {p_max:.2f}",
                     severity=EvidenceSeverity.CRITICAL,
                     score_contribution=45.0,
                     rule_or_model="Rule_MulePassThrough_v1.0",
@@ -162,13 +168,13 @@ class TemporalAnalysisEngine:
             win_hit_24h = (
                 win_flows["recv_24h"] > 0.0
                 and win_flows["sent_24h"] >= 5000.0
-                and (0.85 - 1e-9) <= r24_val <= (1.15 + 1e-9)
+                and (p_min - 1e-9) <= r24_val <= (p_max + 1e-9)
             )
             win_hit_7d = (
                 win_flows["recv_7d"] > 0.0
                 and win_flows["sent_7d"] >= 5000.0
-                and (0.85 - 1e-9) <= r7d_val <= (1.15 + 1e-9)
-                and z_val >= 2.0
+                and (p_min - 1e-9) <= r7d_val <= (p_max + 1e-9)
+                and z_val >= p_z
             )
             if win_hit_24h or win_hit_7d:
                 win_label = "24h" if win_hit_24h else "7d"
@@ -185,7 +191,7 @@ class TemporalAnalysisEngine:
                     entity_id=account_id,
                     feature=f"passthrough_ratio_{win_label}",
                     observed_value=round(obs_ratio, 3),
-                    expected_value="Balanced net retention (< 0.85 or > 1.15)",
+                    expected_value=f"Balanced net retention (< {p_min:.2f} or > {p_max:.2f})",
                     severity=EvidenceSeverity.CRITICAL,
                     score_contribution=40.0,
                     rule_or_model="Rule_WindowedPassThrough_v1.0",
@@ -201,8 +207,8 @@ class TemporalAnalysisEngine:
         geo_kmh = p0_feats["geo_max_implied_kmh"]
 
         if p0_feats["has_balance_telemetry"] > 0.0 and (
-            (drain_max >= 0.85 and (new_dev_drain or chan_switches >= 1 or geo_hops >= 1))
-            or (drain_max >= 0.92 and drain_cnt >= 2)
+            (drain_max >= drain_alert and (new_dev_drain or chan_switches >= 1 or geo_hops >= 1))
+            or (drain_max >= drain_repeat and drain_cnt >= 2)
         ):
             detected.append({
                 "pattern": "ATO_BALANCE_DRAIN",
@@ -216,7 +222,7 @@ class TemporalAnalysisEngine:
                 entity_id=account_id,
                 feature="balance_drain_ratio_max",
                 observed_value=round(drain_max, 3),
-                expected_value=f"< 0.85 ({cfg.balance_semantics})",
+                expected_value=f"< {drain_alert:.2f} ({cfg.balance_semantics})",
                 severity=EvidenceSeverity.CRITICAL,
                 score_contribution=35.0,
                 rule_or_model="Rule_AccountBalanceDrain_v1.0",
@@ -285,7 +291,6 @@ class TemporalAnalysisEngine:
             ))
 
         # P1 & P2 Causal Signals
-        tcfg = load_detection_thresholds()
         p1p2_out = compute_account_p1_p2_signals(
             account_id,
             acc_txs,
@@ -328,8 +333,6 @@ class TemporalAnalysisEngine:
 
         # Pattern 9 (F8): Cross-Currency FX Passthrough Layering
         fx_ratio = p1_feats["fx_normalized_passthrough_ratio"]
-        p_min = float(tcfg.get("passthrough_ratio_min", 0.85))
-        p_max = float(tcfg.get("passthrough_ratio_max", 1.15))
         if p1_feats["currency_diversity_24h"] >= 2.0 and (p_min - 1e-9) <= fx_ratio <= (p_max + 1e-9):
             detected.append({
                 "pattern": "FX_PASSTHROUGH_LAYERING",
@@ -399,10 +402,18 @@ class TemporalAnalysisEngine:
             score += 30.0
 
         # Pattern 13 (F11): Card BIN Brute-Force Enumeration
-        if p1_feats["sub_10sec_burst_count"] >= int(tcfg.get("bin_bruteforce_sub10s_count", 4)):
+        bin_burst_min = int(tcfg.get("bin_bruteforce_sub10s_count", 4))
+        bin_ip_min = int(tcfg.get("bin_bruteforce_ip_accounts_10m", 5))
+        if (
+            p1_feats["sub_10sec_burst_count"] >= bin_burst_min
+            or p1_feats["ip_distinct_accounts_10m"] >= bin_ip_min
+        ):
             detected.append({
                 "pattern": "BIN_BRUTE_FORCE_BURST",
-                "description": f"Detected {int(p1_feats['sub_10sec_burst_count'])} sub-10s enumeration bursts",
+                "description": (
+                    f"Detected {int(p1_feats['sub_10sec_burst_count'])} sub-10s enumeration bursts "
+                    f"and {int(p1_feats['ip_distinct_accounts_10m'])} accounts on one IP/10m"
+                ),
                 "severity": 0.78,
             })
             score += 30.0

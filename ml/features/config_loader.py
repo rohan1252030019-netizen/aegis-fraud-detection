@@ -3,10 +3,17 @@ from __future__ import annotations
 
 from functools import lru_cache
 import json
+import os
 from pathlib import Path
 from typing import Any
 
 DEFAULT_CONFIG_PATH = Path(__file__).resolve().parents[2] / "config" / "detection_thresholds.yaml"
+
+
+def _active_config_path() -> Path:
+    """Resolve the YAML path, allowing an explicit ``AEGIS_DETECTION_CONFIG`` override."""
+    override = os.environ.get("AEGIS_DETECTION_CONFIG", "").strip()
+    return Path(override) if override else DEFAULT_CONFIG_PATH
 
 
 def _parse_scalar(raw: str) -> Any:
@@ -66,7 +73,7 @@ def _simple_yaml_load(text: str) -> dict[str, Any]:
 @lru_cache(maxsize=4)
 def load_detection_thresholds(path: str | None = None) -> dict[str, Any]:
     """Load detection thresholds cleanly from ``config/detection_thresholds.yaml``."""
-    cfg_path = Path(path) if path else DEFAULT_CONFIG_PATH
+    cfg_path = Path(path) if path else _active_config_path()
     if not cfg_path.exists():
         return {}
     raw_text = cfg_path.read_text(encoding="utf-8")

@@ -115,18 +115,22 @@ class Settings(BaseSettings):
     LLM_MAX_RESPONSE_BYTES: int = 65536
 
     # P0 Detection Feature & Rule Configuration (v2.1.0)
-    BALANCE_IS_PRE_TX: bool = True
-    ACCOUNT_BALANCE_SEMANTICS: str = "PRE_TX"  # "PRE_TX" (verified via schema_adapter) | "POST_TX"
-    GEO_MAX_SPEED_KMH: float = 900.0
-    SHARED_IP_WINDOW_SECONDS: float = 3600.0
-    SHARED_IP_MIN_ACCOUNTS: int = 3
-    SHARED_IP_ALLOWLIST: list[str] | str = []
-    SHARED_IP_SKIP_PRIVATE_AND_CGNAT: bool = True
-    COLD_START_MIN_TX: int = 3
+    # None means "inherit config/detection_thresholds.yaml"; an explicit environment
+    # value overrides YAML (env > YAML > code fallback).
+    BALANCE_IS_PRE_TX: bool | None = None
+    ACCOUNT_BALANCE_SEMANTICS: str | None = None  # "PRE_TX" | "POST_TX"
+    GEO_MAX_SPEED_KMH: float | None = None
+    SHARED_IP_WINDOW_SECONDS: float | None = None
+    SHARED_IP_MIN_ACCOUNTS: int | None = None
+    SHARED_IP_ALLOWLIST: list[str] | str | None = None
+    SHARED_IP_SKIP_PRIVATE_AND_CGNAT: bool | None = None
+    COLD_START_MIN_TX: int | None = None
 
     @field_validator("ALLOWED_ORIGINS", "LLM_ALLOWED_HOSTS", "SHARED_IP_ALLOWLIST", mode="before")
     @classmethod
-    def parse_origins(cls, v: Any) -> list[str]:
+    def parse_origins(cls, v: Any) -> Any:
+        if v is None:
+            return None
         if isinstance(v, str):
             v = v.strip()
             if v.startswith("[") and v.endswith("]"):

@@ -168,6 +168,18 @@ docker compose ps -a
 
 ---
 
+## 🧭 Detection Threshold Configuration
+
+Detection thresholds live in `config/detection_thresholds.yaml` (single source of truth). Resolution precedence is:
+
+1. **Explicit environment / `Settings` override** (e.g. `GEO_MAX_SPEED_KMH`, `SHARED_IP_ALLOWLIST`) — wins when set.
+2. **`config/detection_thresholds.yaml`** — used by `P0Config`, `TemporalAnalysisEngine`, `GraphIntelligenceV2`, and P1/P2 signals.
+3. **Code fallback** — only for a missing YAML key, so a partial config still boots.
+
+Point `AEGIS_DETECTION_CONFIG` at an alternate YAML file to test or deploy a different policy bundle.
+
+---
+
 ## 🧪 Testing & Verification
 
 Run the full automated test suite:
