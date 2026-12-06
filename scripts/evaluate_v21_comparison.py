@@ -1,4 +1,4 @@
-"""AEGIS — Before/After V2.0 (52 features) vs V2.1 (71 features) Retrain & Comparison Benchmark.
+"""AEGIS — Before/After V2.0 (52 features) vs V2.1 (76 features) Retrain & Comparison Benchmark.
 
 Reuses the repository's chronological, entity-disjoint split pipeline, validation-fitted
 calibration (Platt / Isotonic), and validation-tuned FPR threshold selection (NEVER
@@ -271,6 +271,7 @@ def _evaluate_fusion_abstention(
     fusion = EvidenceFusionV2()
 
     abstained = 0
+    ood_abstained = 0
     accepted_fp = 0
     accepted_fn = 0
     accepted_total = 0
@@ -279,6 +280,22 @@ def _evaluate_fusion_abstention(
         p_score = float(primary_probs[idx]) * 100.0
         t_ev = temp_eng.analyze_account(acc, te_df)
         g_ev = g2_eng.analyze_account(acc, te_df, v2_context=g2_ctx)
+        supporting = [
+            LayerEvidenceInput(
+                layer_name="temporal_rules",
+                score=t_ev.temporal_score,
+                available=True,
+                informative=t_ev.informative,
+                confidence=0.85 if t_ev.informative else 0.40,
+            ),
+            LayerEvidenceInput(
+                layer_name="graph_intelligence_v2",
+                score=g_ev.graph_risk_score,
+                available=True,
+                informative=g_ev.topology_informative,
+                confidence=0.88 if g_ev.topology_informative else 0.40,
+            ),
+        ]
         decision = fusion.fuse_with_supporting_intelligence(
             acc,
             primary_layer=LayerEvidenceInput(
@@ -288,22 +305,7 @@ def _evaluate_fusion_abstention(
                 informative=True,
                 confidence=0.92,
             ),
-            supporting_layers=[
-                LayerEvidenceInput(
-                    layer_name="temporal_rules",
-                    score=t_ev.temporal_score,
-                    available=True,
-                    informative=t_ev.informative,
-                    confidence=0.85 if t_ev.informative else 0.40,
-                ),
-                LayerEvidenceInput(
-                    layer_name="graph_intelligence_v2",
-                    score=g_ev.graph_risk_score,
-                    available=True,
-                    informative=g_ev.topology_informative,
-                    confidence=0.88 if g_ev.topology_informative else 0.40,
-                ),
-            ],
+            supporting_layers=supporting,
         )
         if decision.abstention_state == "ABSTAIN_HUMAN_REVIEW":
             abstained += 1
@@ -315,9 +317,33 @@ def _evaluate_fusion_abstention(
             elif pred == 0 and int(y_te[idx]) == 1:
                 accepted_fn += 1
 
+        # OOD stress row: force the primary layer OOD flag and confirm the gate abstains.
+        ood_decision = fusion.fuse_with_supporting_intelligence(
+            acc,
+            primary_layer=LayerEvidenceInput(
+                layer_name="champion_supervised_v2",
+                score=p_score,
+                available=True,
+                informative=True,
+                confidence=0.92,
+                ood_detected=True,
+                ood_score=0.90,
+            ),
+            supporting_layers=supporting,
+        )
+        if ood_decision.abstention_state == "ABSTAIN_HUMAN_REVIEW":
+            ood_abstained += 1
+
     n = max(1, len(te_accs))
     return {
         "total_test_accounts": len(te_accs),
+        "scope": "in-distribution: primary layer not OOD and all supporting layers available",
+        "ood_stress": {
+            "primary_ood_detected": True,
+            "ood_score": 0.90,
+            "abstained_count": ood_abstained,
+            "abstention_rate": round(ood_abstained / n, 4),
+        },
         "abstained_count": abstained,
         "abstention_rate": round(abstained / n, 4),
         "accepted_count": accepted_total,
@@ -427,7 +453,12 @@ def run_comparison(seed: int = 42, target_fpr: float = 0.01, include_p0_stress: 
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Compare V2.0 (52 feats) vs V2.1 (71 feats) with val-calibrated thresholds.")
+    parser = argparse.ArgumentParser(
+        description=(
+            f"Compare V2.0 ({len(FEATURE_NAMES_V2)} feats) vs "
+            f"V2.1 ({len(FEATURE_NAMES_V2_1)} feats) with val-calibrated thresholds."
+        )
+    )
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--target-fpr", type=float, default=0.01)
     parser.add_argument("--no-p0-stress", action="store_true", help="Run strictly on raw V4 generator without P0 telemetry overlay.")
@@ -463,6 +494,11 @@ def main() -> None:
         f"  Fusion V2 Abstention: abstained={ab['abstained_count']}/{ab['total_test_accounts']} "
         f"({ab['abstention_rate']:.2%}) | accepted_error_rate={ab['accepted_error_rate']:.4f} "
         f"(fp={ab['accepted_fp']}, fn={ab['accepted_fn']})"
+    )
+    ood = ab["ood_stress"]
+    print(
+        f"  Fusion V2 OOD Stress: abstained={ood['abstained_count']}/{ab['total_test_accounts']} "
+        f"({ood['abstention_rate']:.2%}) | forced primary ood_score={ood['ood_score']:.2f}"
     )
 
 

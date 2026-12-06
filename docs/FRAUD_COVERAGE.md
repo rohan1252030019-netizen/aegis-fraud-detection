@@ -76,7 +76,7 @@ AEGIS prohibits reporting accuracy on imbalanced fraud datasets (`0.13%` base ra
 - **Recall @ Fixed FPR `<= 1%`** & **False Positives per 1,000 Legitimate Accounts**
 - **Recall @ Precision >= 0.80** (`recall_at_p80`) & **Precision@K** (`K=10`)
 - **Expected Calibration Error (ECE)** & **Brier Score**
-- **Abstention Coverage vs Accepted-Slice Error Rate** under `EvidenceFusionV2`
+- **Abstention Coverage vs Accepted-Slice Error Rate** under `EvidenceFusionV2` (the comparison script reports an in-distribution scope plus a separate forced-OOD stress row; it does not claim a live cross-generator measurement).
 
 ---
 

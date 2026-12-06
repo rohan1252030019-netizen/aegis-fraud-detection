@@ -754,7 +754,7 @@ class FeatureExtractorV22(FeatureExtractorV2):
 
 
 class FeatureExtractorV21(FeatureExtractorV2):
-    """Backward-compatible V2.1 Feature Extractor (52 V2 + 19 P0 signal features = 71)."""
+    """Backward-compatible V2.1 Feature Extractor (52 V2 + 24 P0 signal features = 76)."""
 
     schema_version = FEATURE_SCHEMA_VERSION_V2_1
     feature_names = list(FEATURE_NAMES_V2_1)
