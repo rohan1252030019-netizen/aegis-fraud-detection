@@ -120,7 +120,11 @@ def test_champion_artifact_integrity_and_orchestrator_v2_payload():
     assert v2["validation_status"] == "PROMOTED"
     assert v2["score_type"] == "SUPERVISED_V2_INDEX"
     assert isinstance(v2["shap_drivers"], list)
-    assert "abstention_state" in v2
+    assert v2["abstention_state"] in {
+        "AUTOMATED_DECISION",
+        "ESCALATED_HIGH_RISK",
+        "ABSTAIN_HUMAN_REVIEW",
+    }
     assert "temporal_transformer" in [e["layer"] for e in v2["excluded_layers"]]
 
     # Verify OOD envelope flags extreme distribution shift on live ChampionDetector

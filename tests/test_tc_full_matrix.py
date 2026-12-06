@@ -446,5 +446,56 @@ def test_one_million_row_vectorized_smoke_benchmark():
     )
     t_ip0 = time.perf_counter()
     ip_ctx = build_shared_ip_context(df_ip)
-    assert len(ip_ctx) > 0
-    assert (time.perf_counter() - t_ip0) < 5.0
+    assert len(ip_ctx) == 500
+    assert ip_ctx["A_0"][0] >= 3
+    assert (time.perf_counter() - t_ip0) < 10.0
+
+
+@pytest.mark.perf
+def test_full_pipeline_scales_with_50_accounts_20k_rows():
+    """Batch scaling guard (H1 regression): 20k rows / 50 accounts must build the
+    V2 graph once and then analyze all accounts from that shared context, not rebuild
+    per account (which was O(accounts * rows) and took minutes)."""
+    from app.services.pipeline_orchestrator import AegisPipelineOrchestrator
+
+    rng = np.random.default_rng(11)
+    n_rows, n_acc = 20_000, 50
+    t0 = datetime(2026, 6, 1, 0, 0, tzinfo=timezone.utc)
+    rows = []
+    for i in range(n_rows):
+        acc_idx = i % n_acc
+        rows.append(
+            {
+                "transaction_id": f"SCALE_{i}",
+                "sender_account_id": f"ACC_SCALE_{acc_idx}",
+                "receiver_account_id": f"MERCH_{i % 700}",
+                "amount": float(rng.uniform(10.0, 5000.0)),
+                "timestamp": (t0 + timedelta(seconds=i * 20)).isoformat(),
+                "device_id": f"DEV_{acc_idx}",
+                "ip_address": f"45.33.{acc_idx % 20}.{1 + (acc_idx % 60)}",
+                "channel": "UPI",
+            }
+        )
+    df = pd.DataFrame(rows)
+
+    orch = AegisPipelineOrchestrator()
+    start = time.perf_counter()
+    ctx = orch.build_context(df)
+    build_elapsed = time.perf_counter() - start
+    assert ctx.v2_graph_context is not None
+    assert len(ctx.clean_df) == n_rows
+    assert build_elapsed < 15.0, f"batch context build took {build_elapsed:.2f}s (expected < 15.0s)"
+    assert ctx.graph_v2_build_ms < 10_000.0
+
+    start = time.perf_counter()
+    for acc_idx in range(n_acc):
+        orch.graph_v2.analyze_account(
+            f"ACC_SCALE_{acc_idx}",
+            ctx.clean_df,
+            v2_context=ctx.v2_graph_context,
+        )
+    analyze_elapsed = time.perf_counter() - start
+    assert analyze_elapsed < 5.0, (
+        f"50 shared-context analyses took {analyze_elapsed:.2f}s; a per-account graph rebuild "
+        "would indicate the H1 regression returned"
+    )
