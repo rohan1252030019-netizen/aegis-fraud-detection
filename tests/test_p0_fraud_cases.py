@@ -390,6 +390,32 @@ def test_tc08_legitimate_payroll_low_risk():
     assert res.cycles_3plus == []
 
 
+def test_tc08b_payroll_heuristic_not_labelled_legit_when_fan_out_fires():
+    """TC-08b (M9):
+    A one-way dispersal hub that already triggers `ASYMMETRIC_FAN_OUT` must not also be
+    labelled `LEGITIMATE_PAYROLL_PATTERN`; the heuristic payroll notice is mutually
+    exclusive with an active fan-out alert. Explicit allowlist suppression is unchanged.
+    """
+    t0 = datetime(2026, 4, 1, 9, 0, tzinfo=timezone.utc)
+    rows = []
+    for cycle in range(3):
+        for emp_idx in range(8):
+            rows.append(
+                {
+                    "transaction_id": f"FANOUT_{cycle}_{emp_idx}",
+                    "sender_account_id": "ACC_FANOUT",
+                    "receiver_account_id": f"BEN_{emp_idx}",
+                    "amount": 3000.0,
+                    "timestamp": (t0 + timedelta(days=30 * cycle, minutes=emp_idx)).isoformat(),
+                }
+            )
+    df = pd.DataFrame(rows)
+    res = GraphIntelligenceV2().analyze_account("ACC_FANOUT", df)
+    patterns = [p["pattern"] for p in res.detected_patterns]
+    assert "ASYMMETRIC_FAN_OUT" in patterns
+    assert "LEGITIMATE_PAYROLL_PATTERN" not in patterns
+
+
 def test_tc09_valid_travel_no_geo_alert():
     """TC-09 (F2 Edge Case):
     Input: `ACC_TRV` transacts in `Mumbai` at `08:00 UTC`, then `Dubai` (`~1937 km`) at `13:30 UTC` (same device).

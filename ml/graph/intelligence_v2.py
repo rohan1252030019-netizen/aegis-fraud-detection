@@ -346,8 +346,21 @@ class GraphIntelligenceV2:
             ))
 
         # 7. Payroll Whitelist Pattern Notice (when inbound=0 & repeat dispersal without risk)
+        # M9: the heuristic notice is suppressed when an ASYMMETRIC_FAN_OUT alert already fired;
+        # a one-way funnel must not simultaneously be labelled legitimate payroll. The explicit
+        # operator allowlist below is authoritative and still wipes the risk/patterns.
         payroll_wl = {str(x).strip() for x in (tcfg.get("payroll_allowlist", []) or []) if str(x).strip()}
-        if account_id in payroll_wl or (in_deg == 0 and out_deg >= 4 and out_repeat_ratio >= 0.40 and len(shared_dev) == 0 and ip_accs == 0 and peel_depth == 0):
+        fan_out_fired = any(p["pattern"] == "ASYMMETRIC_FAN_OUT" for p in detected)
+        payroll_heuristic = (
+            in_deg == 0
+            and out_deg >= 4
+            and out_repeat_ratio >= 0.40
+            and len(shared_dev) == 0
+            and ip_accs == 0
+            and peel_depth == 0
+            and not fan_out_fired
+        )
+        if account_id in payroll_wl or payroll_heuristic:
             if account_id in payroll_wl:
                 risk = 0.0
                 detected = []
