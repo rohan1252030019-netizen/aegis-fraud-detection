@@ -65,7 +65,7 @@
 | Timestamp Jittering | Spaces burst events `> 60m` apart to evade hard 1h step cutoffs | Parallel sliding bands + continuous exponentially decayed velocity (`decayed_velocity_score`) |
 | Device / Session Spoofing | Generates fresh random `device_id` on every login | `/24` IPv4 clustering, shared public IP 1h cardinality, `device_turnover_24h` / `ip_turnover_24h` |
 | Threat-Memory Poisoning | Adversary submits repeated `FALSE_POSITIVE` analyst overrides | `UNVERIFIED_QUARANTINE` gate, Ed25519 signed audit trail, `threat_memory_feedback_weight_cap = 0.35`, deterministic `sample_for_blind_reverification` |
-| Concept Drift & Covariate Shift | Shifts into new rails, off-peak hours, or regional patterns | `ml/drift.py:assess_v21_feature_drift` (`PSI` + 2-sample `KS`) + `ChampionDetector` `ood_detected` abstention |
+| Concept Drift & Covariate Shift | Shifts into new rails, off-peak hours, or regional patterns | `ml/drift.py:assess_v21_feature_drift` (`PSI` + 2-sample `KS`) wired into `GET /api/v1/models/drift` (`v21` payload) + `ChampionDetector` `ood_detected` abstention |
 
 ---
 

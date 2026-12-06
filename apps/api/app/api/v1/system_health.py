@@ -16,7 +16,7 @@ from app.services.audit_log import append_event, list_checkpoints, verify_chain
 from app.services.investigation_manager import investigation_manager
 from app.services.pipeline_orchestrator import pipeline_orchestrator
 from ml.behavioral.detector import BEHAVIORAL_FEATURES
-from ml.drift import assess_feature_drift
+from ml.drift import assess_feature_drift, assess_v21_feature_drift_from_transactions
 from ml.lifecycle import (
     activate_model_version,
     approve_model_version,
@@ -388,4 +388,16 @@ async def get_model_drift(auth: DossierAuth, db: AsyncSession = Depends(get_db))
     if base_feats.empty or cur_feats.empty:
         return {"status": "INSUFFICIENT_DATA", "features": {}, "alerts": []}
 
-    return assess_feature_drift(base_feats[BEHAVIORAL_FEATURES], cur_feats[BEHAVIORAL_FEATURES])
+    payload = assess_feature_drift(base_feats[BEHAVIORAL_FEATURES], cur_feats[BEHAVIORAL_FEATURES])
+    try:
+        payload["v21"] = assess_v21_feature_drift_from_transactions(base_slice, cur_slice)
+        payload["feature_set"] = "BEHAVIORAL_PLUS_V2_1"
+    except Exception as exc:  # pragma: no cover - defensive: drift must not break health API
+        payload["v21"] = {
+            "status": "UNAVAILABLE",
+            "features": {},
+            "alerts": [],
+            "reason": type(exc).__name__,
+        }
+        payload["feature_set"] = "BEHAVIORAL_ONLY"
+    return payload

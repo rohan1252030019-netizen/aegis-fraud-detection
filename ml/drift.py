@@ -1,6 +1,7 @@
 """AEGIS - Behavioral feature drift & distribution monitoring (PSI + KS test)."""
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 import numpy as np
@@ -143,3 +144,39 @@ def assess_v21_feature_drift(
         psi_warning=psi_warning,
         psi_critical=psi_critical,
     )
+
+
+def assess_v21_feature_drift_from_transactions(
+    baseline_df: pd.DataFrame,
+    current_df: pd.DataFrame,
+    *,
+    as_of: datetime | None = None,
+    max_accounts: int = 150,
+) -> dict[str, Any]:
+    """Compute V2.1 drift directly from tenant transaction windows.
+
+    Uses the V2.2 extractor because it is a strict superset of V2.1 P0/P1 and
+    behavioral features; the reported feature list remains ``DRIFT_FEATURES_V2_1``.
+    """
+    from ml.features.extractor_v2 import FeatureExtractorV22
+
+    def _extract(frame: pd.DataFrame) -> pd.DataFrame:
+        if frame is None or frame.empty:
+            return pd.DataFrame()
+        accounts = sorted(set(frame["sender_account_id"].astype(str)))[:max_accounts]
+        if not accounts:
+            return pd.DataFrame()
+        return FeatureExtractorV22.extract_batch(frame, accounts, as_of=as_of).set_index("account_id")
+
+    baseline_feats = _extract(baseline_df)
+    current_feats = _extract(current_df)
+    if baseline_feats.empty or current_feats.empty:
+        return {
+            "status": "INSUFFICIENT_DATA",
+            "baseline_samples": int(len(baseline_feats)),
+            "current_samples": int(len(current_feats)),
+            "features": {},
+            "alerts": [],
+            "reason": "No accounts available in one of the transaction windows.",
+        }
+    return assess_v21_feature_drift(baseline_feats, current_feats)

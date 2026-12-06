@@ -5,6 +5,7 @@ Combines Rule-Based Velocity Pattern Matching + Transformer Sequence Anomaly Mod
 from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
+from typing import Any
 import pandas as pd
 from ml.features.config_loader import load_detection_thresholds
 from ml.features.p0_signals import P0Config, compute_account_p0_signals
@@ -39,6 +40,8 @@ class TemporalAnalysisEngine:
         *,
         as_of: datetime | None = None,
         p0_config: P0Config | None = None,
+        shared_ip_stats: tuple[int, int] | None = None,
+        batch_ctx: dict[str, Any] | None = None,
     ) -> tuple[float, list[dict], list[EvidenceItem]]:
         if df is None or df.empty or ("sender_account_id" not in df.columns and "receiver_account_id" not in df.columns):
             return 0.0, [], []
@@ -155,6 +158,7 @@ class TemporalAnalysisEngine:
             sends,
             receives,
             as_of=as_of,
+            shared_ip_stats=shared_ip_stats,
             cfg=cfg,
         )
         p0_feats = p0["features"]
@@ -297,6 +301,7 @@ class TemporalAnalysisEngine:
             sends,
             receives,
             as_of=as_of,
+            batch_ctx=batch_ctx,
             thresholds=tcfg,
         )
         p1_feats = p1p2_out["features"]
