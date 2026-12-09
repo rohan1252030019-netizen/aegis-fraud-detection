@@ -10,6 +10,16 @@ import {
   MOCK_VALIDATION_RESULT,
   MOCK_UPLOAD_RESULT,
 } from "./mockData";
+import {
+  DEMO_AUDIT_CHECKPOINTS,
+  DEMO_AUDIT_EVENTS,
+  DEMO_AUDIT_VERIFY,
+  DEMO_AUTH_USER,
+  DEMO_DRIFT,
+  DEMO_INVESTIGATION_JOBS,
+  DEMO_MODELS,
+  DEMO_PIPELINE_HEALTH,
+} from "./demoMocks";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -45,6 +55,49 @@ let mockJobState: any = null;
 
 function getMockResponse(url: string, method: string): any {
   const cleanUrl = url.toLowerCase();
+
+  /* Identity — demo mode has no credentials, so it must not look anonymous. */
+  if (cleanUrl.includes("/auth/me")) {
+    return DEMO_AUTH_USER;
+  }
+
+  if (cleanUrl.includes("/auth/logout")) {
+    return { status: "SUCCESS" };
+  }
+
+  /* System telemetry */
+  if (cleanUrl.includes("/system/pipeline-health")) {
+    return DEMO_PIPELINE_HEALTH;
+  }
+
+  /* Model registry — drift must be matched before the registry list. */
+  if (cleanUrl.includes("/models/drift")) {
+    return DEMO_DRIFT;
+  }
+
+  if (cleanUrl.includes("/models")) {
+    return DEMO_MODELS;
+  }
+
+  /* Audit chain */
+  if (cleanUrl.includes("/audit/verify")) {
+    return DEMO_AUDIT_VERIFY;
+  }
+
+  if (cleanUrl.includes("/audit/checkpoints")) {
+    return { items: DEMO_AUDIT_CHECKPOINTS, chain_id: "demo-chain" };
+  }
+
+  if (cleanUrl.includes("/audit/events")) {
+    return {
+      items: DEMO_AUDIT_EVENTS,
+      total: DEMO_AUDIT_EVENTS.length,
+      page: 1,
+      page_size: DEMO_AUDIT_EVENTS.length,
+      chain_id: "demo-chain",
+      signing: { key_id: "demo-key", algorithm: "Ed25519 (demo)" },
+    };
+  }
 
   if (cleanUrl.includes("/analytics/overview")) {
     return MOCK_OVERVIEW_METRICS;
@@ -88,6 +141,15 @@ function getMockResponse(url: string, method: string): any {
   }
 
   if (cleanUrl.includes("/cases")) {
+    /* Job history list (`/cases/investigations`) must not fall through to the
+       case list branch, which returns cases rather than worker jobs. */
+    if (
+      cleanUrl.includes("/cases/investigations") &&
+      !cleanUrl.includes("/cases/investigations/")
+    ) {
+      return DEMO_INVESTIGATION_JOBS;
+    }
+
     if (method === "post" && cleanUrl.includes("/investigate/")) {
       const parts = url.split("/");
       const accountId = parts[parts.length - 1] || "ACC00048599";
@@ -205,7 +267,7 @@ async function refreshAccessToken(): Promise<string | null> {
         }
         return nextAccess || null;
       })
-      .catch(() => null)
+      .catch((): string | null => null)
       .finally(() => {
         refreshPromise = null;
       });

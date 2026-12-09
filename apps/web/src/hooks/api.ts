@@ -1,0 +1,242 @@
+"use client";
+
+import { useQuery, type UseQueryOptions } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+import { useAuth } from "@/hooks/useAuth";
+import type {
+  AccountListItem,
+  AlertItem,
+  AuditCheckpoint,
+  AuditEventsResponse,
+  AuditVerifyResult,
+  AuthUser,
+  DriftSummary,
+  GraphSubgraph,
+  ModelRegistryHealth,
+  OverviewMetrics,
+  Paginated,
+  PipelineHealth,
+  RegisteredModel,
+  TransactionItem,
+  IntelligenceV2Status,
+  CaseItem,
+  InvestigationJob,
+} from "@/types/api";
+
+/**
+ * Typed query hooks.
+ *
+ * Every tenant-scoped key includes `orgId`, so switching organization can never
+ * serve another org's cached page. `orgId` is read from the cached identity.
+ */
+
+export function useOverview() {
+  const { orgId } = useAuth();
+  return useQuery({
+    queryKey: ["overview", orgId],
+    queryFn: async () => (await api.get<OverviewMetrics>("/analytics/overview")).data,
+  });
+}
+
+export function usePipelineHealth() {
+  const { orgId } = useAuth();
+  return useQuery({
+    queryKey: ["pipeline-health", orgId],
+    queryFn: async () => (await api.get<PipelineHealth>("/system/pipeline-health")).data,
+    refetchInterval: 30_000,
+  });
+}
+
+export function useRecentAlerts(limit = 5) {
+  const { orgId } = useAuth();
+  return useQuery({
+    queryKey: ["alerts", orgId, "recent", limit],
+    queryFn: async () =>
+      (
+        await api.get<Paginated<AlertItem>>("/alerts", {
+          params: { page: 1, page_size: limit },
+        })
+      ).data,
+  });
+}
+
+export function useAlerts() {
+  const { orgId } = useAuth();
+  return useQuery({
+    queryKey: ["alerts", orgId, "window", 200],
+    queryFn: async () =>
+      (
+        await api.get<Paginated<AlertItem>>("/alerts", {
+          params: { page: 1, page_size: 200 },
+        })
+      ).data,
+  });
+}
+
+export interface AccountQueryParams {
+  page: number;
+  pageSize: number;
+  search?: string;
+  riskLevel?: string;
+}
+
+export function useAccounts({ page, pageSize, search, riskLevel }: AccountQueryParams) {
+  const { orgId } = useAuth();
+  return useQuery({
+    queryKey: ["accounts", orgId, page, pageSize, search ?? "", riskLevel ?? "ALL"],
+    queryFn: async () => {
+      const params: Record<string, string | number> = {
+        page,
+        page_size: pageSize,
+      };
+      if (search?.trim()) params.search = search.trim();
+      if (riskLevel && riskLevel !== "ALL") params.risk_level = riskLevel;
+      return (await api.get<Paginated<AccountListItem>>("/accounts", { params })).data;
+    },
+    placeholderData: (previous) => previous,
+  });
+}
+
+export interface TransactionQueryParams {
+  page: number;
+  pageSize: number;
+  accountId?: string;
+  flaggedOnly?: boolean;
+}
+
+export function useTransactions({ page, pageSize, accountId, flaggedOnly }: TransactionQueryParams) {
+  const { orgId } = useAuth();
+  return useQuery({
+    queryKey: ["transactions", orgId, page, pageSize, accountId ?? "", Boolean(flaggedOnly)],
+    queryFn: async () => {
+      const params: Record<string, string | number | boolean> = {
+        page,
+        page_size: pageSize,
+      };
+      if (accountId?.trim()) params.account_id = accountId.trim();
+      if (flaggedOnly) params.is_flagged = true;
+      return (await api.get<Paginated<TransactionItem>>("/transactions", { params })).data;
+    },
+    placeholderData: (previous) => previous,
+  });
+}
+
+export function useGraph(accountId: string) {
+  const { orgId } = useAuth();
+  return useQuery({
+    queryKey: ["graph", orgId, accountId],
+    queryFn: async () =>
+      (await api.get<GraphSubgraph>(`/graph/subgraph/${encodeURIComponent(accountId)}`)).data,
+    enabled: Boolean(accountId),
+  });
+}
+
+export function useCases() {
+  const { orgId } = useAuth();
+  return useQuery({
+    queryKey: ["cases", orgId],
+    queryFn: async () =>
+      (await api.get<Paginated<CaseItem>>("/cases", { params: { page: 1, page_size: 200 } })).data,
+  });
+}
+
+export function useInvestigationJobs(limit = 15) {
+  const { orgId } = useAuth();
+  return useQuery({
+    queryKey: ["investigation-jobs", orgId, limit],
+    queryFn: async () =>
+      (
+        await api.get<{ items: InvestigationJob[]; total: number }>("/cases/investigations", {
+          params: { limit },
+        })
+      ).data,
+  });
+}
+
+export function useModels(enabled = true) {
+  const { orgId } = useAuth();
+  return useQuery({
+    queryKey: ["models", orgId],
+    queryFn: async () => (await api.get<RegisteredModel[]>("/models")).data,
+    enabled,
+  });
+}
+
+export function useModelDrift(enabled = true) {
+  const { orgId } = useAuth();
+  return useQuery({
+    queryKey: ["model-drift", orgId],
+    queryFn: async () => (await api.get<DriftSummary>("/models/drift")).data,
+    enabled,
+  });
+}
+
+export function useAuditEvents(enabled = true) {
+  const { orgId } = useAuth();
+  return useQuery({
+    queryKey: ["audit-events", orgId],
+    queryFn: async () =>
+      (
+        await api.get<AuditEventsResponse>("/audit/events", {
+          params: { page: 1, page_size: 50 },
+        })
+      ).data,
+    enabled,
+  });
+}
+
+export function useAuditVerify(enabled = true) {
+  const { orgId } = useAuth();
+  return useQuery({
+    queryKey: ["audit-verify", orgId],
+    queryFn: async () => (await api.get<AuditVerifyResult>("/audit/verify")).data,
+    enabled,
+  });
+}
+
+export function useAuditCheckpoints(enabled = true) {
+  const { orgId } = useAuth();
+  return useQuery({
+    queryKey: ["audit-checkpoints", orgId],
+    queryFn: async () =>
+      (
+        await api.get<{ items: AuditCheckpoint[]; chain_id?: string }>("/audit/checkpoints", {
+          params: { limit: 20 },
+        })
+      ).data,
+    enabled,
+  });
+}
+
+export function useRegistryHealth() {
+  const { orgId } = useAuth();
+  return useQuery({
+    queryKey: ["registry-health", orgId],
+    queryFn: async () => {
+      const data = (await api.get<PipelineHealth>("/system/pipeline-health")).data;
+      return {
+        health: data.model_registry_health ?? null,
+        v2: data.intelligence_v2_status ?? null,
+      } as { health: ModelRegistryHealth | null; v2: IntelligenceV2Status | null };
+    },
+  });
+}
+
+/**
+ * Resolve and refresh the signed-in identity from `GET /auth/me`.
+ *
+ * The role and `org_id` are server-authoritative; the local cache is only a
+ * first-paint hint. Callers must still treat the UI role as a *reflection* of
+ * server enforcement, never as the security boundary.
+ */
+export function useMe(enabled = true) {
+  return useQuery({
+    queryKey: ["auth-me"],
+    queryFn: async () => (await api.get<AuthUser>("/auth/me")).data,
+    enabled,
+    staleTime: 5 * 60_000,
+    retry: 1,
+  });
+}
+
+export type QueryOptions<T> = Omit<UseQueryOptions<T>, "queryKey" | "queryFn">;

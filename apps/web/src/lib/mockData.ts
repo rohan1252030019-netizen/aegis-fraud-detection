@@ -267,6 +267,19 @@ export const MOCK_INVESTIGATION_RESULT = {
     classification: "Coordinated Smurfing & Mule Aggregator",
     confidence: 0.94,
     composite_score: 92.4,
+    score_type: "UNVALIDATED_RISK_INDEX",
+    calibration_status: "NOT_CALIBRATED",
+    probability_calibrated: false,
+    layer_coverage: 0.8,
+    layer_contributions: {
+      champion_supervised_v2: 0.52,
+      graph_intelligence_v2: 0.21,
+      temporal_rules: 0.14,
+      behavioral_iforest: 0.05,
+    },
+    missing_layers: ["behavioral_iforest"],
+    calibration_note:
+      "Synthetic demo: the composite is an evidence-weighted risk index, not a calibrated probability of fraud.",
   },
   pipeline_trace: PIPELINE_STAGES.map((stage) => ({
     stage: stage.stage,
@@ -321,10 +334,49 @@ export const MOCK_INVESTIGATION_RESULT = {
     narrative: "Account ACC00048599 shows a demo pattern of rapid aggregation and dispersal. Rule-based ledger checks passed for the cited demo evidence. Threat memory reports 0.93 cosine similarity to a synthetic pattern; this is not a link to a real syndicate. Analyst review is required before any disposition.",
     disclaimer: "SYNTHETIC DEMO DATA. Not a production investigation and not an LLM-generated narrative.",
   },
+  intelligence_v2: {
+    active_primary_model: "supervised_aml_v2",
+    model_version: "2.1.0-demo",
+    validation_status: "DEMO_FIXTURE",
+    dataset_provenance: "SYNTHETIC_DEMO",
+    calibration_status: "NOT_CALIBRATED",
+    score_type: "UNVALIDATED_RISK_INDEX",
+    composite_v2_score: 91.2,
+    fusion_strategy: "EVIDENCE_WEIGHTED_MEAN",
+    evidence_states: {
+      champion_supervised_v2: "POSITIVE",
+      graph_intelligence_v2: "POSITIVE",
+      temporal_rules: "POSITIVE",
+      behavioral_iforest: "MISSING",
+    },
+    evidence_weights: {
+      champion_supervised_v2: 0.52,
+      graph_intelligence_v2: 0.21,
+      temporal_rules: 0.14,
+      behavioral_iforest: 0.0,
+    },
+    missing_layers: ["behavioral_iforest"],
+    excluded_layers: ["gnn_hybrid_sage_gat", "ja3_fingerprint"],
+    contradictory_evidence: true,
+    disagreement_std: 0.18,
+    uncertainty: 0.22,
+    abstention_state: "ABSTAIN_HUMAN_REVIEW",
+    human_review_recommended: true,
+    human_review_reason:
+      "Synthetic demo: contradictory evidence and a missing behavioural layer trigger a human review.",
+    ood_detected: false,
+    ood_score: 0.31,
+    shap_additivity_verified: true,
+    supporting_summary:
+      "Demo fixture. GNN and JA3 layers are excluded because the backend does not report them.",
+    reason_codes: ["STRUCTURING_PROXIMITY", "FAN_IN_VELOCITY", "MISSING_LAYER"],
+  },
 };
 
 export const MOCK_VALIDATION_RESULT = {
   valid: true,
+  demo_data: true,
+  data_provenance: "SYNTHETIC_DEMO",
   max_file_size_bytes: 250 * 1024 * 1024,
   detected_format: "AEGIS_CANONICAL",
   detected_columns: [
@@ -344,7 +396,7 @@ export const MOCK_VALIDATION_RESULT = {
     "currency",
     "timestamp",
   ],
-  missing_required_columns: [],
+  missing_required_columns: [] as string[],
   optional_columns: [
     "transaction_type",
     "beneficiary_id",
@@ -355,8 +407,8 @@ export const MOCK_VALIDATION_RESULT = {
     "channel",
     "account_balance",
   ],
-  unexpected_columns: [],
-  column_mappings: [],
+  unexpected_columns: [] as string[],
+  column_mappings: [] as Array<{ source: string; target: string }>,
   inferred_types: {
     transaction_id: "string",
     sender_account_id: "string",
@@ -366,32 +418,43 @@ export const MOCK_VALIDATION_RESULT = {
     timestamp: "ISO-8601",
     transaction_type: "string",
   },
-  row_count: 663373,
-  null_counts: {},
-  invalid_values: [],
-  errors: [],
-  warnings: [],
+  // The sample file has 4 rows; this fixture is a demo pre-flight, not a real
+  // ingestion, so it must not claim a production-scale row count.
+  row_count: 4,
+  null_counts: {} as Record<string, number>,
+  invalid_values: [] as Array<{ field: string; issue: string; count: number }>,
+  errors: [] as string[],
+  warnings: [] as string[],
 };
 
 export const MOCK_UPLOAD_RESULT = {
   status: "success",
+  demo_data: true,
+  data_provenance: "SYNTHETIC_DEMO",
   filename: "aegis_canonical_transactions.csv",
-  summary: 'Successfully processed dataset. Ingestion and multi-layer analysis executed.',
+  summary:
+    "SYNTHETIC DEMO response. No file was ingested and no pipeline was executed.",
   metrics: {
-    transactions_processed: 663373,
-    accounts_analyzed: 1959,
-    anomalies_detected: 14,
-    suspicious_networks: 3,
-    verified_alerts: 23,
-    cases_generated: 8,
+    transactions_processed: 4,
+    accounts_analyzed: null as number | null,
+    anomalies_detected: null as number | null,
+    suspicious_networks: null as number | null,
+    verified_alerts: null as number | null,
+    cases_generated: null as number | null,
   },
   data_quality: {
-    records_received: 663373,
-    records_valid: 663373,
+    records_received: 4,
+    records_valid: 4,
     records_rejected: 0,
-    quality_score: 100.0,
-    quality_grade: "EXCELLENT",
+    quality_score: null as number | null,
+    quality_grade: "SYNTHETIC_DEMO",
   },
-  rejection_reason_counts: {},
-  sample_errors: [],
+  rejection_reason_counts: {} as Record<string, number>,
+  sample_errors: [] as Array<{
+    field: string;
+    actual_value: string;
+    expected: string;
+    reason: string;
+    row_index?: number | null;
+  }>,
 };
