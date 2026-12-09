@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ShieldCheck, AlertTriangle, Loader2 } from "lucide-react";
+import { AlertTriangle, Loader2, ShieldCheck } from "lucide-react";
+import { writeAuthSession } from "@/hooks/useAuth";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -18,7 +19,9 @@ export default function LoginPage() {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
     if (params.get("reason") === "session_expired") {
-      setSessionNotice("Your session expired or the authentication token is invalid. Please sign in again.");
+      setSessionNotice(
+        "Your session expired or the authentication token is invalid. Please sign in again."
+      );
     }
   }, []);
 
@@ -41,8 +44,12 @@ export default function LoginPage() {
         );
       }
       const data = await res.json();
-      localStorage.setItem("aegis_token", data.access_token);
-      localStorage.setItem("aegis_refresh_token", data.refresh_token);
+      // Identity is resolved server-side by the dashboard shell via /auth/me;
+      // store the tokens and the UX marker now so the proxy gate lets us in.
+      writeAuthSession({
+        access_token: data.access_token,
+        refresh_token: data.refresh_token,
+      });
       router.replace("/dashboard");
     } catch (err: any) {
       setError(
@@ -56,15 +63,15 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-950 px-4">
-      <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-8 shadow-xl">
-        <div className="flex items-center gap-3 mb-6">
-          <div className="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
-            <ShieldCheck className="w-5 h-5" />
+    <div className="flex min-h-screen items-center justify-center bg-background px-4">
+      <div className="w-full max-w-md rounded-2xl border border-border/70 bg-card p-8 shadow-xl">
+        <div className="mb-6 flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-primary/30 bg-primary/10 text-primary">
+            <ShieldCheck className="h-5 w-5" aria-hidden="true" />
           </div>
           <div>
-            <h1 className="text-lg font-bold text-white">AEGIS Analyst Sign-In</h1>
-            <p className="text-xs text-slate-400">
+            <h1 className="text-lg font-bold text-foreground">AEGIS analyst sign-in</h1>
+            <p className="text-xs text-muted-foreground">
               Access is provisioned by your administrator. Self-registration is disabled.
             </p>
           </div>
@@ -72,21 +79,24 @@ export default function LoginPage() {
 
         {sessionNotice && !error && (
           <div className="mb-4 flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
-            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{sessionNotice}</span>
           </div>
         )}
 
         {error && (
-          <div className="mb-4 flex items-start gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">
-            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+          <div
+            role="alert"
+            className="mb-4 flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive"
+          >
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{error}</span>
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1" htmlFor="email">
+            <label className="mb-1 block text-xs font-semibold text-foreground" htmlFor="email">
               Email
             </label>
             <input
@@ -95,12 +105,12 @@ export default function LoginPage() {
               required
               autoComplete="username"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 focus:border-cyan-500 focus:outline-none"
+              onChange={(event) => setEmail(event.target.value)}
+              className="w-full rounded-lg border border-border/70 bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1" htmlFor="password">
+            <label className="mb-1 block text-xs font-semibold text-foreground" htmlFor="password">
               Password
             </label>
             <input
@@ -109,22 +119,22 @@ export default function LoginPage() {
               required
               autoComplete="current-password"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 focus:border-cyan-500 focus:outline-none"
+              onChange={(event) => setPassword(event.target.value)}
+              className="w-full rounded-lg border border-border/70 bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
             />
           </div>
           <button
             type="submit"
             disabled={loading}
-            className="w-full flex items-center justify-center gap-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 px-4 py-2 text-sm font-semibold text-white transition-colors"
+            className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
           >
-            {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-            {loading ? "Signing in..." : "Sign in"}
+            {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+            {loading ? "Signing in…" : "Sign in"}
           </button>
         </form>
 
-        <p className="mt-6 text-[11px] text-slate-500">
-          Accounts are created locally with <code>python scripts/create_user.py</code>.
+        <p className="mt-6 text-[11px] text-muted-foreground">
+          Accounts are created locally with <code className="font-mono">python scripts/create_user.py</code>.
         </p>
       </div>
     </div>

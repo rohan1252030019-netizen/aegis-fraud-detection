@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState, useRef } from "react";
 import { api, getErrorMessage, isDemoMode } from "@/lib/api";
@@ -61,7 +61,7 @@ interface ValidationSummaryState {
   records_processed: number;
   records_valid: number;
   records_rejected: number;
-  quality_score: number;
+  quality_score: number | null;
   quality_grade: string;
   rejection_reason_counts: Record<string, number>;
   sample_errors: Array<{
@@ -71,6 +71,13 @@ interface ValidationSummaryState {
     reason: string;
     row_index?: number | null;
   }>;
+}
+
+/** Render a metric that the backend may not have reported, without inventing one. */
+function metricText(value: number | null | undefined): string {
+  return typeof value === "number" && Number.isFinite(value)
+    ? value.toLocaleString()
+    : "not reported";
 }
 
 export default function DataImportPage() {
@@ -229,7 +236,7 @@ export default function DataImportPage() {
           currency: "string",
           timestamp: "ISO-8601",
         },
-        row_count: 663373,
+        row_count: null,
         null_counts: {},
         invalid_values: [],
         errors: [],
@@ -386,25 +393,28 @@ export default function DataImportPage() {
           throw uploadErr;
         }
         console.warn("DEMO MODE: backend unavailable, returning synthetic ingestion result.");
+        // Synthetic demo payload. It is labelled as demo in the UI and must not
+        // imply that the uploaded file was actually ingested or scored.
+        const demoRows = validationResult?.row_count ?? 4;
         res = {
           data: {
             status: "success",
             filename: file.name,
-            summary: `Successfully processed "${file.name}". Ingestion and multi-layer analysis executed.`,
+            summary: `SYNTHETIC DEMO response for "${file.name}". No file was ingested and no pipeline was executed.`,
             metrics: {
-              transactions_processed: validationResult?.row_count || 663373,
-              accounts_analyzed: 1959,
-              anomalies_detected: 14,
-              suspicious_networks: 3,
-              verified_alerts: 23,
-              cases_generated: 8,
+              transactions_processed: demoRows,
+              accounts_analyzed: null,
+              anomalies_detected: null,
+              suspicious_networks: null,
+              verified_alerts: null,
+              cases_generated: null,
             },
             data_quality: {
-              records_received: validationResult?.row_count || 663373,
-              records_valid: validationResult?.row_count || 663373,
+              records_received: demoRows,
+              records_valid: demoRows,
               records_rejected: 0,
-              quality_score: 100.0,
-              quality_grade: "EXCELLENT",
+              quality_score: null,
+              quality_grade: "SYNTHETIC_DEMO",
             },
             rejection_reason_counts: {},
             sample_errors: [],
@@ -430,7 +440,7 @@ export default function DataImportPage() {
           records_processed: res.data.data_quality.records_received || res.data.metrics?.transactions_processed || 0,
           records_valid: res.data.data_quality.records_valid || res.data.metrics?.transactions_processed || 0,
           records_rejected: res.data.data_quality.records_rejected || 0,
-          quality_score: res.data.data_quality.quality_score ?? 100.0,
+          quality_score: res.data.data_quality.quality_score ?? null,
           quality_grade: res.data.data_quality.quality_grade || "EXCELLENT",
           rejection_reason_counts: res.data.rejection_reason_counts || {},
           sample_errors: res.data.sample_errors || [],
@@ -480,6 +490,15 @@ export default function DataImportPage() {
         description="Upload transaction data (CSV/JSON) to run AEGIS temporal, behavioral, graph-based, and evidence-fusion detection."
       />
 
+      <p className="flex items-start gap-1.5 text-[11px] text-muted-foreground" role="note">
+        <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <span>
+          Schema validation is performed by the backend. The client-side column check is an explicit
+          pre-flight only and never substitutes for server validation. Uploads are capped at a 250&nbsp;MB
+          batch by both the UI and the API.
+        </span>
+      </p>
+
       {status && (
         <div className="p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-lg text-emerald-400 text-xs flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -521,8 +540,8 @@ export default function DataImportPage() {
             <h4 className="text-xs font-semibold text-foreground uppercase tracking-wider">
               Pipeline Result Summary
             </h4>
-            <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
-              Execution Verified
+            <span className="text-[10px] font-mono text-muted-foreground bg-muted/40 px-2 py-0.5 rounded border border-border/50">
+              {isDemoMode() ? "Demo response (synthetic)" : "Reported by backend"}
             </span>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -531,7 +550,7 @@ export default function DataImportPage() {
                 Transactions Processed
               </span>
               <span className="text-base font-semibold font-mono text-foreground">
-                {resultMetrics.transactions_processed.toLocaleString()}
+                {metricText(resultMetrics.transactions_processed)}
               </span>
             </div>
             <div className="p-2.5 rounded bg-muted/40 border border-border/30">
@@ -539,7 +558,7 @@ export default function DataImportPage() {
                 Accounts Analyzed
               </span>
               <span className="text-base font-semibold font-mono text-foreground">
-                {resultMetrics.accounts_analyzed.toLocaleString()}
+                {metricText(resultMetrics.accounts_analyzed)}
               </span>
             </div>
             <div className="p-2.5 rounded bg-muted/40 border border-border/30">
@@ -547,7 +566,7 @@ export default function DataImportPage() {
                 Anomalies Detected
               </span>
               <span className="text-base font-semibold font-mono text-rose-400">
-                {resultMetrics.anomalies_detected.toLocaleString()}
+                {metricText(resultMetrics.anomalies_detected)}
               </span>
             </div>
             <div className="p-2.5 rounded bg-muted/40 border border-border/30">
@@ -555,7 +574,7 @@ export default function DataImportPage() {
                 Suspicious Networks
               </span>
               <span className="text-base font-semibold font-mono text-amber-400">
-                {resultMetrics.suspicious_networks.toLocaleString()}
+                {metricText(resultMetrics.suspicious_networks)}
               </span>
             </div>
             <div className="p-2.5 rounded bg-muted/40 border border-border/30">
@@ -563,7 +582,7 @@ export default function DataImportPage() {
                 Verified Alerts
               </span>
               <span className="text-base font-semibold font-mono text-orange-400">
-                {resultMetrics.verified_alerts.toLocaleString()}
+                {metricText(resultMetrics.verified_alerts)}
               </span>
             </div>
             <div className="p-2.5 rounded bg-muted/40 border border-border/30">
@@ -571,7 +590,7 @@ export default function DataImportPage() {
                 Cases Generated
               </span>
               <span className="text-base font-semibold font-mono text-cyan-400">
-                {resultMetrics.cases_generated.toLocaleString()}
+                {metricText(resultMetrics.cases_generated)}
               </span>
             </div>
           </div>
@@ -601,7 +620,7 @@ export default function DataImportPage() {
                   DATASET VALIDATION
                 </h3>
                 <p className="text-sm font-semibold text-foreground">
-                  Records processed: {validationSummary.records_processed.toLocaleString()} •{" "}
+                  Records processed: {validationSummary.records_processed.toLocaleString()} â€¢{" "}
                   {validationSummary.records_valid.toLocaleString()} Valid (
                   {(
                     (validationSummary.records_valid /
@@ -624,7 +643,7 @@ export default function DataImportPage() {
                     : "bg-rose-500/10 text-rose-400 border-rose-500/20"
                 }`}
               >
-                Score: {validationSummary.quality_score}% ({validationSummary.quality_grade})
+                Score: {validationSummary.quality_score === null ? "not reported" : `${validationSummary.quality_score}%`} ({validationSummary.quality_grade})
               </span>
               <Button
                 variant="outline"
@@ -660,7 +679,9 @@ export default function DataImportPage() {
             <div className="p-3 rounded-lg bg-muted/30 border border-border/30">
               <span className="text-[10px] text-muted-foreground block">DATA QUALITY SCORE</span>
               <span className="text-base font-bold text-cyan-400">
-                {validationSummary.quality_score}%
+                {validationSummary.quality_score === null
+                  ? "not reported"
+                  : `${validationSummary.quality_score}%`}
               </span>
             </div>
           </div>
@@ -682,7 +703,7 @@ export default function DataImportPage() {
                     .map(([reason, count]) => (
                       <li key={reason} className="flex items-center justify-between">
                         <span className="flex items-center gap-2">
-                          <span className="text-rose-400">•</span>
+                          <span className="text-rose-400">â€¢</span>
                           <span>{reason.replace(/_/g, " ")}</span>
                         </span>
                         <span className="font-semibold text-rose-300">
@@ -741,7 +762,7 @@ export default function DataImportPage() {
               </div>
               <div>
                 <span className="text-[11px] font-mono font-bold tracking-wider text-rose-400 uppercase">
-                  {fileSizeError ? "REJECTED — FILE TOO LARGE" : "DATASET REJECTED"}
+                  {fileSizeError ? "REJECTED â€” FILE TOO LARGE" : "DATASET REJECTED"}
                 </span>
                 <h3 className="text-sm font-bold text-white">
                   {fileSizeError
@@ -923,15 +944,15 @@ export default function DataImportPage() {
                         </p>
                       ) : fileSizeError ? (
                         <p className="text-xs text-rose-400 font-mono font-bold mt-1">
-                          {fileSizeError.size_mb} MB • REJECTED — FILE TOO LARGE (Max: 250 MB)
+                          {fileSizeError.size_mb} MB â€¢ REJECTED â€” FILE TOO LARGE (Max: 250 MB)
                         </p>
                       ) : validationResult && !validationResult.valid ? (
                         <p className="text-xs text-rose-400 font-mono font-bold mt-1">
-                          {(file.size / (1024 * 1024)).toFixed(2)} MB • REJECTED — SCHEMA VALIDATION FAILED
+                          {(file.size / (1024 * 1024)).toFixed(2)} MB â€¢ REJECTED â€” SCHEMA VALIDATION FAILED
                         </p>
                       ) : isReadyForIngestion ? (
                         <p className="text-xs text-emerald-400 font-mono font-bold mt-1">
-                          {(file.size / (1024 * 1024)).toFixed(2)} MB • Ready for Ingestion ({validationResult?.detected_format})
+                          {(file.size / (1024 * 1024)).toFixed(2)} MB â€¢ Ready for Ingestion ({validationResult?.detected_format})
                         </p>
                       ) : (
                         <p className="text-xs text-muted-foreground font-mono mt-0.5">
@@ -980,7 +1001,7 @@ export default function DataImportPage() {
                   {uploading
                     ? "Running AEGIS Detection Pipeline..."
                     : isFileRejected
-                    ? "Upload Disabled — Dataset Validation Failed"
+                    ? "Upload Disabled â€” Dataset Validation Failed"
                     : validating
                     ? "Validating Schema..."
                     : "Run AEGIS Detection Pipeline"}
@@ -1075,32 +1096,28 @@ export default function DataImportPage() {
             </CardContent>
           </Card>
 
-          {/* Automated Checks Triggered */}
+          {/* Detection stages the pipeline runs (not a claim that they passed) */}
           <Card className="border-border/70 p-4">
-            <h4 className="text-xs font-semibold text-foreground uppercase tracking-wider mb-2.5">
-              Automated Checks Triggered
+            <h4 className="text-xs font-semibold text-foreground uppercase tracking-wider mb-1">
+              Detection stages run on ingest
             </h4>
+            <p className="mb-2.5 text-[10px] text-muted-foreground">
+              These stages execute against the uploaded batch. Their results are reported in the
+              pipeline summary above, not assumed here.
+            </p>
             <div className="space-y-2 text-[11px] text-muted-foreground">
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <span>Transaction validation & normalization</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <span>Temporal anomaly detection</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <span>Behavioral anomaly profiling</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <span>Transaction relationship graph construction</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <span>Multi-pattern correlation</span>
-              </div>
+              {[
+                "Transaction validation & normalization",
+                "Temporal anomaly detection",
+                "Behavioral anomaly profiling",
+                "Transaction relationship graph construction",
+                "Multi-pattern correlation & evidence fusion",
+              ].map((label) => (
+                <div key={label} className="flex items-center gap-2">
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-cyan-400/70" aria-hidden="true" />
+                  <span>{label}</span>
+                </div>
+              ))}
             </div>
           </Card>
 
@@ -1126,3 +1143,4 @@ export default function DataImportPage() {
     </div>
   );
 }
+

@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { api, getErrorMessage, isDemoMode } from "@/lib/api";
 import { MOCK_GRAPH_SUBGRAPH } from "@/lib/mockData";
 import { riskLevelToColor } from "@/lib/utils";
+import { RISK_FILTER_TIERS, riskMeta } from "@/lib/risk";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -48,12 +49,19 @@ function GraphContent() {
   const [currentCenter, setCurrentCenter] = useState(initialAccount);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [graphData, setGraphData] = useState<{ nodes: GraphNode[]; edges: GraphLink[] } | null>(null);
+  const [graphData, setGraphData] = useState<{
+    nodes: GraphNode[];
+    edges: GraphLink[];
+    truncated?: boolean;
+    warning?: string | null;
+  } | null>(null);
   const [selectedNode, setSelectedNode] = useState<GraphNode | null>(null);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const zoomBehaviorRef = useRef<d3.ZoomBehavior<SVGSVGElement, unknown> | null>(null);
+  const simulationRef = useRef<d3.Simulation<GraphNode, GraphLink> | null>(null);
+  const [canvasWidth, setCanvasWidth] = useState(900);
 
   const fetchGraph = useCallback(async (id: string) => {
     if (!id) return;
@@ -61,16 +69,23 @@ function GraphContent() {
     setError("");
     setSelectedNode(null);
     try {
-      const res = await api.get(`/graph/subgraph/${id}`);
+      // 150 is a deliberate, conservative read; the endpoint caps at 500.
+      const res = await api.get(`/graph/subgraph/${encodeURIComponent(id)}`, {
+        params: { limit: 150 },
+      });
       if (res.data?.nodes && res.data.nodes.length > 0) {
         setGraphData({
           nodes: res.data.nodes || [],
           edges: res.data.edges || [],
+          truncated: Boolean(res.data.truncated),
+          warning: res.data.warning ?? null,
         });
       } else if (isDemoMode()) {
         setGraphData({
           nodes: MOCK_GRAPH_SUBGRAPH.nodes as any,
           edges: MOCK_GRAPH_SUBGRAPH.edges as any,
+          truncated: false,
+          warning: null,
         });
       } else {
         setGraphData(null);
@@ -81,6 +96,8 @@ function GraphContent() {
         setGraphData({
           nodes: MOCK_GRAPH_SUBGRAPH.nodes as any,
           edges: MOCK_GRAPH_SUBGRAPH.edges as any,
+          truncated: false,
+          warning: null,
         });
       } else {
         setGraphData(null);
@@ -96,11 +113,23 @@ function GraphContent() {
     fetchGraph(initialAccount);
   }, [fetchGraph, initialAccount]);
 
+  // Track canvas width so the force layout stays centred on resize.
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver((entries) => {
+      const width = entries[0]?.contentRect?.width;
+      if (width && width > 0) setCanvasWidth(width);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   // Render D3 Simulation
   useEffect(() => {
     if (!graphData || !svgRef.current || !containerRef.current) return;
 
-    const width = containerRef.current.clientWidth || 900;
+    const width = canvasWidth || containerRef.current.clientWidth || 900;
     const height = 560;
 
     const svg = d3.select(svgRef.current);
@@ -227,7 +256,17 @@ function GraphContent() {
 
       node.attr("transform", (d) => `translate(${d.x},${d.y})`);
     });
-  }, [graphData, currentCenter]);
+
+    simulationRef.current = simulation;
+
+    // Tear the simulation down so re-renders and route changes do not leak
+    // animation frames or detached SVG nodes.
+    return () => {
+      simulation.stop();
+      simulationRef.current = null;
+      svg.selectAll("*").remove();
+    };
+  }, [graphData, currentCenter, canvasWidth]);
 
   // Zoom controls
   const handleZoom = (factor: number) => {
@@ -302,6 +341,18 @@ function GraphContent() {
         </div>
       )}
 
+      {/* Honest scope disclosure: the subgraph is bounded, not the whole graph. */}
+      <div className="flex items-start gap-2 rounded-lg border border-border/60 bg-muted/20 p-3 text-[11px] text-muted-foreground">
+        <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <p>
+          This view requests up to 150 related accounts for one hop from the centre node.
+          {graphData?.truncated
+            ? " The backend reported the subgraph was truncated — treat missing edges as absent evidence, not as clean."
+            : " Accounts outside this hop are not shown."}
+          {graphData?.warning ? ` ${graphData.warning}` : ""}
+        </p>
+      </div>
+
       {/* Main Canvas Card */}
       <Card ref={containerRef} className="relative overflow-hidden border-border/70 bg-card/40">
         {/* Canvas Floating Top Bar */}
@@ -343,23 +394,21 @@ function GraphContent() {
         </div>
 
         {/* Floating Risk Legend */}
-        <div className="absolute bottom-4 left-4 z-10 hidden sm:flex items-center gap-3 bg-background/80 backdrop-blur-md px-3 py-1.5 rounded-lg border border-border/60 text-[11px] text-muted-foreground shadow-sm">
-          <span className="font-medium text-foreground">Risk Tier:</span>
-          <span className="flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-emerald-500" /> Low
-          </span>
-          <span className="flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-lime-500" /> Moderate
-          </span>
-          <span className="flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-amber-500" /> Elevated
-          </span>
-          <span className="flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-orange-500" /> High
-          </span>
-          <span className="flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-rose-500" /> Critical
-          </span>
+        <div className="absolute bottom-4 left-4 z-10 hidden max-w-[calc(100%-2rem)] flex-wrap items-center gap-3 rounded-lg border border-border/60 bg-background/80 px-3 py-1.5 text-[11px] text-muted-foreground shadow-sm backdrop-blur-md sm:flex">
+          <span className="font-medium text-foreground">Risk tier:</span>
+          {RISK_FILTER_TIERS.map((tier) => {
+            const meta = riskMeta(tier);
+            return (
+              <span key={tier} className="flex items-center gap-1">
+                <span
+                  className="h-2 w-2 rounded-full"
+                  style={{ backgroundColor: meta.color }}
+                  aria-hidden="true"
+                />
+                {meta.label}
+              </span>
+            );
+          })}
         </div>
 
         {/* Interactive Node Inspector Card */}
@@ -385,7 +434,9 @@ function GraphContent() {
               <div className="flex justify-between items-center">
                 <span className="text-muted-foreground">Risk Score:</span>
                 <span className="font-mono font-bold text-foreground">
-                  {selectedNode.risk_score}
+                  {typeof selectedNode.risk_score === "number" && Number.isFinite(selectedNode.risk_score)
+                    ? selectedNode.risk_score
+                    : "not reported"}
                 </span>
               </div>
             </div>
