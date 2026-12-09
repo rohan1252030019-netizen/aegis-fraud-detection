@@ -246,7 +246,7 @@
 
 | Layer | Technologies Used | Purpose |
 |---|---|---|
-| **Frontend UI** | Next.js 14 (App Router), TailwindCSS, TypeScript, Lucide Icons, Recharts, D3.js | Interactive compliance dashboards, real-time monitors, and dynamic force-directed graphs. |
+| **Frontend UI** | Next.js 16 (App Router, React 19, Turbopack), TailwindCSS, TypeScript, TanStack Query, Lucide Icons, Recharts, D3.js | Interactive compliance dashboards, fail-closed risk disclosure, and dynamic force-directed graphs. |
 | **Backend API** | FastAPI (Python 3.13), Pydantic v2, SQLAlchemy 2.0 (Async), SQLite (PostgreSQL support is planned, not implemented) | REST endpoints, in-process async job runners, and upload parsers. |
 | **Detection ML** | PyTorch (experimental sequence transformer), Scikit-Learn (Isolation Forest), NetworkX | Temporal rules, unsupervised behavioral profiling, and graph topology analysis. |
 | **Trust & Verification**| SHAP (TreeExplainer), rule-based ledger assertions | Feature attribution and explicit citation checks. There is no Z3 theorem prover and no mathematical proof of non-hallucination. |

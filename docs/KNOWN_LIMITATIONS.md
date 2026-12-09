@@ -42,3 +42,18 @@
     - Identical JA3 digests routinely occur across legitimate users sharing popular browsers (Chrome, Safari, Firefox), OS HTTP libraries, corporate proxies, or mobile SDKs; conversely, TLS 1.3 client hints/GREASE/ECH variations can inflate distinct JA3 counts. Therefore JA3 contributions are capped at `<= 25` rule points, exclude `popular_browser_allowlist`, and **never authorize hard blocks or standalone high-confidence fraud flags** without corroborating Temporal, Graph, or ML evidence.
 12. **Public IBM AML Retraining Pipeline (`NOT_RUN_MISSING_LOCAL_DATASET`):**
     - [ml/training/train_champion_ibm_aml.py](ml/training/train_champion_ibm_aml.py) verifies strict chronological + entity-disjoint splits, 3-seed baselines, cross-dataset evaluation (`IBM AML <-> Synthetic V4`), and rollback mechanics against test fixtures, while [ml/models/ibm_aml_benchmark_report.json](ml/models/ibm_aml_benchmark_report.json) stays explicitly `NOT_RUN_MISSING_LOCAL_DATASET` until an operator places `HI-Small_Trans.csv` or `HI-Medium_Trans.csv` into `data/`. No real-world IBM AML metrics are fabricated or inferred.
+
+## 3. Web Console Limitations (`apps/web`)
+
+These describe what the UI cannot do, so an analyst is never led to infer more certainty or coverage than the API provides.
+
+1. **Session gating is cosmetic (`Partial`):** `apps/web/src/proxy.ts` only checks a non-HttpOnly `aegis_session` marker cookie to avoid a blank-client flash. The real credential is the JWT in `localStorage`, which the proxy cannot read or validate. Every API call is still authorised by FastAPI; the proxy is not a security boundary. Moving the access token to an HttpOnly, SameSite cookie and verifying it in the proxy is a **backend follow-up**, deliberately not faked here.
+2. **Alert filtering is window-scoped (`Partial`):** `/alerts` accepts only `page` and `page_size`. Severity and free-text filters apply to the fetched window and say so in the UI. Totals come from the backend; a filtered count is never presented as an organisation-wide count.
+3. **Graph view is a bounded one-hop subgraph:** the console requests up to 150 related accounts (the endpoint caps at 500) and renders `truncated`/`warning` when reported. Absent edges are not evidence of a clean account.
+4. **Missing detection layers are not invented:** the backend pipeline does not emit GNN or JA3 fields. The console renders those layers as "Signal missing" and links to a ticket; it never substitutes a neutral or zero score.
+5. **Composite scores are not calibrated probabilities:** the persistent `UNVALIDATED_RISK_INDEX` chip and the `score_type`/`calibration_status` fields are always shown. `ABSTAIN_HUMAN_REVIEW` is displayed instead of a number when the fusion layer declines to decide.
+6. **Dossier exports are client-side drafts:** generated in the browser (`apps/web/src/lib/dossierExports.ts`), not cryptographically signed, not filed with any regulator, and disabled entirely in demo mode.
+7. **Demo fixtures are synthetic:** served only when `NEXT_PUBLIC_DEMO_MODE=true` and the API is unreachable. They exist to keep routes renderable in a demo and are labelled as synthetic everywhere they appear.
+8. **No heavy UI-framework migration:** the console evolves the existing primitives (hand-built accessible `Dialog`, `DataTable`, token-driven badges) rather than adopting a component library. Design consistency depends on the shared `src/lib/risk.ts` and `src/lib/status.ts` vocabulary.
+9. **`strict` TypeScript is progressive:** `noImplicitAny` is enabled; `strictNullChecks` is not yet global, so some backend payloads remain `any` at the fetch boundary and are narrowed at the component boundary.
+

@@ -129,6 +129,21 @@ npm install
 npm run dev
 ```
 
+### Frontend checks (console)
+
+```bash
+cd apps/web
+npx tsc --noEmit   # types
+npm run lint       # eslint (flat config, Next 16 ruleset)
+npm run build      # production build
+npm test           # Vitest unit tests (risk model, status, exports, primitives)
+npm run test:e2e   # Playwright route/RBAC smoke suite (demo mode)
+```
+
+`scripts/run_playwright_e2e.py` remains the end-to-end suite for the full live
+stack (PostgreSQL + FastAPI + production build). `npm run test:e2e` is a
+lighter, demo-mode browser smoke suite and does not replace it.
+
 ### 2. Distributed Enterprise Production (PostgreSQL + Redis + Celery)
 
 ```bash
