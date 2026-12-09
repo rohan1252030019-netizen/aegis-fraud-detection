@@ -33,6 +33,18 @@
     --ring: 240 4.9% 83.9%;
 
     --radius: 0.5rem;
+
+    /* Semantic risk tokens — match backend RiskLevel + fusion abstention. */
+    --risk-critical: 0 72% 51%;
+    --risk-high: 24 95% 53%;
+    --risk-elevated: 38 92% 50%;
+    --risk-moderate: 84 81% 44%;
+    --risk-low: 160 84% 39%;
+    --risk-abstain: 271 91% 65%;
+    --risk-unknown: 240 5% 65%;
+
+    --rail-bank: 199 89% 48%;
+    --rail-xrpl: 172 66% 50%;
   }
 }
 
@@ -60,4 +72,45 @@
 }
 ::-webkit-scrollbar-thumb:hover {
   background: hsl(var(--muted-foreground));
+}
+
+/* Minimal enter animations used instead of tailwindcss-animate. */
+@keyframes aegis-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes aegis-zoom-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-fade-in {
+  animation: aegis-fade-in 150ms ease-out both;
+}
+
+.animate-zoom-in {
+  animation: aegis-zoom-in 180ms ease-out both;
+}
+
+/* Respect the user's motion preference across the console. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
 }

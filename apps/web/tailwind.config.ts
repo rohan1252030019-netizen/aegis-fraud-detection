@@ -43,6 +43,22 @@ const config: Config = {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
+        risk: {
+          critical: "hsl(var(--risk-critical))",
+          high: "hsl(var(--risk-high))",
+          elevated: "hsl(var(--risk-elevated))",
+          moderate: "hsl(var(--risk-moderate))",
+          low: "hsl(var(--risk-low))",
+          abstain: "hsl(var(--risk-abstain))",
+          unknown: "hsl(var(--risk-unknown))",
+        },
+        rail: {
+          bank: "hsl(var(--rail-bank))",
+          xrpl: "hsl(var(--rail-xrpl))",
+        },
+      },
+      boxShadow: {
+        xs: "0 1px 2px 0 rgb(0 0 0 / 0.35)",
       },
       borderColor: {
         DEFAULT: "hsl(var(--border))",
@@ -61,6 +77,10 @@ const config: Config = {
       },
       animation: {
         "pulse-subtle": "pulse-subtle 2s cubic-bezier(0.4, 0, 0.6, 1) infinite",
+      },
+      fontFamily: {
+        sans: ["var(--font-aegis-sans)", "system-ui", "sans-serif"],
+        mono: ["var(--font-aegis-mono)", "ui-monospace", "SFMono-Regular", "monospace"],
       },
     },
   },
