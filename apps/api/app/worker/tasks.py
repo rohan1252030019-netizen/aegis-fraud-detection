@@ -293,6 +293,7 @@ async def execute_claimed_job(
                     "risk_level": result.get("risk_profile", {}).get("risk_level"),
                     "gnn_score": result.get("gnn_score"),
                     "gnn_version": result.get("gnn_version"),
+                    "ja3_flags": (result.get("intelligence_v2") or {}).get("ja3_flags", []),
                     "fusion_strategy": (result.get("intelligence_v2") or {}).get("fusion_strategy"),
                 },
                 correlation_id=record.correlation_id,

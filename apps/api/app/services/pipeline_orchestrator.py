@@ -121,6 +121,18 @@ class AegisPipelineOrchestrator:
                 overrides["balance_semantics"] = (
                     "PRE_TX" if bool(settings.BALANCE_IS_PRE_TX) else "POST_TX"
                 )
+            if getattr(settings, "ENABLE_JA3_SIGNAL", None) is not None:
+                overrides["enable_ja3_signal"] = bool(settings.ENABLE_JA3_SIGNAL)
+            if getattr(settings, "JA3_SHARED_WINDOW_SECONDS", None) is not None:
+                overrides["ja3_shared_window_sec"] = float(settings.JA3_SHARED_WINDOW_SECONDS)
+            if getattr(settings, "JA3_SHARED_MIN_ACCOUNTS", None) is not None:
+                overrides["ja3_shared_min_accounts"] = int(settings.JA3_SHARED_MIN_ACCOUNTS)
+            if getattr(settings, "JA3_ROTATION_WINDOW_SECONDS", None) is not None:
+                overrides["ja3_rotation_window_sec"] = float(settings.JA3_ROTATION_WINDOW_SECONDS)
+            if getattr(settings, "JA3_ROTATION_MIN_DISTINCT", None) is not None:
+                overrides["ja3_rotation_min_distinct"] = int(settings.JA3_ROTATION_MIN_DISTINCT)
+            if getattr(settings, "JA3_CONFIG_PATH", None):
+                overrides["ja3_config_path"] = str(settings.JA3_CONFIG_PATH)
             return replace(P0Config(), **overrides)
         except Exception:
             return P0Config()
@@ -299,15 +311,22 @@ class AegisPipelineOrchestrator:
         t0 = time.monotonic()
         t_start_iso = datetime.now(timezone.utc).isoformat()
         shared_ip_stats = None
+        shared_ja3_stats = None
         batch_ctx = None
         if context is not None:
             shared_ip_stats = context.graph_context.shared_ip_accounts.get(account_id)
+            shared_ja3_stats = context.graph_context.shared_ja3_accounts.get(account_id)
             batch_ctx = context.graph_context.p1_p2_context
+        elif p0_cfg.enable_ja3_signal:
+            from ml.features.p0_signals import build_shared_ja3_context
+
+            shared_ja3_stats = build_shared_ja3_context(clean_df, cfg=p0_cfg).get(account_id)
         rule_score, detected_patterns, evidence_list = self.temporal_engine.analyze_rules(
             account_id,
             clean_df,
             p0_config=p0_cfg,
             shared_ip_stats=shared_ip_stats,
+            shared_ja3_stats=shared_ja3_stats,
             batch_ctx=batch_ctx,
         )
         dur_temp = round((time.monotonic() - t0) * 1000, 2)
@@ -768,6 +787,12 @@ class AegisPipelineOrchestrator:
         expl_dict = explanation.to_dict()
         expl_dict["reason_codes"] = reason_codes
 
+        ja3_flags = [
+            str(p.get("pattern", ""))
+            for p in detected_patterns
+            if str(p.get("pattern", "")) in {"SHARED_JA3_ACCOUNTS", "JA3_KNOWN_AUTOMATION", "JA3_ROTATION"}
+        ]
+
         champ_train_meta = (self.champion_detector.meta.get("training") or {}) if not champ_pred.degraded else {}
         intelligence_v2_payload = {
             "active_primary_model": champ_pred.model_name if not champ_pred.degraded else "BehavioralAnomalyDetector_Fallback",
@@ -807,6 +832,7 @@ class AegisPipelineOrchestrator:
             "graph_v2_explanation": g2_res.explanation,
             "supporting_summary": supporting_summary,
             "reason_codes": reason_codes,
+            "ja3_flags": ja3_flags,
             "gnn_score": gnn_res.gnn_score if gnn_res is not None else None,
             "gnn_version": gnn_res.gnn_version if gnn_res is not None else None,
             "gnn_status": gnn_res.status if gnn_res is not None else "DISABLED",

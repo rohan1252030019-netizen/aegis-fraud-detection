@@ -13,8 +13,11 @@ from __future__ import annotations
 from collections import deque
 from dataclasses import dataclass, field
 from datetime import datetime
+from functools import lru_cache
 import ipaddress
+import json
 import math
+from pathlib import Path
 import re
 from typing import Any, Collection
 
@@ -22,6 +25,7 @@ import numpy as np
 import pandas as pd
 
 from ml.features.config_loader import load_detection_thresholds
+from ml.features.privacy import mask_ja3_for_log
 
 OPTIONAL_TELEMETRY_COLUMNS: tuple[str, ...] = (
     "device_id",
@@ -136,6 +140,50 @@ class P0Config:
     probe_spike_window_sec: float = field(default_factory=lambda: float(_cfg_default("probe_spike_window_sec", 3600.0)))
     probe_min_ratio: float = field(default_factory=lambda: float(_cfg_default("probe_min_ratio", 20.0)))
     probe_min_spike_amount: float = field(default_factory=lambda: float(_cfg_default("probe_min_spike_amount", 500.0)))
+    enable_ja3_signal: bool = False
+    ja3_shared_window_sec: float = 3600.0
+    ja3_shared_min_accounts: int = 3
+    ja3_rotation_window_sec: float = 3600.0
+    ja3_rotation_min_distinct: int = 4
+    ja3_config_path: str = ""
+
+
+_JA3_HEX_RE = re.compile(r"^[0-9a-f]{32}$")
+
+
+def normalize_valid_ja3(raw: Any) -> str:
+    """Return strict 32-char lowercase hex JA3 hash, or empty string if invalid/absent."""
+    if raw is None or (isinstance(raw, float) and math.isnan(raw)):
+        return ""
+    val = str(raw).strip()
+    return val if _JA3_HEX_RE.fullmatch(val) else ""
+
+
+@lru_cache(maxsize=4)
+def _load_ja3_catalog_cached(resolved_path: str) -> tuple[dict[str, str], frozenset[str]]:
+    path = Path(resolved_path)
+    if not path.exists():
+        return {}, frozenset()
+    data = json.loads(path.read_text(encoding="utf-8"))
+    auto_raw = data.get("known_automation_ja3") or {}
+    allow_raw = data.get("popular_browser_allowlist") or []
+    auto_map = {
+        k_norm: str(desc)
+        for k, desc in auto_raw.items()
+        if (k_norm := normalize_valid_ja3(k))
+    }
+    allow_set = frozenset(h_norm for h in allow_raw if (h_norm := normalize_valid_ja3(h)))
+    return auto_map, allow_set
+
+
+def load_ja3_catalog(config_path: str | None = None) -> tuple[dict[str, str], frozenset[str]]:
+    """Load configurable JA3 automation list & popular browser allowlist from JSON."""
+    target = (
+        Path(config_path).resolve()
+        if config_path and str(config_path).strip()
+        else Path(__file__).resolve().parents[2] / "config" / "ja3_fingerprints.json"
+    )
+    return _load_ja3_catalog_cached(str(target))
 
 
 _CGNAT_NET = ipaddress.ip_network("100.64.0.0/10")
@@ -317,6 +365,69 @@ def build_shared_ip_context(
     return result
 
 
+def build_shared_ja3_context(
+    clean_df: pd.DataFrame,
+    *,
+    cfg: P0Config | None = None,
+) -> dict[str, tuple[int, str]]:
+    """Precompute time-windowed max distinct accounts sharing a non-browser JA3 hash per tenant df.
+
+    Popular browser JA3 hashes from `ja3_fingerprints.json` are excluded to avoid false positives.
+    Returns mapping: account_id -> (max_distinct_accounts_in_win, masked_ja3_token).
+    """
+    c = cfg or P0Config()
+    if not c.enable_ja3_signal or clean_df is None or clean_df.empty or "ja3_hash" not in clean_df.columns:
+        return {}
+
+    ja3_vals = clean_df["ja3_hash"].map(normalize_valid_ja3)
+    valid_mask = ja3_vals != ""
+    if not valid_mask.any():
+        return {}
+
+    if "ts" in clean_df.columns:
+        sub = clean_df.loc[valid_mask, ["sender_account_id", "ts"]].copy()
+    elif "timestamp" in clean_df.columns:
+        sub = clean_df.loc[valid_mask, ["sender_account_id"]].copy()
+        sub["ts"] = pd.to_datetime(clean_df.loc[valid_mask, "timestamp"], errors="coerce", utc=True)
+    else:
+        return {}
+
+    _, browser_allowlist = load_ja3_catalog(c.ja3_config_path or None)
+    sub["_ja3"] = ja3_vals.loc[valid_mask]
+    sub = sub[~sub["_ja3"].isin(browser_allowlist)].dropna(subset=["ts"]).sort_values("ts", kind="mergesort")
+    if sub.empty:
+        return {}
+
+    sub["_ts_sec"] = _series_to_epoch_sec(sub["ts"])
+    win_sec = int(max(1.0, c.ja3_shared_window_sec))
+    result: dict[str, tuple[int, str]] = {}
+
+    for ja3_hex, grp in sub.groupby("_ja3", sort=False):
+        if grp["sender_account_id"].nunique() < c.ja3_shared_min_accounts:
+            continue
+        t_arr = grp["_ts_sec"].to_numpy(dtype=np.int64)
+        a_arr = grp["sender_account_id"].astype(str).tolist()
+        acc_counts: dict[str, int] = {}
+        left = 0
+        masked = mask_ja3_for_log(str(ja3_hex))
+        for right in range(len(t_arr)):
+            ra = a_arr[right]
+            acc_counts[ra] = acc_counts.get(ra, 0) + 1
+            while t_arr[right] - t_arr[left] > win_sec:
+                la = a_arr[left]
+                acc_counts[la] -= 1
+                if acc_counts[la] <= 0:
+                    del acc_counts[la]
+                left += 1
+            n_acc = len(acc_counts)
+            if n_acc >= c.ja3_shared_min_accounts:
+                for active_acc in acc_counts:
+                    prev_a, _ = result.get(active_acc, (0, ""))
+                    if n_acc > prev_a:
+                        result[active_acc] = (n_acc, masked)
+    return result
+
+
 def compute_probe_spike_metrics(
     s_ts_sec: np.ndarray,
     s_amt: np.ndarray,
@@ -377,6 +488,7 @@ def compute_account_p0_signals(
     *,
     as_of: datetime | None = None,
     shared_ip_stats: tuple[int, int] | None = None,
+    shared_ja3_stats: tuple[int, str] | None = None,
     cfg: P0Config | None = None,
 ) -> dict[str, Any]:
     """Compute all 19 V2.1 P0 features + explainable rule metadata strictly causally."""
@@ -581,6 +693,55 @@ def compute_account_p0_signals(
         "micro_tx_count_24h": micro_tx_cnt_24h,
     }
 
+    # 7. Optional JA3 TLS Fingerprint Signals (strictly weak-to-moderate; gated behind enable_ja3_signal)
+    ja3_signals: dict[str, Any] = {
+        "enabled": bool(c.enable_ja3_signal),
+        "shared_ja3_accounts": 0,
+        "shared_ja3_token": "",
+        "known_automation": False,
+        "automation_label": "",
+        "automation_ja3_token": "",
+        "distinct_ja3_in_window": 0,
+        "ja3_rotation": False,
+        "flags": [],
+    }
+    if c.enable_ja3_signal and not acc_txs.empty and "ja3_hash" in acc_txs.columns:
+        auto_map, browser_allowlist = load_ja3_catalog(c.ja3_config_path or None)
+        s_ja3_cnt, s_ja3_tok = shared_ja3_stats if shared_ja3_stats else (0, "")
+        if s_ja3_cnt >= c.ja3_shared_min_accounts:
+            ja3_signals["shared_ja3_accounts"] = int(s_ja3_cnt)
+            ja3_signals["shared_ja3_token"] = s_ja3_tok
+            ja3_signals["flags"].append("SHARED_JA3_ACCOUNTS")
+
+        # Outbound requests carry the account owner's client TLS fingerprint
+        out_ja3_rows = send_rows if not send_rows.empty else acc_txs
+        out_ja3_vals = [
+            v
+            for v in out_ja3_rows["ja3_hash"].map(normalize_valid_ja3).tolist()
+            if v
+        ]
+        for h_val in out_ja3_vals:
+            if h_val not in browser_allowlist and h_val in auto_map:
+                ja3_signals["known_automation"] = True
+                ja3_signals["automation_label"] = auto_map[h_val]
+                ja3_signals["automation_ja3_token"] = mask_ja3_for_log(h_val)
+                if "JA3_KNOWN_AUTOMATION" not in ja3_signals["flags"]:
+                    ja3_signals["flags"].append("JA3_KNOWN_AUTOMATION")
+                break
+
+        rot_win = float(max(1.0, c.ja3_rotation_window_sec))
+        rot_ts = _series_to_epoch_sec(out_ja3_rows["ts"]).astype(np.float64)
+        rot_mask = rot_ts >= (ref_sec - rot_win)
+        rot_hashes = {
+            v
+            for v in out_ja3_rows.loc[rot_mask, "ja3_hash"].map(normalize_valid_ja3).tolist()
+            if v
+        }
+        ja3_signals["distinct_ja3_in_window"] = len(rot_hashes)
+        if len(rot_hashes) >= c.ja3_rotation_min_distinct:
+            ja3_signals["ja3_rotation"] = True
+            ja3_signals["flags"].append("JA3_ROTATION")
+
     # Check if account saw a brand-new device alongside high drain / channel switch
     new_device_with_drain = bool(is_new_dev > 0.0 and drain_high_cnt > 0)
 
@@ -589,6 +750,7 @@ def compute_account_p0_signals(
         "window_flows": {"sent_24h": s24, "recv_24h": r24, "sent_7d": s7d, "recv_7d": r7d},
         "new_device_with_drain": new_device_with_drain,
         "same_device_travel": same_device_travel,
+        "ja3_signals": ja3_signals,
         "has_telemetry": {
             "device": has_dev,
             "ip": has_ip,

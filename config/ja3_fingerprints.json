@@ -1,0 +1,18 @@
+{
+  "version": "1.0.0",
+  "description": "Curated non-browser automation JA3 hashes vs popular browser allowlist. Loaded at runtime via JA3_CONFIG_PATH; shared JA3 alone is a weak-to-moderate corroborating signal.",
+  "known_automation_ja3": {
+    "b32309a26951912be7dba376398abc3b": "python-requests / urllib3 default TLS client",
+    "e7d705a3286e19ea42f587b344ee6865": "Python aiohttp / OpenSSL 1.1 client",
+    "a0e9f5d64349fb13191bc781f81f42e1": "Go net/http standard library TLS client",
+    "3b5074b1b5d032e5620f69f9f700ff0e": "Headless script / PycURL automation fingerprint",
+    "456523fc94726331a4d5a2e1d40b2cd7": "cURL / libcurl CLI TLS client"
+  },
+  "popular_browser_allowlist": [
+    "773906b0efdefa24a7f2b8eb6985bf37",
+    "cd08e31494f9531f560d64c695473da9",
+    "579ccef312d18482fc42e2b822ca2430",
+    "b386946a5a44d0ddcc84a6b5a62f7dc7",
+    "ada70206e40642a3e4461f35503241d5"
+  ]
+}

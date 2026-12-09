@@ -6,7 +6,7 @@ import json
 from typing import Optional
 import uuid
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import PlainTextResponse
 import pandas as pd
 from sqlalchemy import func, or_, select
@@ -261,6 +261,7 @@ async def pre_validate_dataset(
 
 @router.post("/upload")
 async def upload_transactions(
+    request: Request,
     auth: WriteAuth,
     file: UploadFile = File(...),
     db: AsyncSession = Depends(get_db),
@@ -326,6 +327,9 @@ async def upload_transactions(
         )
 
     # 3. Process through DataQualityPipeline (with DatasetSchemaAdapter & 250MB guard)
+    proxy_ja3 = getattr(getattr(request, "state", None), "ja3_hash", None)
+    if proxy_ja3 and "ja3_hash" not in df.columns:
+        df["ja3_hash"] = proxy_ja3
     preprocessor = DataQualityPipeline()
     clean_df, report = preprocessor.process(df, file_size_bytes=total_bytes)
 

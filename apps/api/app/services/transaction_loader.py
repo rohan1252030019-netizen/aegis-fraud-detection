@@ -22,6 +22,7 @@ LOADER_OPTIONAL_COLUMNS: tuple[str, ...] = (
     *OPTIONAL_TELEMETRY_COLUMNS,
     "source_country",
     "destination_country",
+    "ja3_hash",
 )
 
 
@@ -54,6 +55,8 @@ def _rows_to_frame(rows: list[Transaction]) -> pd.DataFrame:
         for col in LOADER_OPTIONAL_COLUMNS:
             if col in meta:
                 rec[col] = meta[col]
+        if getattr(t, "ja3_hash", None) and not rec.get("ja3_hash"):
+            rec["ja3_hash"] = t.ja3_hash
         records.append(rec)
     return pd.DataFrame(records)
 

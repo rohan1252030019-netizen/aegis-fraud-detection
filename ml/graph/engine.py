@@ -21,7 +21,7 @@ from typing import Any, Optional
 import networkx as nx
 import pandas as pd
 from ml.features.config_loader import load_detection_thresholds
-from ml.features.p0_signals import P0Config, build_shared_ip_context
+from ml.features.p0_signals import P0Config, build_shared_ip_context, build_shared_ja3_context
 from ml.features.p1_p2_signals import build_p1_p2_batch_context
 from ml.fusion.evidence import EvidenceItem, EvidenceSourceType, EvidenceSeverity
 
@@ -42,6 +42,7 @@ class GraphContext:
     account_devices: dict[str, set[str]] = field(default_factory=dict)
     device_accounts: dict[str, set[str]] = field(default_factory=dict)
     shared_ip_accounts: dict[str, tuple[int, int]] = field(default_factory=dict)
+    shared_ja3_accounts: dict[str, tuple[int, str]] = field(default_factory=dict)
     p1_p2_context: dict[str, Any] = field(default_factory=dict)
     max_edge_transactions: int = DEFAULT_MAX_EDGE_TRANSACTIONS
 
@@ -176,12 +177,14 @@ class FinancialGraphEngine:
                 account_devices.setdefault(account, set()).add(device)
                 device_accounts.setdefault(device, set()).add(account)
         shared_ip_accounts = build_shared_ip_context(df, cfg=p0_config) if df is not None and not df.empty else {}
+        shared_ja3_accounts = build_shared_ja3_context(df, cfg=p0_config) if (df is not None and not df.empty and p0_config and p0_config.enable_ja3_signal) else {}
         p1_p2_context = build_p1_p2_batch_context(df) if df is not None and not df.empty else {}
         return GraphContext(
             graph=graph,
             account_devices=account_devices,
             device_accounts=device_accounts,
             shared_ip_accounts=shared_ip_accounts,
+            shared_ja3_accounts=shared_ja3_accounts,
             p1_p2_context=p1_p2_context,
             max_edge_transactions=max_edge_transactions,
         )

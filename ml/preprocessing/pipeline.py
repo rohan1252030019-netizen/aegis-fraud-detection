@@ -245,9 +245,13 @@ class DataQualityPipeline:
             df["transaction_type"] = "TRANSFER"
 
         # Optional fields: clean values without dropping records
-        for opt_col in ["beneficiary_id", "merchant_id", "device_id", "ip_address", "location", "country", "source_country", "destination_country"]:
+        for opt_col in ["beneficiary_id", "merchant_id", "device_id", "ip_address", "location", "country", "source_country", "destination_country", "ja3_hash"]:
             if opt_col in df.columns:
                 df[opt_col] = df[opt_col].fillna("").astype(str).str.strip()
+        if "ja3_hash" in df.columns:
+            from ml.features.p0_signals import normalize_valid_ja3
+
+            df["ja3_hash"] = df["ja3_hash"].map(normalize_valid_ja3)
 
         if "channel" in df.columns:
             df["channel"] = df["channel"].fillna("ONLINE").astype(str).str.upper().str.strip()

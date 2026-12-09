@@ -14,7 +14,7 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
-_PII_FIELDS = frozenset({"ip_address", "device_id", "location"})
+_PII_FIELDS = frozenset({"ip_address", "device_id", "location", "ja3_hash", "ja3"})
 _SALT_ENV_VAR = "AEGIS_PII_MASK_SALT"
 
 
@@ -76,8 +76,15 @@ def mask_location_for_log(location: str | None) -> str:
     return hash_pii_token(str(location), prefix="loc")
 
 
+def mask_ja3_for_log(ja3_hash: str | None) -> str:
+    """Mask raw JA3 TLS fingerprint before emitting to logs or audit trails."""
+    if not ja3_hash or not str(ja3_hash).strip():
+        return ""
+    return hash_pii_token(str(ja3_hash).strip().lower(), prefix="ja3")
+
+
 def sanitize_log_telemetry(payload: Any) -> Any:
-    """Recursively mask `ip_address`, `device_id`, and `location` inside log dictionaries."""
+    """Recursively mask `ip_address`, `device_id`, `location`, and `ja3_hash` inside log dictionaries."""
     if isinstance(payload, dict):
         out: dict[str, Any] = {}
         for k, v in payload.items():
@@ -88,6 +95,8 @@ def sanitize_log_telemetry(payload: Any) -> Any:
                 out[k] = mask_device_for_log(str(v) if v is not None else "")
             elif kl == "location":
                 out[k] = mask_location_for_log(str(v) if v is not None else "")
+            elif kl in {"ja3_hash", "ja3", "ja3_raw"}:
+                out[k] = mask_ja3_for_log(str(v) if v is not None else "")
             elif kl in _PII_FIELDS:
                 out[k] = hash_pii_token(str(v) if v is not None else "", prefix=kl[:3])
             else:

@@ -17,6 +17,7 @@ from fastapi.responses import JSONResponse
 import app.models  # noqa: F401 - registers SQLAlchemy metadata
 from app.api.v1 import api_router
 from app.core.config import settings, validate_runtime_settings
+from app.core.ja3 import extract_trusted_ja3_hash
 from app.core.observability import (
     ACTIVE_LEASES_GAUGE,
     DB_CONNECTED_GAUGE,
@@ -95,6 +96,7 @@ def create_app() -> FastAPI:
 
         corr_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex
         request.state.correlation_id = corr_id
+        request.state.ja3_hash = extract_trusted_ja3_hash(request, settings)
         ctx_token = correlation_id_ctx.set(corr_id)
         start = time.monotonic()
         path = request.url.path

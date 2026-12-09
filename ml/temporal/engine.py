@@ -41,6 +41,7 @@ class TemporalAnalysisEngine:
         as_of: datetime | None = None,
         p0_config: P0Config | None = None,
         shared_ip_stats: tuple[int, int] | None = None,
+        shared_ja3_stats: tuple[int, str] | None = None,
         batch_ctx: dict[str, Any] | None = None,
     ) -> tuple[float, list[dict], list[EvidenceItem]]:
         if df is None or df.empty or ("sender_account_id" not in df.columns and "receiver_account_id" not in df.columns):
@@ -159,6 +160,7 @@ class TemporalAnalysisEngine:
             receives,
             as_of=as_of,
             shared_ip_stats=shared_ip_stats,
+            shared_ja3_stats=shared_ja3_stats,
             cfg=cfg,
         )
         p0_feats = p0["features"]
@@ -440,6 +442,78 @@ class TemporalAnalysisEngine:
                 "severity": 0.74,
             })
             score += 30.0
+
+        # Weak-to-moderate JA3 TLS fingerprint signals (only active when enable_ja3_signal=True;
+        # capped at <= 25 pts so JA3 alone can never trigger high-confidence risk or hard blocks).
+        ja3_sig = p0.get("ja3_signals") or {}
+        if cfg.enable_ja3_signal and ja3_sig.get("flags"):
+            ja3_pts = 0.0
+            if "SHARED_JA3_ACCOUNTS" in ja3_sig["flags"]:
+                cnt_j = int(ja3_sig["shared_ja3_accounts"])
+                tok_j = str(ja3_sig.get("shared_ja3_token") or "ja3_masked")
+                pts = 12.0
+                ja3_pts += pts
+                detected.append({
+                    "pattern": "SHARED_JA3_ACCOUNTS",
+                    "description": f"Weak/moderate signal: {cnt_j} accounts shared non-browser JA3 ({tok_j}) in window.",
+                    "severity": 0.40,
+                })
+                evidence_list.append(EvidenceItem(
+                    source_type=EvidenceSourceType.TEMPORAL_RULE,
+                    source_record=account_id,
+                    entity_id=account_id,
+                    feature="shared_ja3_accounts",
+                    observed_value=f"{cnt_j} ({tok_j})",
+                    expected_value=f"< {cfg.ja3_shared_min_accounts} distinct accounts",
+                    severity=EvidenceSeverity.LOW,
+                    score_contribution=pts,
+                    rule_or_model="Rule_JA3SharedCluster_v1.0",
+                    description="Corroborating TLS client clustering (weak signal; popular browsers allowlisted).",
+                ))
+            if "JA3_KNOWN_AUTOMATION" in ja3_sig["flags"]:
+                lbl_j = str(ja3_sig.get("automation_label") or "automation client")
+                tok_j = str(ja3_sig.get("automation_ja3_token") or "ja3_masked")
+                pts = 15.0
+                ja3_pts += pts
+                detected.append({
+                    "pattern": "JA3_KNOWN_AUTOMATION",
+                    "description": f"Moderate automation indicator: matched known headless/script JA3 ({tok_j}: {lbl_j}).",
+                    "severity": 0.45,
+                })
+                evidence_list.append(EvidenceItem(
+                    source_type=EvidenceSourceType.TEMPORAL_RULE,
+                    source_record=account_id,
+                    entity_id=account_id,
+                    feature="ja3_known_automation",
+                    observed_value=tok_j,
+                    expected_value="Non-automation browser TLS",
+                    severity=EvidenceSeverity.MEDIUM,
+                    score_contribution=pts,
+                    rule_or_model="Rule_JA3KnownAutomation_v1.0",
+                    description="Client TLS matched curated automation list (supporting evidence only).",
+                ))
+            if "JA3_ROTATION" in ja3_sig["flags"]:
+                dist_j = int(ja3_sig["distinct_ja3_in_window"])
+                pts = 12.0
+                ja3_pts += pts
+                detected.append({
+                    "pattern": "JA3_ROTATION",
+                    "description": f"Moderate client-churn signal: {dist_j} distinct JA3 fingerprints observed in window.",
+                    "severity": 0.42,
+                })
+                evidence_list.append(EvidenceItem(
+                    source_type=EvidenceSourceType.TEMPORAL_RULE,
+                    source_record=account_id,
+                    entity_id=account_id,
+                    feature="ja3_rotation_count",
+                    observed_value=dist_j,
+                    expected_value=f"< {cfg.ja3_rotation_min_distinct} distinct JA3 hashes",
+                    severity=EvidenceSeverity.MEDIUM,
+                    score_contribution=pts,
+                    rule_or_model="Rule_JA3Rotation_v1.0",
+                    description="Rapid client TLS fingerprint rotation observed within window.",
+                ))
+            score += min(25.0, ja3_pts)
 
         # Explicit Payroll Whitelist Indicator (zero risk penalty)
         if p1p2_out["is_payroll_whitelisted"] and score == 0.0:

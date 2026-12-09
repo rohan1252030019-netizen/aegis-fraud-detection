@@ -203,6 +203,7 @@ CSV_TEXT_COLUMNS: tuple[str, ...] = (
     "country",
     "source_country",
     "destination_country",
+    "ja3_hash",
     "channel",
     "currency",
     "transaction_type",

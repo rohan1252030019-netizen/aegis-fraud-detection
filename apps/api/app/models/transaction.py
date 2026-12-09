@@ -45,6 +45,7 @@ class Transaction(Base):
         UniqueConstraint("org_id", "transaction_id", name="uq_transaction_org_id"),
         Index("ix_transactions_org_sender_ts", "org_id", "sender_account_id", "timestamp"),
         Index("ix_transactions_org_receiver_ts", "org_id", "receiver_account_id", "timestamp"),
+        Index("ix_transactions_org_ja3", "org_id", "ja3_hash"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -59,5 +60,6 @@ class Transaction(Base):
     is_flagged: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
     risk_score: Mapped[float | None] = mapped_column(Float, nullable=True)
     risk_level: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    ja3_hash: Mapped[str | None] = mapped_column(String(32), nullable=True)
     metadata_json: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

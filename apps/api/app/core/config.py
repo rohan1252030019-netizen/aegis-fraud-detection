@@ -150,7 +150,17 @@ class Settings(BaseSettings):
     GNN_SUBGRAPH_MAX_NODES: int = 250
     GNN_FUSION_WEIGHT: float = 0.20
 
-    @field_validator("ALLOWED_ORIGINS", "LLM_ALLOWED_HOSTS", "SHARED_IP_ALLOWLIST", "XRPL_WATCH_ACCOUNTS", mode="before")
+    # JA3 TLS Fingerprint Signal (Feature-flagged default OFF; trusted reverse-proxy only)
+    ENABLE_JA3_SIGNAL: bool = False
+    JA3_TRUSTED_PROXIES: list[str] | str = []
+    JA3_PROXY_SHARED_SECRET: str = ""
+    JA3_SHARED_WINDOW_SECONDS: float = 3600.0
+    JA3_SHARED_MIN_ACCOUNTS: int = 3
+    JA3_ROTATION_WINDOW_SECONDS: float = 3600.0
+    JA3_ROTATION_MIN_DISTINCT: int = 4
+    JA3_CONFIG_PATH: str = ""
+
+    @field_validator("ALLOWED_ORIGINS", "LLM_ALLOWED_HOSTS", "SHARED_IP_ALLOWLIST", "XRPL_WATCH_ACCOUNTS", "JA3_TRUSTED_PROXIES", mode="before")
     @classmethod
     def parse_origins(cls, v: Any) -> Any:
         if v is None:

@@ -35,6 +35,7 @@ CANONICAL_OPTIONAL_COLUMNS = [
     "country",
     "source_country",
     "destination_country",
+    "ja3_hash",
     "channel",
     "account_balance",
 ]
