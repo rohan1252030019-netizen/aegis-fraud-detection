@@ -33,6 +33,8 @@ CANONICAL_OPTIONAL_COLUMNS = [
     "ip_address",
     "location",
     "country",
+    "source_country",
+    "destination_country",
     "channel",
     "account_balance",
 ]

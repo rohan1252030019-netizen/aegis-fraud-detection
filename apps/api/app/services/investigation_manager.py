@@ -216,9 +216,11 @@ class InvestigationJobManager:
         record = await load_job_record(job_id)
         if record is None:
             return False
-        local_task = self._local_tasks.get(job_id)
-        if local_task and not local_task.done():
-            local_task.cancel()
+        # Cooperative cancellation only: persist ``cancel_requested`` and let the
+        # worker stop at its next checkpoint. Calling ``task.cancel()`` here can
+        # interrupt an in-flight ``aiosqlite`` commit, leaving the connection
+        # back in the pool with an open write transaction and locking the whole
+        # SQLite database for subsequent requests.
         if record.celery_task_id and record.execution_backend == "celery":
             try:
                 celery_app.control.revoke(record.celery_task_id, terminate=False)

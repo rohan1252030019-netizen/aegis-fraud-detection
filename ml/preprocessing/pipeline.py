@@ -245,7 +245,7 @@ class DataQualityPipeline:
             df["transaction_type"] = "TRANSFER"
 
         # Optional fields: clean values without dropping records
-        for opt_col in ["beneficiary_id", "merchant_id", "device_id", "ip_address", "location", "country"]:
+        for opt_col in ["beneficiary_id", "merchant_id", "device_id", "ip_address", "location", "country", "source_country", "destination_country"]:
             if opt_col in df.columns:
                 df[opt_col] = df[opt_col].fillna("").astype(str).str.strip()
 

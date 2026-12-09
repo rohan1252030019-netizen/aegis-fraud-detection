@@ -180,6 +180,18 @@ Point `AEGIS_DETECTION_CONFIG` at an alternate YAML file to test or deploy a dif
 
 ---
 
+## 🌐 XRP Ledger (XRPL) International Payment Connector
+
+AEGIS includes a cross-border payment connector (`ml/ingestion/xrpl_adapter.py` + `apps/api/app/services/xrpl_ingestor.py`) powered by pinned `xrpl-py==5.2.1` to ingest validated `Payment` transactions (`tesSUCCESS`, partial-payment-safe via `meta.delivered_amount`) into the standard preprocessing pipeline.
+
+- **Network & Transport:** Defaults to XRPL **Testnet** (`XRPL_NETWORK=testnet`); switch to **Mainnet** via `.env` (`XRPL_NETWORK=mainnet`, or custom `XRPL_RPC_URL` / `XRPL_WS_URL`). Supports `poll` (JSON-RPC `account_tx` with per-account DB cursor resumption in `xrpl_account_cursors` and transaction-hash deduplication) and `subscribe` (WebSocket stream with exponential reconnect/rate-limit backoff).
+- **Currency & Precision:** Avoids mixing incompatible currencies in `amount` (`XRPL_CURRENCY_MODE=xrp_only` drops IOUs cleanly; `convert` converts issued-token `Decimal` amounts to `XRPL_REFERENCE_CURRENCY` using `XRPL_CONVERSION_RATES_JSON`).
+- **Country Metadata:** Optional `source_country` and `destination_country` fields (configured via `XRPL_ACCOUNT_COUNTRY_MAP_JSON` or custom mappings) are sanitized and persisted in `Transaction.metadata_json`, **but are stored for audit/display only and are not yet used in risk scoring**.
+- **Domain-Aware Scoring & Thresholds:** Existing ML engines remain untouched. For XRPL accounts, **Temporal and Graph signals act as the primary scoring anchor**, while the non-XRPL supervised `ChampionDetector` score is flagged separately as an advisory signal (`xrpl_domain_scoring.supervised_advisory_score`). In `poll` mode, `Alert` and `Case` records are created only when scores meet `XRPL_ALERT_RISK_THRESHOLD` (default `60.0`) and `XRPL_CASE_RISK_THRESHOLD` (default `80.0`); `subscribe` mode currently persists validated payments without running scoring or threshold alerting.
+- **Control Endpoints:** `POST /api/v1/xrpl/start`, `POST /api/v1/xrpl/stop`, and `GET /api/v1/xrpl/status` (mounted under `/api/v1/xrpl`).
+
+---
+
 ## 🧪 Testing & Verification
 
 Run the full automated test suite:

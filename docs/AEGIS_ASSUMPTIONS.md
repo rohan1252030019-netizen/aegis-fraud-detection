@@ -33,3 +33,17 @@
 - **Feature count:** V2.1 is `52 + 24 = 76` features, asserted from `len(FEATURE_NAMES_V2_1)` rather than a hardcoded claim.
 - **Benchmark truth:** On synthetic `seed=42`, V2.1 (76) PR-AUC matches V2.0 (52) at `0.9871`; V2.2 (103) is `0.9861`. Champion stays V2.0 (52, schema `2.0.0`) until an explicit operator promotion.
 
+
+## Whole-Project Audit Decisions (2026-12-09)
+- **No commits on `main`:** the repository is checked out on `main` with uncommitted XRPL feature work. To honour "never touch `main`", all audit fixes were left in the working tree; they are not committed. Stage/commit them on a dedicated branch when the owner decides.
+- **XRPL connector is single-tenant by process:** one `XrplIngestionService` instance serves one organization at a time. `start`/`stop`/`status` enforce ownership (409/403/scrubbed status) rather than attempting per-org multiplexing.
+- **Rate-limiter bound:** the in-process fallback keeps at most `MAX_IN_PROCESS_BUCKETS = 4096` buckets and evicts the oldest ~10% under pressure. Redis mode is unchanged. Eviction favours availability over perfect long-window accounting when the store is saturated.
+- **Metric labels:** HTTP metrics label by the matched route template (`/api/v1/accounts/{account_id}`), with `__unmatched__` for 404s. Raw paths are never used as label values.
+- **XRPL account cap:** a single connector start accepts at most 50 watched accounts (each poll page is one upstream JSON-RPC call per account).
+- **Dev-toolchain npm advisories are accepted, not ignored silently:** they exist only in `electron`/`electron-builder` devDependencies, are absent from `npm audit --omit=dev`, and require an Electron major upgrade to clear. Recorded as blocker B7.
+- **Verification scripts are trusted operator tooling:** `scripts/*` run with `python` (not `-O`), so their `assert` checks are intentional; `# nosec B310` marks fixed loopback HTTP URLs.
+
+- **Investigation cancellation is cooperative, never abrupt:** `cancel_job()` persists `cancel_requested` and a terminal status; the local worker observes it through its 15 s lease heartbeat and stage checkpoints. Forcibly cancelling the asyncio task could interrupt an `aiosqlite` commit and leave a pooled connection holding a write transaction, which locks the whole SQLite database. Celery revoke remains `terminate=False`.
+- **Coverage must be measured with `--cov=apps/api/app --cov=ml`:** `--cov=app` silently misses `apps/api/app` in this layout because tests import `apps.api.app...`. The reported 83% line coverage uses the explicit path form.
+- **The deep E2E uses a throwaway SQLite file and a real uvicorn process:** it exercises the app exactly as `npm run dev` / `uvicorn` does (one event loop for requests and local investigation tasks). It is a verification probe, not a production load test.
+- **Operator study scripts are verified at their entry points:** `audit_leaks.py`, `run_scientific_validation.py`, `evaluate_fusion_study.py`, `run_phase6_phase7_study.py` and `generate_v2_docs.py` ran to exit 0 with reduced-size inputs. `run_cross_generator_validation.py` writes its report but aborts during native interpreter teardown on this Windows/Python 3.13 + torch 2.11 host (blocker B10); no study result was fabricated from it.

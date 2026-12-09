@@ -407,9 +407,19 @@ async def upload_transactions(
     cases_count = 0
     analysis_errors: list[dict[str, str]] = []
 
+    batch_ctx = (
+        pipeline_orchestrator.build_context(clean_df)
+        if analysis_accounts
+        else None
+    )
+
     for acc_id in analysis_accounts:
         try:
-            inv = pipeline_orchestrator.run_account_investigation(acc_id, clean_df)
+            inv = pipeline_orchestrator.run_account_investigation(
+                acc_id,
+                clean_df,
+                context=batch_ctx,
+            )
             profile = inv.get("risk_profile", {})
             score = profile.get("composite_score", 0.0)
             risk_lvl = profile.get("risk_level", "LOW")

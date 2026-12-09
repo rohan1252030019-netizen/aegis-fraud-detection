@@ -201,6 +201,8 @@ CSV_TEXT_COLUMNS: tuple[str, ...] = (
     "ip_address",
     "location",
     "country",
+    "source_country",
+    "destination_country",
     "channel",
     "currency",
     "transaction_type",

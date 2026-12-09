@@ -9,6 +9,12 @@ from redis import Redis
 
 from app.core.config import settings
 
+# Hard upper bound on the in-process fallback store. Without Redis the dict is
+# keyed by attacker-supplied login identities ("ip:email"), so an unauthenticated
+# spray of unique keys could otherwise grow it without limit (memory exhaustion).
+MAX_IN_PROCESS_BUCKETS = 4096
+_PRUNE_EVERY_RECORDS = 512
+
 
 class RateLimiter:
     """Rate limiter backed by Redis when reachable, else thread-safe in-process store."""
@@ -19,6 +25,24 @@ class RateLimiter:
         self._buckets: dict[str, list[float]] = {}
         self._redis: Optional[Redis] = None
         self._redis_checked_at: float = 0.0
+        self._records_since_prune = 0
+
+    def bucket_count(self) -> int:
+        """Number of live in-process buckets (bounded resource introspection)."""
+        with self._lock:
+            return len(self._buckets)
+
+    def _prune_locked(self, now: float, window_seconds: float) -> None:
+        """Drop keys whose newest timestamp is outside the window, then cap the store."""
+        cutoff = now - float(window_seconds)
+        stale = [key for key, stamps in self._buckets.items() if not stamps or stamps[-1] <= cutoff]
+        for key in stale:
+            self._buckets.pop(key, None)
+        if len(self._buckets) >= MAX_IN_PROCESS_BUCKETS:
+            # Evict the oldest ~10% so active attack counters survive longest.
+            ordered = sorted(self._buckets.items(), key=lambda item: item[1][-1] if item[1] else 0.0)
+            for key, _stamps in ordered[: max(1, len(ordered) // 10)]:
+                self._buckets.pop(key, None)
 
     def _client(self) -> Optional[Redis]:
         now = time.monotonic()
@@ -75,9 +99,16 @@ class RateLimiter:
 
         now = time.monotonic()
         with self._lock:
+            self._records_since_prune += 1
             recent = [ts for ts in self._buckets.get(key, []) if now - ts < float(window_seconds)]
             recent.append(now)
             self._buckets[key] = recent
+            if (
+                self._records_since_prune >= _PRUNE_EVERY_RECORDS
+                or len(self._buckets) > MAX_IN_PROCESS_BUCKETS
+            ):
+                self._records_since_prune = 0
+                self._prune_locked(now, window_seconds)
             return len(recent)
 
     def clear(self, key: str) -> None:

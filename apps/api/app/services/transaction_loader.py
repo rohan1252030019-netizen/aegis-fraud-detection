@@ -18,6 +18,12 @@ from app.core.config import settings
 from app.models.transaction import Transaction
 from ml.features.p0_signals import OPTIONAL_TELEMETRY_COLUMNS
 
+LOADER_OPTIONAL_COLUMNS: tuple[str, ...] = (
+    *OPTIONAL_TELEMETRY_COLUMNS,
+    "source_country",
+    "destination_country",
+)
+
 
 def _rows_to_frame(rows: list[Transaction]) -> pd.DataFrame:
     if not rows:
@@ -30,7 +36,7 @@ def _rows_to_frame(rows: list[Transaction]) -> pd.DataFrame:
                 "currency",
                 "transaction_type",
                 "timestamp",
-                *OPTIONAL_TELEMETRY_COLUMNS,
+                *LOADER_OPTIONAL_COLUMNS,
             ]
         )
     records = []
@@ -45,7 +51,7 @@ def _rows_to_frame(rows: list[Transaction]) -> pd.DataFrame:
             "transaction_type": t.transaction_type,
             "timestamp": t.timestamp.isoformat() if t.timestamp else "",
         }
-        for col in OPTIONAL_TELEMETRY_COLUMNS:
+        for col in LOADER_OPTIONAL_COLUMNS:
             if col in meta:
                 rec[col] = meta[col]
         records.append(rec)

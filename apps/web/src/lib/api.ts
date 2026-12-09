@@ -183,14 +183,79 @@ function getMockResponse(url: string, method: string): any {
   return null;
 }
 
+let refreshPromise: Promise<string | null> | null = null;
+let redirectingToLogin = false;
+
+async function refreshAccessToken(): Promise<string | null> {
+  if (typeof window === "undefined") return null;
+  const refreshToken = localStorage.getItem("aegis_refresh_token");
+  if (!refreshToken) return null;
+
+  if (!refreshPromise) {
+    refreshPromise = axios
+      .post(`${BASE_URL}/api/v1/auth/refresh`, { refresh_token: refreshToken })
+      .then((res) => {
+        const nextAccess = res.data?.access_token as string | undefined;
+        const nextRefresh = res.data?.refresh_token as string | undefined;
+        if (nextAccess) {
+          localStorage.setItem("aegis_token", nextAccess);
+        }
+        if (nextRefresh) {
+          localStorage.setItem("aegis_refresh_token", nextRefresh);
+        }
+        return nextAccess || null;
+      })
+      .catch(() => null)
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+  return refreshPromise;
+}
+
+function clearSessionAndRedirect(): void {
+  if (typeof window === "undefined") return;
+  localStorage.removeItem("aegis_token");
+  localStorage.removeItem("aegis_refresh_token");
+  if (!redirectingToLogin && window.location.pathname !== "/login") {
+    redirectingToLogin = true;
+    window.location.replace("/login?reason=session_expired");
+  }
+}
+
 // Global response interceptor.
 // Demo mode: serve synthetic telemetry (never presented as production data).
-// Normal mode: fail loudly with a clear message and a retry event.
+// Normal mode: refresh expired access tokens once (single-flight), redirect stale sessions to /login, or fail loudly.
 api.interceptors.response.use(
-  (response: AxiosResponse) => response,
-  (error: any) => {
-    const url = error.config?.url || "";
+  (response: AxiosResponse) => {
+    redirectingToLogin = false;
+    return response;
+  },
+  async (error: any) => {
+    const originalConfig = error?.config;
+    const url = originalConfig?.url || "";
     const status = error.response?.status;
+    const isAuthRoute =
+      url.includes("/auth/login") || url.includes("/auth/refresh");
+
+    if (
+      !DEMO_MODE &&
+      status === 401 &&
+      !isAuthRoute &&
+      originalConfig &&
+      !originalConfig._retry
+    ) {
+      originalConfig._retry = true;
+      const newToken = await refreshAccessToken();
+      if (newToken) {
+        originalConfig.headers = originalConfig.headers || {};
+        originalConfig.headers.Authorization = `Bearer ${newToken}`;
+        return api.request(originalConfig);
+      }
+      clearSessionAndRedirect();
+      return Promise.reject(error);
+    }
+
     const isNetworkError =
       !error.response ||
       error.message === "Network Error" ||
@@ -201,7 +266,7 @@ api.interceptors.response.use(
       status >= 500;
 
     if (DEMO_MODE && isNetworkError) {
-      const method = (error.config?.method || "get").toLowerCase();
+      const method = (originalConfig?.method || "get").toLowerCase();
       const mockData = getMockResponse(url, method);
 
       if (mockData !== null && mockData !== undefined) {
@@ -213,7 +278,7 @@ api.interceptors.response.use(
           status: 200,
           statusText: "OK (Synthetic Demo Mode)",
           headers: {},
-          config: error.config,
+          config: originalConfig,
         });
       }
     }

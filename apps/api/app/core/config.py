@@ -126,7 +126,23 @@ class Settings(BaseSettings):
     SHARED_IP_SKIP_PRIVATE_AND_CGNAT: bool | None = None
     COLD_START_MIN_TX: int | None = None
 
-    @field_validator("ALLOWED_ORIGINS", "LLM_ALLOWED_HOSTS", "SHARED_IP_ALLOWLIST", mode="before")
+    # XRP Ledger (XRPL) International Payment Connector
+    XRPL_NETWORK: str = "testnet"  # "testnet" (default) | "mainnet"
+    XRPL_MODE: str = "poll"  # "poll" | "subscribe"
+    XRPL_RPC_URL: str = ""
+    XRPL_WS_URL: str = ""
+    XRPL_WATCH_ACCOUNTS: list[str] | str = []
+    XRPL_POLL_INTERVAL_SECONDS: float = 15.0
+    XRPL_CURRENCY_MODE: str = "xrp_only"  # "xrp_only" | "convert"
+    XRPL_REFERENCE_CURRENCY: str = "XRP"
+    XRPL_CONVERSION_RATES_JSON: str = "{}"
+    XRPL_ACCOUNT_COUNTRY_MAP_JSON: str = "{}"
+    XRPL_ALERT_RISK_THRESHOLD: float = 60.0
+    XRPL_CASE_RISK_THRESHOLD: float = 80.0
+    XRPL_RECONNECT_BASE_SECONDS: float = 1.0
+    XRPL_RECONNECT_MAX_SECONDS: float = 60.0
+
+    @field_validator("ALLOWED_ORIGINS", "LLM_ALLOWED_HOSTS", "SHARED_IP_ALLOWLIST", "XRPL_WATCH_ACCOUNTS", mode="before")
     @classmethod
     def parse_origins(cls, v: Any) -> Any:
         if v is None:

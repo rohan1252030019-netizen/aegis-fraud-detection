@@ -8,6 +8,7 @@ from app.models.job import InvestigationJobRecord, JobOutbox
 from app.models.mlops import ModelLifecycleRecord
 from app.models.threat_memory import ThreatPatternRecordModel
 from app.models.token import RevokedToken
+from app.models.xrpl import XrplAccountCursor
 
 __all__ = [
     "Organization",
@@ -25,4 +26,5 @@ __all__ = [
     "ModelLifecycleRecord",
     "ThreatPatternRecordModel",
     "RevokedToken",
+    "XrplAccountCursor",
 ]

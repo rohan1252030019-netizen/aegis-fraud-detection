@@ -19,6 +19,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.transaction import Account, Transaction
 from ml.features.p0_signals import OPTIONAL_TELEMETRY_COLUMNS
 
+PERSISTED_OPTIONAL_COLUMNS: tuple[str, ...] = (
+    *OPTIONAL_TELEMETRY_COLUMNS,
+    "source_country",
+    "destination_country",
+)
+
 SQLITE_IN_CHUNK = 500
 
 
@@ -152,7 +158,7 @@ async def persist_transactions(
             sender = str(record["sender_account_id"])
             receiver = str(record["receiver_account_id"])
             meta_json: dict[str, Any] = {}
-            for opt_col in OPTIONAL_TELEMETRY_COLUMNS:
+            for opt_col in PERSISTED_OPTIONAL_COLUMNS:
                 val = record.get(opt_col)
                 if val is None:
                     continue

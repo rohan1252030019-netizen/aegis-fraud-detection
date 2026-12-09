@@ -111,7 +111,8 @@ def _verify_restored_db(
     restored_anchors_dir: Path,
     seed_meta: dict[str, Any],
 ) -> dict[str, Any]:
-    verify_code = f"""
+    # Template + repr() substitution keeps the probe source free of f-string SQL construction.
+    verify_template = """
 import asyncio, json
 import httpx
 from sqlalchemy import func, select, text
@@ -129,7 +130,7 @@ from ml.threat_memory.store import ThreatMemoryStore
 async def run():
     async with AsyncSessionLocal() as db:
         alembic_ver = (await db.execute(text("SELECT version_num FROM alembic_version"))).scalar_one()
-        counts = {{
+        counts = {
             "organizations": (await db.execute(select(func.count()).select_from(Organization))).scalar_one(),
             "users": (await db.execute(select(func.count()).select_from(User))).scalar_one(),
             "cases": (await db.execute(select(func.count()).select_from(Case))).scalar_one(),
@@ -137,22 +138,22 @@ async def run():
             "alerts": (await db.execute(select(func.count()).select_from(Alert))).scalar_one(),
             "model_lifecycle_records": (await db.execute(select(func.count()).select_from(ModelLifecycleRecord))).scalar_one(),
             "audit_events": (await db.execute(select(func.count()).select_from(AuditEvent))).scalar_one(),
-        }}
-        chain_o1 = await verify_chain(db, {seed_meta['o1']!r})
+        }
+        chain_o1 = await verify_chain(db, __O1_ID__)
 
-    art_champ = verify_artifact(r"{restored_models_dir / 'champion_model.joblib'}", r"{restored_models_dir / 'champion_model_meta.json'}")
-    tm = ThreatMemoryStore(storage_dir=r"{restored_models_dir / 'threat_memory'}")
+    art_champ = verify_artifact(__CHAMP_MODEL__, __CHAMP_META__)
+    tm = ThreatMemoryStore(storage_dir=__THREAT_MEMORY__)
 
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://127.0.0.1:8000") as ac:
-        r_a = await ac.post("/api/v1/auth/login", data={{"username": "alpha@dr.local", "password": "DR_Alpha_2026!"}})
-        r_b = await ac.post("/api/v1/auth/login", data={{"username": "beta@dr.local", "password": "DR_Beta_2026!"}})
+        r_a = await ac.post("/api/v1/auth/login", data={"username": "alpha@dr.local", "password": "DR_Alpha_2026!"})
+        r_b = await ac.post("/api/v1/auth/login", data={"username": "beta@dr.local", "password": "DR_Beta_2026!"})
         tok_a = r_a.json()["access_token"]
         tok_b = r_b.json()["access_token"]
-        cases_a = await ac.get("/api/v1/cases", headers={{"Authorization": f"Bearer {{tok_a}}"}})
-        cross_case = await ac.get("/api/v1/cases/CASE-DR-BETA-01", headers={{"Authorization": f"Bearer {{tok_a}}"}})
-        audit_a = await ac.get("/api/v1/audit/verify", headers={{"Authorization": f"Bearer {{tok_a}}"}})
-        models_a = await ac.get("/api/v1/models", headers={{"Authorization": f"Bearer {{tok_a}}"}})
-        cases_b = await ac.get("/api/v1/cases", headers={{"Authorization": f"Bearer {{tok_b}}"}})
+        cases_a = await ac.get("/api/v1/cases", headers={"Authorization": f"Bearer {tok_a}"})
+        cross_case = await ac.get("/api/v1/cases/CASE-DR-BETA-01", headers={"Authorization": f"Bearer {tok_a}"})
+        audit_a = await ac.get("/api/v1/audit/verify", headers={"Authorization": f"Bearer {tok_a}"})
+        models_a = await ac.get("/api/v1/models", headers={"Authorization": f"Bearer {tok_a}"})
+        cases_b = await ac.get("/api/v1/cases", headers={"Authorization": f"Bearer {tok_b}"})
 
     assert counts["organizations"] == 2 and counts["cases"] == 2 and counts["transactions"] == 1
     assert chain_o1["status"] == "VERIFIED"
@@ -163,7 +164,7 @@ async def run():
     assert audit_a.status_code == 200 and audit_a.json()["status"] == "VERIFIED"
     assert models_a.status_code == 200 and len(models_a.json()) >= 6
 
-    print(json.dumps({{
+    print(json.dumps({
         "alembic_head": alembic_ver,
         "counts": counts,
         "chain_status": chain_o1["status"],
@@ -172,10 +173,17 @@ async def run():
         "api_cases_alpha": len(cases_a.json()["items"]),
         "api_cross_tenant_status": cross_case.status_code,
         "api_audit_status": audit_a.json()["status"],
-    }}))
+    }))
 
 asyncio.run(run())
 """
+    verify_code = (
+        verify_template
+        .replace("__O1_ID__", repr(seed_meta["o1"]))
+        .replace("__CHAMP_MODEL__", repr(str(restored_models_dir / "champion_model.joblib")))
+        .replace("__CHAMP_META__", repr(str(restored_models_dir / "champion_model_meta.json")))
+        .replace("__THREAT_MEMORY__", repr(str(restored_models_dir / "threat_memory")))
+    )
     env = os.environ.copy()
     env["DATABASE_URL"] = dst_url
     env["PYTHONPATH"] = f"{API_DIR}{os.pathsep}{ROOT}"

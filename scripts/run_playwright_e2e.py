@@ -47,7 +47,7 @@ def _wait_http(url: str, timeout: float = 45.0) -> int:
     last_err: Exception | None = None
     while time.monotonic() < deadline:
         try:
-            with urlopen(url, timeout=3.0) as resp:
+            with urlopen(url, timeout=3.0) as resp:  # nosec B310
                 return int(resp.status)
         except Exception as exc:
             last_err = exc

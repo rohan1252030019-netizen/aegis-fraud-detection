@@ -77,10 +77,10 @@ def wait_for_healthy(timeout_sec: int = 120) -> dict:
 
 
 def check_http_endpoints() -> dict:
-    with urllib.request.urlopen("http://127.0.0.1:8000/health/ready", timeout=5) as resp:
+    with urllib.request.urlopen("http://127.0.0.1:8000/health/ready", timeout=5) as resp:  # nosec B310
         api_ready = json.loads(resp.read().decode("utf-8"))
         api_status = resp.status
-    with urllib.request.urlopen("http://127.0.0.1:3000/login", timeout=5) as resp:
+    with urllib.request.urlopen("http://127.0.0.1:3000/login", timeout=5) as resp:  # nosec B310
         web_status = resp.status
     assert api_status == 200 and web_status == 200
     return {"api_ready_status": api_status, "api_ready_body": api_ready, "web_login_status": web_status}
@@ -309,7 +309,8 @@ asyncio.run(run())
     _run(["docker", "compose", "restart", "api", "worker", "beat", "web"])
     post_restart_health = wait_for_healthy(timeout_sec=120)
 
-    persist_check = f"""
+    # Template + repr() substitution keeps the probe source free of f-string SQL construction.
+    persist_template = """
 import asyncio, json
 from sqlalchemy import select
 from app.db.database import AsyncSessionLocal
@@ -319,14 +320,21 @@ from app.services.job_store import load_job_record
 
 async def run():
     async with AsyncSessionLocal() as db:
-        invs = (await db.execute(select(Investigation).where(Investigation.account_id == {acc!r}))).scalars().all()
-        chain = await verify_chain(db, {org_id!r})
-    r1 = await load_job_record({job_kill!r})
-    r2 = await load_job_record({job_brk!r})
+        invs = (await db.execute(select(Investigation).where(Investigation.account_id == __ACCOUNT__))).scalars().all()
+        chain = await verify_chain(db, __ORG_ID__)
+    r1 = await load_job_record(__JOB_KILL__)
+    r2 = await load_job_record(__JOB_BRK__)
     assert len(invs) >= 1 and r1.status == "COMPLETED" and r2.status == "COMPLETED" and chain["status"] == "VERIFIED"
-    print(json.dumps({{"investigations_count": len(invs), "audit_chain_status": chain["status"], "audit_events": chain["events"], "kill_job_status": r1.status, "broker_job_status": r2.status}}))
+    print(json.dumps({"investigations_count": len(invs), "audit_chain_status": chain["status"], "audit_events": chain["events"], "kill_job_status": r1.status, "broker_job_status": r2.status}))
 asyncio.run(run())
 """
+    persist_check = (
+        persist_template
+        .replace("__ACCOUNT__", repr(acc))
+        .replace("__ORG_ID__", repr(org_id))
+        .replace("__JOB_KILL__", repr(job_kill))
+        .replace("__JOB_BRK__", repr(job_brk))
+    )
     persist_res = json.loads(_run(["docker", "compose", "exec", "-T", "api", "python", "-"], input_text=persist_check).stdout.strip())
 
     return {

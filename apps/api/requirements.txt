@@ -26,3 +26,4 @@ joblib==1.5.3
 networkx==3.6.1
 aiofiles==25.1.0
 structlog==26.1.0
+xrpl-py==5.2.1

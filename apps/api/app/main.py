@@ -59,7 +59,15 @@ async def lifespan(app: FastAPI):
         logger.exception("Investigation job recovery failed")
         app.state.recovered_jobs = {"interrupted": 0, "job_ids": [], "error": True}
     app.state.startup_ready = True
-    yield
+    try:
+        yield
+    finally:
+        try:
+            from app.services.xrpl_ingestor import xrpl_ingestor
+
+            await xrpl_ingestor.stop()
+        except Exception:  # noqa: BLE001
+            logger.exception("Failed stopping XRPL ingestor during shutdown")
 
 
 def create_app() -> FastAPI:
@@ -93,15 +101,30 @@ def create_app() -> FastAPI:
 
         try:
             response = await call_next(request)
+        except Exception as exc:  # noqa: BLE001
+            logger.exception(
+                "Unhandled API error on %s %s: %s",
+                request.method,
+                path,
+                exc,
+            )
+            response = JSONResponse(
+                status_code=500,
+                content={"detail": "Internal server error while processing request."},
+            )
         finally:
             correlation_id_ctx.reset(ctx_token)
 
         elapsed = max(0.0, time.monotonic() - start)
         status_str = str(response.status_code)
-        HTTP_REQUESTS_TOTAL.labels(request.method, path, status_str).inc()
-        HTTP_REQUEST_LATENCY_SECONDS.labels(request.method, path).observe(elapsed)
+        # Use the matched route template, never the raw request path: the raw path is
+        # attacker-controlled and would create unbounded Prometheus label values.
+        matched_route = request.scope.get("route")
+        metric_path = getattr(matched_route, "path", None) or "__unmatched__"
+        HTTP_REQUESTS_TOTAL.labels(request.method, metric_path, status_str).inc()
+        HTTP_REQUEST_LATENCY_SECONDS.labels(request.method, metric_path).observe(elapsed)
         if response.status_code >= 400:
-            HTTP_ERRORS_TOTAL.labels(status_str, path).inc()
+            HTTP_ERRORS_TOTAL.labels(status_str, metric_path).inc()
 
         # Security headers + request correlation ID
         response.headers["X-Request-ID"] = corr_id
@@ -161,6 +184,19 @@ def create_app() -> FastAPI:
         return JSONResponse(
             status_code=422,
             content={"detail": exc.errors()},
+        )
+
+    @app.exception_handler(Exception)
+    async def unhandled_exception_handler(request: Request, exc: Exception):
+        logger.exception(
+            "Unhandled API error on %s %s: %s",
+            request.method,
+            request.url.path,
+            exc,
+        )
+        return JSONResponse(
+            status_code=500,
+            content={"detail": "Internal server error while processing request."},
         )
 
     app.include_router(api_router, prefix=settings.API_V1_PREFIX)
