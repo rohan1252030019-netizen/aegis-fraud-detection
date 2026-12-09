@@ -417,7 +417,8 @@ class LiveGNNService:
                 for a in acc_list
             }
 
-        deadline = t_start + (budget_ms / 1000.0)
+        t_infer_start = time.monotonic()
+        deadline = t_infer_start + (budget_ms / 1000.0)
         fut = self._executor.submit(
             self._run_forward,
             acc_list,

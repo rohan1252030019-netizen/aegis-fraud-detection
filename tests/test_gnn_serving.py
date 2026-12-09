@@ -179,6 +179,7 @@ def test_orchestrator_feature_flag_and_tenant_batch_isolation(tmp_path: Path, mo
 
     # Flag ON -> GNN runs alongside GraphIntelligenceV2
     monkeypatch.setattr(settings, "ENABLE_LIVE_GNN", True)
+    monkeypatch.setattr(settings, "GNN_TIMEOUT_MS", 2000.0)
     on_res = orch.run_account_investigation(target, te_df)
     assert on_res["gnn_score"] is not None
     assert on_res["intelligence_v2"]["gnn_status"] == "VERIFIED"

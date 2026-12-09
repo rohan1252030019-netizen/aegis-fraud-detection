@@ -36,13 +36,13 @@ AEGIS executes twelve end-to-end investigation pipeline stages orchestrated asyn
 | 12 | `FINAL_DOSSIER` | Final Compliance Dossier Compilation | Auditable investigation dossier artifact with stage traces |
 
 ```
-[1] DATA_INGESTION ──────► Bounded 1-hop / 2-hop Subgraph Loader (capping memory)
+[1] DATA_INGESTION ──────► Bounded 1-hop / 2-hop Subgraph Loader + Optional Trusted-Proxy JA3 (`ENABLE_JA3_SIGNAL`)
       │
       ▼
-[2] PREPROCESSING ────────► Schema normalization, deduplication, quality profiling
+[2] PREPROCESSING ────────► Schema normalization, deduplication, quality profiling, JA3 regex check
       │
       ▼
-[3] TEMPORAL_ANALYSIS ────► Velocity bursts, pass-through conduits, structuring
+[3] TEMPORAL_ANALYSIS ────► Velocity bursts, pass-through, structuring, P0 + Weak/Moderate JA3 Signals
       │
       ▼
 [4] TRANSFORMER_INFERENCE ► Gated / Refused on missing provenance metadata
@@ -51,10 +51,10 @@ AEGIS executes twelve end-to-end investigation pipeline stages orchestrated asyn
 [5] BEHAVIORAL_ANALYSIS ──► Isolation Forest anomaly detector on behavioral features
       │
       ▼
-[6] GRAPH_CORRELATION ────► Fan-in/out hubs, circular loops, shared device clusters
+[6] GRAPH_CORRELATION ────► GraphIntelligenceV2 (NetworkX) + Additive Live SAGE->GAT->SAGE GNN (`ENABLE_LIVE_GNN`)
       │
       ▼
-[7] SHAP_EXPLANATION ─────► TreeExplainer with fidelity tests (deletion/insertion)
+[7] SHAP_EXPLANATION ─────► TreeExplainer + Top GAT Neighbor Attention Drivers
       │
       ▼
 [8] FORMAL_VERIFICATION ──► Ledger grounding assertions on all claims
@@ -63,14 +63,19 @@ AEGIS executes twelve end-to-end investigation pipeline stages orchestrated asyn
 [9] THREAT_MEMORY ────────► Pattern similarity against known synthetic typologies
       │
       ▼
-[10] EVIDENCE_FUSION ─────► Weighted risk index + coverage + disagreement metrics
+[10] EVIDENCE_FUSION ─────► EvidenceFusionV2 (RF + Learned/Config GNN Stacker, Uncertainty & Abstention Gate)
       │
       ▼
 [11] OLLAMA_INVESTIGATION ► Local narrative synthesis (or deterministic fallback)
       │
       ▼
-[12] FINAL_DOSSIER ───────► Immutable signed investigation dossier
+[12] FINAL_DOSSIER ───────► Immutable Ed25519-signed investigation dossier & audit chain
 ```
+
+### Hybrid ML Upgrades (Feature-Flagged & Honest Validation)
+- **Public AML Retraining (`ml/training/train_champion_ibm_aml.py`):** Chronological + entity-disjoint IBM AML (`HI-Small` / `HI-Medium`) trainer reusing exact serving `FeatureExtractorV2` 52 causal features, validation isotonic calibration, 3-seed baselines, cross-dataset generalization (`IBM AML <-> Synthetic V4`), and 1-step champion rollback (`--rollback`). Fails closed (`NOT_RUN_MISSING_LOCAL_DATASET`) when local IBM AML CSVs are absent.
+- **Live Hybrid GNN (`ENABLE_LIVE_GNN=false` default):** Pure-PyTorch `HybridGraphSAGEGATNet` (`SAGEConv -> GATConv -> SAGEConv` with residual skip & GAT attention explainability) served via `ml/graph/gnn_service.py` with SHA-256 `ModelRegistry` verification, bounded K-hop per-org subgraphs, and a `300 ms` timeout gate failing closed (`gnn_unavailable` -> `EvidenceFusionV2` uncertainty / `ABSTAIN_HUMAN_REVIEW`). **Note:** Shipped `gnn_sage_gat.pt` checkpoint is validated on `synthetic_v4_chronological` only (`UNVALIDATED` on real banking/UPI traffic).
+- **Trusted Reverse-Proxy JA3 (`ENABLE_JA3_SIGNAL=false` default):** Accepts `X-JA3-Hash` strictly from allowlisted proxies / shared secret ([docs/NGINX_JA3_SETUP.md](docs/NGINX_JA3_SETUP.md), [docker/nginx/ja3-proxy.conf](docker/nginx/ja3-proxy.conf)), enforces lowercase 32-hex validation, masks PII logs, persists in `transactions.ja3_hash` (reversible Alembic `0006`), and emits `SHARED_JA3_ACCOUNTS` / `JA3_KNOWN_AUTOMATION` / `JA3_ROTATION` strictly as capped weak-to-moderate corroborating signals.
 
 ---
 
