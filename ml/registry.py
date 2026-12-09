@@ -12,6 +12,7 @@ for external tooling, but runtime health always re-verifies the artifacts.
 from __future__ import annotations
 
 import json
+import shutil
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -260,9 +261,95 @@ def build_canonical_registry(model_dir: str | Path | None = None) -> dict[str, R
         notes="Assertion checker, not a theorem prover. No immutable ledger.",
     )
 
+    registered: list[RegisteredModel] = [
+        champion,
+        behavioral,
+        transformer,
+        graph,
+        fusion,
+        verification,
+    ]
+    ibm_cand_dir = directory / "candidates" / "ibm_aml_champion"
+    if (ibm_cand_dir / "champion_model.joblib").exists():
+        cand_artifact, cand_meta = _artifact_entry(
+            "champion_model.joblib", "champion_model_meta.json", ibm_cand_dir
+        )
+        c_meta = cand_meta or {}
+        c_train = c_meta.get("training", {})
+        c_verified = cand_artifact["verification_status"] == "VERIFIED"
+        registered.append(
+            RegisteredModel(
+                key="ibm_aml_champion_candidate",
+                model_name=str(c_meta.get("model_name", "AEGIS IBM AML Champion Candidate")),
+                version=str(c_meta.get("version", "2.0.0")),
+                model_type=str(c_meta.get("model_type", "RandomForestClassifier")),
+                status="CANDIDATE" if c_verified else "DEGRADED",
+                deployment_status="STAGED_CANDIDATE" if c_verified else "UNAVAILABLE",
+                feature_schema=c_train.get("features", []),
+                training=c_train,
+                metrics=c_meta.get("metrics", {}),
+                calibration=c_meta.get("calibration", {"method": "isotonic", "probability_calibrated": True}),
+                artifact=cand_artifact,
+                used_in_fused_score=False,
+                notes="Public IBM AML candidate checkpoint; promote explicitly only after review.",
+                deployed_at=c_meta.get("created_at"),
+            )
+        )
+
+    return {model.key: model for model in registered}
+
+
+def promote_champion_candidate(
+    candidate_dir: str | Path,
+    model_dir: str | Path | None = None,
+) -> dict[str, Any]:
+    """Verify candidate SHA-256, back up active champion for rollback, and promote atomically."""
+    directory = Path(model_dir).resolve() if model_dir else MODEL_DIR
+    cand = Path(candidate_dir).resolve()
+    cand_model = cand / "champion_model.joblib"
+    cand_meta = cand / "champion_model_meta.json"
+    status = verify_artifact(cand_model, cand_meta)
+    if status.status != "VERIFIED":
+        return {"status": "REJECTED", "reason": status.reason, "verification_status": status.status}
+
+    active_model = directory / "champion_model.joblib"
+    active_meta = directory / "champion_model_meta.json"
+    backup_dir = directory / "backups" / "champion_prev"
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    if active_model.exists():
+        shutil.copy2(active_model, backup_dir / "champion_model.joblib")
+    if active_meta.exists():
+        shutil.copy2(active_meta, backup_dir / "champion_model_meta.json")
+
+    shutil.copy2(cand_model, active_model)
+    shutil.copy2(cand_meta, active_meta)
+    promoted_status = verify_artifact(active_model, active_meta)
     return {
-        model.key: model
-        for model in (champion, behavioral, transformer, graph, fusion, verification)
+        "status": "PROMOTED" if promoted_status.status == "VERIFIED" else "DEGRADED",
+        "sha256": promoted_status.sha256,
+        "backup_dir": str(backup_dir),
+    }
+
+
+def rollback_champion(model_dir: str | Path | None = None) -> dict[str, Any]:
+    """Restore previous champion_model.joblib and metadata from backups/champion_prev."""
+    directory = Path(model_dir).resolve() if model_dir else MODEL_DIR
+    backup_dir = directory / "backups" / "champion_prev"
+    bak_model = backup_dir / "champion_model.joblib"
+    bak_meta = backup_dir / "champion_model_meta.json"
+    if not bak_model.exists() or not bak_meta.exists():
+        return {"status": "NO_BACKUP_FOUND", "backup_dir": str(backup_dir)}
+
+    status = verify_artifact(bak_model, bak_meta)
+    if status.status != "VERIFIED":
+        return {"status": "BACKUP_VERIFICATION_FAILED", "reason": status.reason}
+
+    shutil.copy2(bak_model, directory / "champion_model.joblib")
+    shutil.copy2(bak_meta, directory / "champion_model_meta.json")
+    return {
+        "status": "ROLLED_BACK",
+        "sha256": status.sha256,
+        "restored_from": str(backup_dir),
     }
 
 

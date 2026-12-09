@@ -1,0 +1,20 @@
+{
+  "status": "NOT_RUN_MISSING_LOCAL_DATASET",
+  "generated_at": "2026-12-09T15:31:33.227721+00:00",
+  "reason": "No local IBM AML CSV (HI-Small_Trans.csv / HI-Medium_Trans.csv) found under data/.",
+  "suitability": {
+    "ibm_aml": {
+      "suitability": "PRIMARY",
+      "rationale": "Explicit sender/receiver account transfer graph and Is Laundering labels; supports all 52 causal amount, passthrough, velocity, and graph topology features."
+    },
+    "ieee_cis": {
+      "suitability": "SECONDARY_NON_MULE_SANITY_ONLY",
+      "rationale": "Card-not-present payment fraud dataset without bank-to-bank laundering network edges; cannot serve as a direct mule-ring benchmark."
+    },
+    "ulb_creditcard": {
+      "suitability": "SECONDARY_TABULAR_SANITY_ONLY",
+      "rationale": "PCA-anonymized single-transaction card fraud without persistent account IDs or graph structure; validates tabular calibration/fallback only."
+    }
+  },
+  "instruction": "Download HI-Small_Trans.csv or HI-Medium_Trans.csv into data/ and re-run."
+}
