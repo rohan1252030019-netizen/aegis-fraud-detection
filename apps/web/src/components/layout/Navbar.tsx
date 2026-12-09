@@ -2,9 +2,13 @@
 
 import React, { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { Menu, Search, Clock } from "lucide-react";
+import { Clock, Menu, Search, ShieldAlert, ShieldCheck } from "lucide-react";
 import { QuickFindDialog } from "@/components/ui/QuickFindDialog";
 import { isDemoMode } from "@/lib/api";
+import { navTitleForPath } from "@/lib/nav";
+import { useAuth } from "@/hooks/useAuth";
+import { roleLabel } from "@/lib/roles";
+import { cn } from "@/lib/utils";
 
 interface NavbarProps {
   onOpenMobileMenu: () => void;
@@ -12,13 +16,16 @@ interface NavbarProps {
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
+type ApiState = "checking" | "ready" | "degraded" | "offline";
+
 export function Navbar({ onOpenMobileMenu }: NavbarProps) {
   const pathname = usePathname();
+  const auth = useAuth();
   const demo = isDemoMode();
   const [time, setTime] = useState<string>("");
   const [quickFindOpen, setQuickFindOpen] = useState(false);
   const [isMac, setIsMac] = useState(false);
-  const [apiState, setApiState] = useState<"checking" | "ready" | "degraded" | "offline">("checking");
+  const [apiState, setApiState] = useState<ApiState>("checking");
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -40,29 +47,26 @@ export function Navbar({ onOpenMobileMenu }: NavbarProps) {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  // True UTC clock (not local browser time disguised as UTC)
+  // True UTC clock, not local browser time labelled as UTC.
   useEffect(() => {
-    const update = () => {
-      const now = new Date();
-      setTime(`${now.toISOString().slice(11, 19)} UTC`);
-    };
+    const update = () => setTime(new Date().toISOString().slice(11, 19));
     update();
     const interval = setInterval(update, 1000);
     return () => clearInterval(interval);
   }, []);
 
-  // Live readiness probe against backend /health/ready
+  // Live readiness probe. Demo mode does not probe the network.
   useEffect(() => {
+    if (demo) {
+      setApiState("checking");
+      return;
+    }
     let active = true;
     const probe = async () => {
       try {
         const res = await fetch(`${API_BASE}/health/ready`, { cache: "no-store" });
         if (!active) return;
-        if (res.ok) {
-          setApiState("ready");
-        } else {
-          setApiState("degraded");
-        }
+        setApiState(res.ok ? "ready" : "degraded");
       } catch {
         if (active) setApiState("offline");
       }
@@ -73,74 +77,128 @@ export function Navbar({ onOpenMobileMenu }: NavbarProps) {
       active = false;
       clearInterval(timer);
     };
-  }, []);
+  }, [demo]);
 
-  const routeTitles: Record<string, string> = {
-    "/dashboard": "Security & Fraud Overview",
-    "/alerts": "Security Alerts",
-    "/accounts": "Monitored Accounts & Mules",
-    "/transactions": "Transaction Ledger",
-    "/graph": "Network Topology & Correlation",
-    "/data-import": "Data Ingestion",
-    "/cases": "Cases & Investigation Dossier",
-    "/audit": "Cryptographic Audit Trail",
-    "/models": "Model Intelligence & Lifecycle",
-    "/health": "System Health & Worker Telemetry",
+  const currentTitle = navTitleForPath(pathname);
+  const orgId = auth.orgId;
+
+  const statusConfig: Record<ApiState, { label: string; dot: string; badge: string }> = {
+    ready: {
+      label: "API ready",
+      dot: "bg-emerald-400",
+      badge: "bg-emerald-500/10 border-emerald-500/20 text-emerald-400",
+    },
+    degraded: {
+      label: "API degraded",
+      dot: "bg-amber-400",
+      badge: "bg-amber-500/10 border-amber-500/20 text-amber-400",
+    },
+    offline: {
+      label: "API unreachable",
+      dot: "bg-rose-400",
+      badge: "bg-rose-500/10 border-rose-500/20 text-rose-400",
+    },
+    checking: {
+      label: "Readiness unknown",
+      dot: "bg-muted-foreground",
+      badge: "bg-muted/40 border-border/60 text-muted-foreground",
+    },
   };
-
-  const currentTitle = routeTitles[pathname] || "Fraud Detection Console";
-
-  const statusConfig =
-    apiState === "ready"
-      ? { label: "API Ready", dot: "bg-emerald-400", badge: "bg-emerald-500/10 border-emerald-500/20 text-emerald-400" }
-      : apiState === "degraded"
-      ? { label: "API Degraded", dot: "bg-amber-400", badge: "bg-amber-500/10 border-amber-500/20 text-amber-400" }
-      : demo
-      ? { label: "Demo Mode", dot: "bg-amber-400", badge: "bg-amber-500/10 border-amber-500/20 text-amber-400" }
-      : { label: "API Unreachable", dot: "bg-rose-400", badge: "bg-rose-500/10 border-rose-500/20 text-rose-400" };
+  const status = demo
+    ? (statusConfig.checking as { label: string; dot: string; badge: string })
+    : statusConfig[apiState];
 
   return (
     <>
-      <header className="sticky top-0 z-30 flex h-14 w-full items-center justify-between border-b border-border/60 bg-background/80 px-6 backdrop-blur-md">
-        <div className="flex items-center gap-3">
+      <header className="sticky top-0 z-30 flex h-14 w-full items-center justify-between gap-3 border-b border-border/60 bg-background/80 px-4 backdrop-blur-md md:px-6">
+        <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"
             onClick={onOpenMobileMenu}
-            className="md:hidden text-muted-foreground hover:text-foreground p-1.5 rounded-md hover:bg-muted"
+            aria-label="Open navigation"
+            className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground md:hidden"
           >
-            <Menu className="w-5 h-5" />
+            <Menu className="h-5 w-5" aria-hidden="true" />
           </button>
 
-          <div className="flex items-center gap-2 text-xs font-medium">
-            <span className="text-muted-foreground/80 hidden sm:inline">AEGIS Console</span>
-            <span className="text-muted-foreground/40 hidden sm:inline">/</span>
-            <span className="text-foreground font-semibold">{currentTitle}</span>
+          <div className="flex min-w-0 items-center gap-2 text-xs font-medium">
+            <span className="hidden text-muted-foreground/80 sm:inline">AEGIS</span>
+            <span className="hidden text-muted-foreground/40 sm:inline">/</span>
+            <span className="truncate font-semibold text-foreground">{currentTitle}</span>
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 md:gap-3">
+          {/* Environment chip: explicit, never implied by colour alone. */}
+          <span
+            className={cn(
+              "hidden items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold sm:flex",
+              demo
+                ? "border-amber-500/30 bg-amber-500/10 text-amber-300"
+                : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+            )}
+            title={
+              demo
+                ? "Demo mode: all data is synthetic and exports are blocked."
+                : "Live mode: data comes from the AEGIS API."
+            }
+          >
+            {demo ? (
+              <ShieldAlert className="h-3 w-3" aria-hidden="true" />
+            ) : (
+              <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+            )}
+            {demo ? "DEMO" : "LIVE"}
+          </span>
+
+          {/* Current org + role: proves tenant scoping and RBAC in the UI. */}
+          <span
+            className="hidden items-center gap-1 rounded-md border border-border/60 bg-muted/30 px-2 py-1 text-[11px] text-muted-foreground md:flex"
+            title={orgId ? `Tenant org_id: ${orgId}` : "The backend did not report an org_id."}
+          >
+            <span className="font-mono">
+              org {orgId ? orgId.slice(0, 8) : "—"}
+            </span>
+            <span className="text-muted-foreground/40">·</span>
+            <span>{roleLabel(auth.role ?? auth.user?.role ?? null)}</span>
+          </span>
+
           <button
             type="button"
             onClick={() => setQuickFindOpen(true)}
-            className="flex items-center gap-2 px-3 py-1.5 text-xs text-muted-foreground bg-muted/40 hover:bg-muted/70 hover:text-foreground border border-border/60 rounded-md transition-colors shadow-sm cursor-pointer"
+            className="flex cursor-pointer items-center gap-2 rounded-md border border-border/60 bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground shadow-sm transition-colors hover:bg-muted/70 hover:text-foreground"
           >
-            <Search className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Quick Find...</span>
+            <Search className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">Quick Find…</span>
             <span className="sm:hidden">Find</span>
-            <kbd className="ml-1 font-mono text-[10px] bg-background px-1.5 py-0.5 rounded border border-border/70 text-foreground">
+            <kbd className="ml-1 rounded border border-border/70 bg-background px-1.5 py-0.5 font-mono text-[10px] text-foreground">
               {isMac ? "⌘K" : "Ctrl+K"}
             </kbd>
           </button>
 
-          <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-muted/30 border border-border/40 text-[11px] font-mono text-muted-foreground">
-            <Clock className="w-3 h-3 text-cyan-400" />
-            <span>{time || "--:--:-- UTC"}</span>
+          <div className="hidden items-center gap-1.5 rounded-md border border-border/40 bg-muted/30 px-2.5 py-1 font-mono text-[11px] text-muted-foreground lg:flex">
+            <Clock className="h-3 w-3 text-cyan-400" aria-hidden="true" />
+            <span>{time ? `${time} UTC` : "--:--:-- UTC"}</span>
           </div>
 
-          <div className={`flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[11px] font-medium ${statusConfig.badge}`}>
-            <span className={`w-1.5 h-1.5 rounded-full ${statusConfig.dot}`} />
-            <span className="hidden sm:inline">{statusConfig.label}</span>
-            <span className="sm:hidden">{apiState === "ready" ? "Ready" : "Check"}</span>
+          <div
+            className={cn(
+              "flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium",
+              status.badge
+            )}
+            role="status"
+            aria-live="polite"
+            title={
+              demo
+                ? "Demo mode: readiness is not probed."
+                : `Backend /health/ready probe: ${status.label}`
+            }
+          >
+            <span className={cn("h-1.5 w-1.5 rounded-full", status.dot)} aria-hidden="true" />
+            <span className="hidden sm:inline">{status.label}</span>
+            <span className="sm:hidden">
+              {demo ? "Demo" : apiState === "ready" ? "Ready" : "Check"}
+            </span>
           </div>
         </div>
       </header>

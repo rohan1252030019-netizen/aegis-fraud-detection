@@ -5,7 +5,10 @@ import { useRouter } from "next/navigation";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Navbar } from "@/components/layout/Navbar";
 import { ApiModeBanner } from "@/components/layout/ApiModeBanner";
+import { RiskIndexDisclosure } from "@/components/layout/RiskIndexDisclosure";
 import { isDemoMode } from "@/lib/api";
+import { AUTH_TOKEN_KEY, cacheAuthUser } from "@/hooks/useAuth";
+import { useMe } from "@/hooks/api";
 
 export default function DashboardLayout({
   children,
@@ -17,14 +20,28 @@ export default function DashboardLayout({
   const [authorized, setAuthorized] = useState(false);
 
   useEffect(() => {
-    if (isDemoMode() || localStorage.getItem("aegis_token")) {
+    if (isDemoMode() || localStorage.getItem(AUTH_TOKEN_KEY)) {
       setAuthorized(true);
       return;
     }
+    // The proxy normally redirects first; this covers a cleared localStorage.
     router.replace("/login");
   }, [router]);
 
-  if (!authorized) return null;
+  // Refresh the identity from the backend. The role/org shown in the shell must
+  // come from `GET /auth/me`, not from a stale localStorage guess.
+  const me = useMe(authorized);
+  useEffect(() => {
+    if (me.data) cacheAuthUser(me.data);
+  }, [me.data]);
+
+  if (!authorized) {
+    return (
+      <div className="min-h-screen bg-background" aria-busy="true" aria-live="polite">
+        <span className="sr-only">Verifying session</span>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background text-foreground flex">
@@ -39,6 +56,7 @@ export default function DashboardLayout({
           <div
             className="fixed inset-0 bg-background/80 backdrop-blur-sm transition-opacity"
             onClick={() => setMobileMenuOpen(false)}
+            aria-hidden="true"
           />
           <div className="relative z-50">
             <Sidebar onCloseMobile={() => setMobileMenuOpen(false)} />
@@ -50,6 +68,7 @@ export default function DashboardLayout({
       <div className="flex-1 flex flex-col min-w-0">
         <Navbar onOpenMobileMenu={() => setMobileMenuOpen(true)} />
         <ApiModeBanner />
+        <RiskIndexDisclosure />
         <main className="flex-1 p-6 lg:p-8 max-w-7xl w-full mx-auto">
           {children}
         </main>
