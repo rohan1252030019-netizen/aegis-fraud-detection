@@ -269,6 +269,31 @@ def build_canonical_registry(model_dir: str | Path | None = None) -> dict[str, R
         fusion,
         verification,
     ]
+    if (directory / "gnn_sage_gat.pt").exists():
+        gnn_artifact, gnn_meta = _artifact_entry(
+            "gnn_sage_gat.pt", "gnn_sage_gat_meta.json", directory
+        )
+        g_meta = gnn_meta or {}
+        g_train = g_meta.get("training", {})
+        g_verified = gnn_artifact["verification_status"] == "VERIFIED"
+        registered.append(
+            RegisteredModel(
+                key="gnn_hybrid_sage_gat",
+                model_name=str(g_meta.get("model_name", "AEGIS Hybrid GraphSAGE-GAT Detector")),
+                version=str(g_meta.get("version", "1.0.0")),
+                model_type=str(g_meta.get("model_type", "PyTorch-HybridGraphSAGEGATNet")),
+                status="FEATURE_FLAGGED" if g_verified else "DEGRADED",
+                deployment_status="GATED_ENABLE_LIVE_GNN" if g_verified else "UNAVAILABLE",
+                feature_schema=g_train.get("features", []),
+                training=g_train,
+                metrics=g_meta.get("metrics", {}),
+                calibration=g_meta.get("calibration", {"method": "auto", "probability_calibrated": True}),
+                artifact=gnn_artifact,
+                used_in_fused_score=False,
+                notes="Hybrid SAGE->GAT->SAGE live serving checkpoint gated behind ENABLE_LIVE_GNN.",
+                deployed_at=g_meta.get("created_at"),
+            )
+        )
     ibm_cand_dir = directory / "candidates" / "ibm_aml_champion"
     if (ibm_cand_dir / "champion_model.joblib").exists():
         cand_artifact, cand_meta = _artifact_entry(

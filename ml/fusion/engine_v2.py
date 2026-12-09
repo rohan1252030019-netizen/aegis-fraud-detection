@@ -262,6 +262,8 @@ class EvidenceFusionV2:
         primary_layer: LayerEvidenceInput,
         supporting_layers: list[LayerEvidenceInput],
         insufficient_evidence: bool = False,
+        stacker_weights: dict[str, float] | None = None,
+        gnn_weight: float = 0.20,
     ) -> FusionV2Decision:
         all_layers = [primary_layer] + supporting_layers
         states = {layer.layer_name: layer.state.value for layer in all_layers}
@@ -271,6 +273,12 @@ class EvidenceFusionV2:
             if layer.state in {EvidenceState.MISSING, EvidenceState.UNAVAILABLE}
         ]
 
+        gnn_layer = next(
+            (layer for layer in supporting_layers if layer.layer_name == "gnn_hybrid_sage_gat"),
+            None,
+        )
+        gnn_unavailable = gnn_layer is not None and not gnn_layer.available
+
         # Distinguish informative active supporting layers from missing/unavailable
         informative_support = [
             layer
@@ -278,24 +286,71 @@ class EvidenceFusionV2:
             if layer.state not in {EvidenceState.MISSING, EvidenceState.UNAVAILABLE, EvidenceState.LOW_CONFIDENCE}
         ]
 
-        # Compute primary non-diluted anchor score
+        # Compute primary non-diluted anchor score (with optional learned RF+GNN stacker or config weight)
         if primary_layer.available and primary_layer.informative:
             base = float(primary_layer.score)
-            if informative_support and self.residual_alpha > 0:
-                sup_mean = float(np.mean([layer.score for layer in informative_support]))
-                # Bounded non-diluting residual adjustment
-                composite = base + self.residual_alpha * (sup_mean - base)
-                strategy = "CHAMPION_WITH_SUPPORTING_RESIDUAL"
+            non_gnn_support = [
+                layer for layer in informative_support if layer.layer_name != "gnn_hybrid_sage_gat"
+            ]
+            if gnn_layer is not None and gnn_layer.available and gnn_layer.informative:
+                p_rf = float(np.clip(base / 100.0, 0.0, 1.0))
+                p_gnn = float(np.clip(gnn_layer.score / 100.0, 0.0, 1.0))
+                if (
+                    isinstance(stacker_weights, dict)
+                    and "intercept" in stacker_weights
+                    and "rf_coef" in stacker_weights
+                    and "gnn_coef" in stacker_weights
+                ):
+                    z = (
+                        float(stacker_weights["intercept"])
+                        + float(stacker_weights["rf_coef"]) * p_rf
+                        + float(stacker_weights["gnn_coef"]) * p_gnn
+                    )
+                    z = max(-30.0, min(30.0, z))
+                    stacked = (1.0 / (1.0 + math.exp(-z))) * 100.0
+                    strategy = "GNN_VALIDATION_STACKER"
+                    w_gnn = round(abs(float(stacker_weights["gnn_coef"])) / max(1e-6, abs(float(stacker_weights["rf_coef"])) + abs(float(stacker_weights["gnn_coef"]))), 3)
+                else:
+                    w_g = float(np.clip(gnn_weight, 0.0, 0.5))
+                    stacked = (1.0 - w_g) * base + w_g * float(gnn_layer.score)
+                    strategy = "CHAMPION_GNN_CONFIG_FUSION"
+                    w_gnn = round(w_g, 3)
+
+                if non_gnn_support and self.residual_alpha > 0:
+                    sup_mean = float(np.mean([layer.score for layer in non_gnn_support]))
+                    composite = stacked + self.residual_alpha * (sup_mean - stacked)
+                else:
+                    composite = stacked
+
+                rem_w = max(0.0, 1.0 - (self.residual_alpha if non_gnn_support else 0.0))
+                weights = {
+                    primary_layer.layer_name: round(rem_w * (1.0 - w_gnn), 3),
+                    "gnn_hybrid_sage_gat": round(rem_w * w_gnn, 3),
+                }
+                for layer in supporting_layers:
+                    if layer.layer_name == "gnn_hybrid_sage_gat":
+                        continue
+                    weights[layer.layer_name] = (
+                        round(self.residual_alpha / len(non_gnn_support), 3)
+                        if layer in non_gnn_support
+                        else 0.0
+                    )
             else:
-                composite = base
-                strategy = "CHAMPION_PRIMARY_PRESERVED"
-            weights = {primary_layer.layer_name: round(1.0 - (self.residual_alpha if informative_support else 0.0), 3)}
-            for layer in supporting_layers:
-                weights[layer.layer_name] = (
-                    round(self.residual_alpha / len(informative_support), 3)
-                    if layer in informative_support
-                    else 0.0
-                )
+                if informative_support and self.residual_alpha > 0:
+                    sup_mean = float(np.mean([layer.score for layer in informative_support]))
+                    # Bounded non-diluting residual adjustment
+                    composite = base + self.residual_alpha * (sup_mean - base)
+                    strategy = "CHAMPION_WITH_SUPPORTING_RESIDUAL"
+                else:
+                    composite = base
+                    strategy = "CHAMPION_PRIMARY_PRESERVED"
+                weights = {primary_layer.layer_name: round(1.0 - (self.residual_alpha if informative_support else 0.0), 3)}
+                for layer in supporting_layers:
+                    weights[layer.layer_name] = (
+                        round(self.residual_alpha / len(informative_support), 3)
+                        if layer in informative_support
+                        else 0.0
+                    )
         else:
             # Degraded fallback: average only informative available supporting layers
             if informative_support:
@@ -315,18 +370,30 @@ class EvidenceFusionV2:
         disagreement = round(float(np.std(active_scores)), 2) if len(active_scores) >= 2 else 0.0
         pos_present = any(layer.state == EvidenceState.POSITIVE for layer in all_layers)
         neg_present = any(layer.state == EvidenceState.NEGATIVE for layer in all_layers)
-        contradictory = bool(pos_present and neg_present and disagreement >= 25.0)
+        rf_gnn_disagreement = bool(
+            primary_layer.available
+            and primary_layer.informative
+            and gnn_layer is not None
+            and gnn_layer.available
+            and gnn_layer.informative
+            and abs(float(primary_layer.score) - float(gnn_layer.score)) >= 35.0
+        )
+        contradictory = bool((pos_present and neg_present and disagreement >= 25.0) or rf_gnn_disagreement)
 
-        # Quantify uncertainty from missingness, primary unavailability, OOD shift, and disagreement
+        # Quantify uncertainty from missingness, primary/GNN unavailability, OOD shift, and disagreement
         coverage_penalty = len(missing) / max(1, len(all_layers))
         ood_penalty = 0.25 * min(1.0, float(getattr(primary_layer, "ood_score", 0.0))) if getattr(primary_layer, "ood_detected", False) else 0.0
+        gnn_unavailable_penalty = 0.35 if gnn_unavailable else 0.0
+        rf_gnn_gap_penalty = 0.20 if rf_gnn_disagreement else 0.0
         uncertainty = round(
             float(
                 np.clip(
                     0.15 * coverage_penalty
                     + 0.50 * min(1.0, disagreement / 60.0)
                     + (0.35 if not (primary_layer.available and primary_layer.informative) else 0.0)
-                    + ood_penalty,
+                    + ood_penalty
+                    + gnn_unavailable_penalty
+                    + rf_gnn_gap_penalty,
                     0.0,
                     1.0,
                 )
@@ -340,11 +407,17 @@ class EvidenceFusionV2:
             review_reasons.append(f"High risk score ({composite}/100)")
         if not (primary_layer.available and primary_layer.informative):
             review_reasons.append("Primary supervised detector unavailable/uninformative (insufficient evidence for clearance)")
+        if gnn_unavailable:
+            review_reasons.append(f"Live GNN unavailable ({gnn_layer.reason or 'gnn_unavailable'})")
         if getattr(primary_layer, "ood_detected", False):
             review_reasons.append(
                 f"Out-of-distribution feature shift (ood={getattr(primary_layer, 'ood_score', 0.0):.2f}; abstention gate triggered)"
             )
-        if contradictory:
+        if rf_gnn_disagreement:
+            review_reasons.append(
+                f"Strong RF-vs-GNN disagreement (RF={primary_layer.score:.1f} vs GNN={gnn_layer.score:.1f})"
+            )
+        elif contradictory:
             review_reasons.append(f"Contradictory multi-layer signals (std={disagreement})")
         if insufficient_evidence:
             review_reasons.append(

@@ -69,7 +69,9 @@ def build_evidence_snapshot(result: dict[str, Any]) -> dict[str, Any]:
             "model_provenance": {
                 "behavioral_status": (provenance.get("behavioral") or {}).get("status"),
                 "transformer_status": (provenance.get("transformer") or {}).get("status"),
+                "gnn_status": (provenance.get("gnn") or {}).get("status"),
             },
+            "gnn": result.get("gnn_evidence"),
             "pipeline_trace": [
                 {
                     "stage": stage.get("stage"),
@@ -117,8 +119,9 @@ async def persist_investigation(
             {
                 "behavioral": (provenance.get("behavioral") or {}).get("status"),
                 "transformer": (provenance.get("transformer") or {}).get("status"),
+                "gnn": result.get("gnn_version"),
                 "explainability": (result.get("explainability") or {}).get("model_used"),
-                "fusion": "weighted_evidence_fusion_v1.0",
+                "fusion": (result.get("intelligence_v2") or {}).get("fusion_strategy") or "weighted_evidence_fusion_v1.0",
             }
         ),
         evidence=build_evidence_snapshot(result),

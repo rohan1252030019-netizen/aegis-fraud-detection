@@ -142,6 +142,14 @@ class Settings(BaseSettings):
     XRPL_RECONNECT_BASE_SECONDS: float = 1.0
     XRPL_RECONNECT_MAX_SECONDS: float = 60.0
 
+    # Live Hybrid GNN Serving (Feature-flagged default OFF)
+    ENABLE_LIVE_GNN: bool = False
+    GNN_TIMEOUT_MS: float = 300.0
+    GNN_SUBGRAPH_LOOKBACK_DAYS: int = 30
+    GNN_SUBGRAPH_HOPS: int = 2
+    GNN_SUBGRAPH_MAX_NODES: int = 250
+    GNN_FUSION_WEIGHT: float = 0.20
+
     @field_validator("ALLOWED_ORIGINS", "LLM_ALLOWED_HOSTS", "SHARED_IP_ALLOWLIST", "XRPL_WATCH_ACCOUNTS", mode="before")
     @classmethod
     def parse_origins(cls, v: Any) -> Any:

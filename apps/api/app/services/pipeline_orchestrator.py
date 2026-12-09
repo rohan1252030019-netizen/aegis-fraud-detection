@@ -34,6 +34,7 @@ from ml.temporal.engine import TemporalAnalysisEngine
 from ml.behavioral.detector import BehavioralAnomalyDetector
 from ml.graph.engine import FinancialGraphEngine
 from ml.graph.engine_v2 import FinancialGraphEngineV2, configured_variant
+from ml.graph.gnn_service import GNNPredictionResult, LiveGNNService
 from ml.fusion.engine import EvidenceFusionEngine
 from ml.fusion.engine_v2 import EvidenceFusionV2, LayerEvidenceInput
 from ml.fusion.evidence import EvidenceItem
@@ -82,6 +83,7 @@ class AegisPipelineOrchestrator:
         self.fusion_engine = EvidenceFusionEngine()
         self.champion_detector = ChampionDetector()
         self.graph_v2 = GraphIntelligenceV2()
+        self.gnn_service = LiveGNNService()
         self.fusion_v2 = EvidenceFusionV2()
         self._active_lifecycle_marker: str | None = None
         self.shap_engine = SHAPExplainabilityEngine(self.behavioral_detector)
@@ -672,6 +674,50 @@ class AegisPipelineOrchestrator:
         ]
         temporal_informative = acc_txs_count >= p0_cfg.cold_start_min_tx
         graph_informative = bool(g2_res.topology_informative)
+
+        # Additive Live GNN (feature-flagged default OFF; fail-closed on timeout/missing/hash-mismatch)
+        gnn_res: GNNPredictionResult | None = None
+        stacker_weights: dict[str, float] | None = None
+        gnn_fusion_w = 0.20
+        try:
+            from app.core.config import settings as api_settings
+
+            live_gnn_enabled = bool(getattr(api_settings, "ENABLE_LIVE_GNN", False))
+            gnn_timeout_ms = float(getattr(api_settings, "GNN_TIMEOUT_MS", 300.0))
+            gnn_lookback = int(getattr(api_settings, "GNN_SUBGRAPH_LOOKBACK_DAYS", 30))
+            gnn_hops = int(getattr(api_settings, "GNN_SUBGRAPH_HOPS", 2))
+            gnn_max_nodes = int(getattr(api_settings, "GNN_SUBGRAPH_MAX_NODES", 250))
+            gnn_fusion_w = float(getattr(api_settings, "GNN_FUSION_WEIGHT", 0.20))
+        except Exception:
+            live_gnn_enabled = False
+            gnn_timeout_ms = 300.0
+            gnn_lookback = 30
+            gnn_hops = 2
+            gnn_max_nodes = 250
+
+        if live_gnn_enabled:
+            gnn_res = self.gnn_service.score_account(
+                account_id,
+                clean_df,
+                timeout_ms=gnn_timeout_ms,
+                lookback_days=gnn_lookback,
+                hops=gnn_hops,
+                max_nodes=gnn_max_nodes,
+            )
+            gnn_ok = gnn_res.status == "VERIFIED" and gnn_res.gnn_score is not None
+            if gnn_ok and gnn_res.stacker_weights:
+                stacker_weights = gnn_res.stacker_weights
+            supporting_layers.append(
+                LayerEvidenceInput(
+                    layer_name="gnn_hybrid_sage_gat",
+                    score=float(gnn_res.gnn_risk_score_100 or 0.0) if gnn_ok else 0.0,
+                    available=gnn_ok,
+                    informative=gnn_ok and graph_informative,
+                    confidence=0.88 if (gnn_ok and graph_informative) else 0.35,
+                    reason=gnn_res.unavailable_reason or "Hybrid SAGE->GAT->SAGE inference",
+                )
+            )
+
         f2_decision = self.fusion_v2.fuse_with_supporting_intelligence(
             account_id,
             primary_layer=primary_layer,
@@ -679,6 +725,8 @@ class AegisPipelineOrchestrator:
             # Cold-start accounts (< cold_start_min_tx) with no topology are not
             # "routine clearances" even when the champion emits a low score.
             insufficient_evidence=(not temporal_informative and not graph_informative),
+            stacker_weights=stacker_weights,
+            gnn_weight=gnn_fusion_w,
         )
         excluded_layers = []
         if not self.temporal_engine.transformer_engine.fusion_eligible:
@@ -759,10 +807,19 @@ class AegisPipelineOrchestrator:
             "graph_v2_explanation": g2_res.explanation,
             "supporting_summary": supporting_summary,
             "reason_codes": reason_codes,
+            "gnn_score": gnn_res.gnn_score if gnn_res is not None else None,
+            "gnn_version": gnn_res.gnn_version if gnn_res is not None else None,
+            "gnn_status": gnn_res.status if gnn_res is not None else "DISABLED",
+            "gnn_unavailable_reason": gnn_res.unavailable_reason if gnn_res is not None else None,
+            "gnn_top_neighbors": gnn_res.top_neighbor_attentions if gnn_res is not None else [],
+            "gnn_latency_ms": gnn_res.latency_ms if gnn_res is not None else None,
         }
 
         return {
             "account_id": account_id,
+            "gnn_score": gnn_res.gnn_score if gnn_res is not None else None,
+            "gnn_version": gnn_res.gnn_version if gnn_res is not None else None,
+            "gnn_evidence": gnn_res.to_dict() if gnn_res is not None else None,
             "risk_profile": fused_profile.to_dict(),
             "intelligence_v2": intelligence_v2_payload,
             "temporal_evidence": {
@@ -784,6 +841,7 @@ class AegisPipelineOrchestrator:
             "model_provenance": {
                 "behavioral": behav_evidence.provenance,
                 "transformer": self.temporal_engine.transformer_engine.provenance,
+                **({"gnn": self.gnn_service.provenance()} if gnn_res is not None else {}),
             },
             "graph_evidence": {
                 "score": graph_evidence.network_risk_score,

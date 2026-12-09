@@ -291,6 +291,9 @@ async def execute_claimed_job(
                     "attempt_count": record.attempt_count,
                     "composite_score": result.get("risk_profile", {}).get("composite_score"),
                     "risk_level": result.get("risk_profile", {}).get("risk_level"),
+                    "gnn_score": result.get("gnn_score"),
+                    "gnn_version": result.get("gnn_version"),
+                    "fusion_strategy": (result.get("intelligence_v2") or {}).get("fusion_strategy"),
                 },
                 correlation_id=record.correlation_id,
                 description="Distributed investigation worker completed job.",
@@ -444,6 +447,53 @@ def run_investigation_task(self, job_id: str, correlation_id: str | None = None)
         delay = float(outcome.get("retry_delay_seconds") or 2.0)
         raise self.retry(countdown=delay, exc=TransientJobError("Scheduled exponential backoff retry"))
     return outcome
+
+
+async def execute_batch_scoring(
+    org_id: str,
+    account_ids: list[str],
+    *,
+    session_factory=None,
+) -> dict[str, Any]:
+    """Batch-score tenant accounts inside bounded org subgraphs (Celery batch scoring)."""
+    from uuid import UUID
+    from app.services.ingestion import select_analysis_accounts
+
+    factory = session_factory or AsyncSessionLocal
+    org_uuid = UUID(str(org_id))
+    selected, _ = select_analysis_accounts(account_ids, settings.MAX_ANALYZED_ACCOUNTS)
+
+    results: list[dict[str, Any]] = []
+    async with factory() as db:
+        await pipeline_orchestrator.sync_with_lifecycle_db(db)
+        for acc_id in selected:
+            df, _ = await load_account_subgraph_transactions(db, org_uuid, acc_id)
+            inv = await asyncio.to_thread(pipeline_orchestrator.run_account_investigation, acc_id, df)
+            await persist_investigation(db, org_uuid, inv)
+            await apply_investigation_risk_to_account(db, org_uuid, acc_id, inv)
+            results.append({
+                "account_id": acc_id,
+                "composite_score": inv.get("risk_profile", {}).get("composite_score"),
+                "gnn_score": inv.get("gnn_score"),
+                "gnn_version": inv.get("gnn_version"),
+            })
+        await append_event(
+            db,
+            org_id=org_uuid,
+            actor_id="worker:batch_scorer",
+            action="BATCH_SCORING_COMPLETED",
+            entity_type="ORGANIZATION",
+            entity_id=str(org_uuid),
+            payload={"accounts_scored": len(results), "gnn_enabled": bool(settings.ENABLE_LIVE_GNN)},
+            description=f"Batch scored {len(results)} tenant account(s).",
+        )
+        await db.commit()
+    return {"org_id": str(org_uuid), "accounts_scored": len(results), "results": results}
+
+
+@celery_app.task(name="aegis.batch_score_accounts", bind=True)
+def batch_score_accounts_task(self, org_id: str, account_ids: list[str]) -> dict[str, Any]:
+    return asyncio.run(_run_and_dispose(execute_batch_scoring(org_id, account_ids)))
 
 
 @celery_app.task(name="aegis.sweep_outbox_and_leases")

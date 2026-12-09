@@ -195,6 +195,84 @@ class GraphAttentionNet(nn.Module):
         return self.head(out).squeeze(-1)
 
 
+class SAGEConvLayer(nn.Module):
+    """Inductive GraphSAGE layer combining self and mean-aggregated neighbor representations."""
+
+    def __init__(self, in_dim: int, out_dim: int):
+        super().__init__()
+        half = max(1, out_dim // 2)
+        rem = max(1, out_dim - half)
+        self.self_lin = nn.Linear(in_dim, half)
+        self.nbr_lin = nn.Linear(in_dim, rem)
+
+    def forward(self, x: torch.Tensor, adj: torch.Tensor) -> torch.Tensor:
+        row_sum = adj.sum(dim=1, keepdim=True).clamp(min=1.0)
+        mean_nbr = torch.matmul(adj / row_sum, x)
+        return torch.cat([self.self_lin(x), self.nbr_lin(mean_nbr)], dim=-1)
+
+
+class GATConvLayer(nn.Module):
+    """Masked single-head Graph Attention layer returning features and normalized attention matrix."""
+
+    def __init__(self, in_dim: int, out_dim: int, dropout: float = 0.25):
+        super().__init__()
+        self.proj = nn.Linear(in_dim, out_dim, bias=False)
+        self.a_src = nn.Parameter(torch.empty(out_dim, 1))
+        self.a_dst = nn.Parameter(torch.empty(out_dim, 1))
+        nn.init.xavier_uniform_(self.a_src)
+        nn.init.xavier_uniform_(self.a_dst)
+        self.dropout = nn.Dropout(dropout)
+
+    def forward(self, x: torch.Tensor, adj: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        h = self.proj(x)
+        e_src = torch.matmul(h, self.a_src)
+        e_dst = torch.matmul(h, self.a_dst)
+        attn_logits = F.leaky_relu(e_src + e_dst.transpose(0, 1), negative_slope=0.2)
+        attn_logits = attn_logits.masked_fill(adj <= 0, -1e9)
+        alpha = F.softmax(attn_logits, dim=-1)
+        alpha_drop = self.dropout(alpha)
+        return torch.matmul(alpha_drop, h), alpha
+
+
+class HybridGraphSAGEGATNet(nn.Module):
+    """Serving-grade 3-layer hybrid GNN: SAGEConv -> GATConv -> SAGEConv + residual skip + 3-layer MLP head."""
+
+    def __init__(self, in_dim: int, hidden_dim: int = 64, dropout: float = 0.25):
+        super().__init__()
+        self.sage1 = SAGEConvLayer(in_dim, hidden_dim)
+        self.norm1 = nn.LayerNorm(hidden_dim)
+        self.gat2 = GATConvLayer(hidden_dim, hidden_dim, dropout=dropout)
+        self.norm2 = nn.LayerNorm(hidden_dim)
+        self.sage3 = SAGEConvLayer(hidden_dim, hidden_dim)
+        self.norm3 = nn.LayerNorm(hidden_dim)
+        self.input_skip = nn.Linear(in_dim, hidden_dim)
+        self.dropout = nn.Dropout(dropout)
+        self.mlp_head = nn.Sequential(
+            nn.Linear(hidden_dim, hidden_dim // 2),
+            nn.GELU(),
+            nn.Dropout(dropout),
+            nn.Linear(hidden_dim // 2, 16),
+            nn.GELU(),
+            nn.Linear(16, 1),
+        )
+
+    def forward_with_attention(
+        self, x: torch.Tensor, adj: torch.Tensor
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        h1 = self.dropout(F.gelu(self.norm1(self.sage1(x, adj))))
+        h2_raw, attn = self.gat2(h1, adj)
+        h2 = self.dropout(F.gelu(self.norm2(h2_raw + h1)))
+        h3_raw = self.sage3(h2, adj)
+        # Residual skip directly from input features into layer-3 representation
+        h3 = F.gelu(self.norm3(h3_raw + 0.35 * self.input_skip(x)))
+        logits = self.mlp_head(h3).squeeze(-1)
+        return logits, attn
+
+    def forward(self, x: torch.Tensor, adj: torch.Tensor) -> torch.Tensor:
+        logits, _ = self.forward_with_attention(x, adj)
+        return logits
+
+
 def train_and_evaluate_gnn(
     arch: str,
     tr_df: pd.DataFrame,
@@ -242,6 +320,8 @@ def train_and_evaluate_gnn(
         model = GraphSAGENet(in_dim)
     elif arch == "gat":
         model = GraphAttentionNet(in_dim)
+    elif arch == "hybrid_sage_gat":
+        model = HybridGraphSAGEGATNet(in_dim)
     else:
         raise ValueError(f"Unsupported GNN architecture: {arch}")
 
@@ -375,4 +455,196 @@ def train_and_evaluate_gnn(
         },
         "test_roc_auc": round(roc, 4),
         "test_pr_auc": round(pr, 4),
+    }
+
+
+def train_hybrid_gnn_artifact(
+    tr_df: pd.DataFrame,
+    tr_truth: Mapping[str, bool],
+    va_df: pd.DataFrame,
+    va_truth: Mapping[str, bool],
+    te_df: pd.DataFrame,
+    te_truth: Mapping[str, bool],
+    *,
+    model_dir: str | None = None,
+    dataset_name: str = "synthetic_v4_chronological",
+    seed: int = 202609,
+    epochs: int = 60,
+    patience: int = 12,
+    rf_val_probs: Mapping[str, float] | None = None,
+) -> dict[str, Any]:
+    """Train HybridGraphSAGEGATNet cleanly, fit validation-only calibrator + RF/GNN stacker, and write SHA-256 manifest."""
+    import hashlib
+    import os
+    import tempfile
+    from sklearn.linear_model import LogisticRegression
+    from ml.evaluation.calibration import expected_calibration_error, fit_calibrator
+    from ml.features.extractor_v2 import FEATURE_SCHEMA_VERSION, feature_schema_digest
+    from ml.model_store import MODEL_DIR, artifact_paths, atomic_write_json, build_manifest
+
+    torch.manual_seed(seed)
+    np.random.seed(seed)
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+    tr_acc = sorted(tr_truth)
+    va_acc = sorted(va_truth)
+    te_acc = sorted(te_truth)
+
+    X_tr, adj_tr, y_tr, scaler, _ = build_causal_graph_tensors(tr_df, tr_acc, tr_truth, fit_scaler=True)
+    X_va, adj_va, y_va, _, _ = build_causal_graph_tensors(va_df, va_acc, va_truth, scaler=scaler, fit_scaler=False)
+    X_te, adj_te, y_te, _, _ = build_causal_graph_tensors(te_df, te_acc, te_truth, scaler=scaler, fit_scaler=False)
+
+    in_dim = X_tr.shape[1]
+    model = HybridGraphSAGEGATNet(in_dim).to(device)
+    X_tr_d, adj_tr_d, y_tr_d = X_tr.to(device), adj_tr.to(device), y_tr.to(device)
+    X_va_d, adj_va_d = X_va.to(device), adj_va.to(device)
+
+    pos_cnt = float(y_tr.sum().item())
+    neg_cnt = float(len(y_tr) - pos_cnt)
+    pos_weight = torch.tensor([max(1.0, neg_cnt / max(1.0, pos_cnt))], device=device)
+    criterion = nn.BCEWithLogitsLoss(pos_weight=pos_weight)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=2e-3, weight_decay=1e-3)
+
+    best_state = copy.deepcopy(model.state_dict())
+    best_val_ap = -1.0
+    stale = 0
+    y_va_np = y_va.numpy()
+
+    t0 = time.monotonic()
+    for _epoch in range(1, epochs + 1):
+        model.train()
+        optimizer.zero_grad()
+        logits = model(X_tr_d, adj_tr_d)[: len(tr_acc)]
+        loss = criterion(logits, y_tr_d)
+        loss.backward()
+        nn.utils.clip_grad_norm_(model.parameters(), 2.0)
+        optimizer.step()
+
+        model.eval()
+        with torch.no_grad():
+            va_logits = model(X_va_d, adj_va_d)[: len(va_acc)].cpu().numpy()
+            va_probs = 1.0 / (1.0 + np.exp(-np.clip(va_logits, -30.0, 30.0)))
+            va_ap = float(average_precision_score(y_va_np, va_probs)) if len(np.unique(y_va_np)) > 1 else 0.0
+        if va_ap > best_val_ap + 1e-4:
+            best_val_ap = va_ap
+            best_state = copy.deepcopy(model.state_dict())
+            stale = 0
+        else:
+            stale += 1
+            if stale >= patience:
+                break
+
+    train_ms = round((time.monotonic() - t0) * 1000.0, 2)
+    model.load_state_dict(best_state)
+    model.eval()
+
+    with torch.no_grad():
+        va_logits = model(X_va_d, adj_va_d)[: len(va_acc)].cpu().numpy()
+        val_probs = 1.0 / (1.0 + np.exp(-np.clip(va_logits, -30.0, 30.0)))
+        X_te_d, adj_te_d = X_te.to(device), adj_te.to(device)
+        te_logits = model(X_te_d, adj_te_d)[: len(te_acc)].cpu().numpy()
+        test_probs = 1.0 / (1.0 + np.exp(-np.clip(te_logits, -30.0, 30.0)))
+
+    y_va_int = y_va_np.astype(int)
+    y_te_int = y_te.numpy().astype(int)
+
+    calibrator = fit_calibrator(val_probs, y_va_int, method="auto", seed=seed)
+    cal_val = np.clip(calibrator.predict(val_probs), 0.0, 1.0)
+    cal_test = np.clip(calibrator.predict(test_probs), 0.0, 1.0)
+
+    stacker_weights: dict[str, float] | None = None
+    if rf_val_probs and len(np.unique(y_va_int)) > 1:
+        p_rf_va = np.asarray([float(rf_val_probs.get(a, 0.5)) for a in va_acc], dtype=float)
+        X_meta = np.column_stack([p_rf_va, cal_val])
+        meta_clf = LogisticRegression(C=1.0, class_weight="balanced", max_iter=500, random_state=seed)
+        meta_clf.fit(X_meta, y_va_int)
+        stacker_weights = {
+            "intercept": round(float(meta_clf.intercept_[0]), 6),
+            "rf_coef": round(float(meta_clf.coef_[0][0]), 6),
+            "gnn_coef": round(float(meta_clf.coef_[0][1]), 6),
+            "method": "validation_logistic_regression",
+        }
+
+    cal_params: dict[str, Any] = calibrator.to_dict()
+
+    target_dir = str(model_dir or MODEL_DIR)
+    os.makedirs(target_dir, exist_ok=True)
+    artifact_path, meta_path = artifact_paths(target_dir, "gnn_sage_gat.pt", "gnn_sage_gat_meta.json")
+
+    checkpoint = {
+        "architecture": "HybridGraphSAGEGATNet",
+        "version": "1.0.0",
+        "in_dim": int(in_dim),
+        "hidden_dim": 64,
+        "dropout": 0.25,
+        "feature_names": list(FEATURE_NAMES_V2),
+        "feature_schema_version": FEATURE_SCHEMA_VERSION,
+        "state_dict": {k: v.cpu() for k, v in best_state.items()},
+        "scaler_center": scaler.center_.tolist() if scaler.center_ is not None else [0.0] * in_dim,
+        "scaler_scale": scaler.scale_.tolist() if scaler.scale_ is not None else [1.0] * in_dim,
+        "calibration": cal_params,
+        "stacker_weights": stacker_weights,
+        "seed": int(seed),
+    }
+
+    fd, tmp_name = tempfile.mkstemp(dir=target_dir, suffix=".pt.tmp")
+    os.close(fd)
+    try:
+        torch.save(checkpoint, tmp_name)
+        os.replace(tmp_name, artifact_path)
+    finally:
+        if os.path.exists(tmp_name):
+            os.unlink(tmp_name)
+
+    val_roc = round(float(roc_auc_score(y_va_int, cal_val)), 4) if len(np.unique(y_va_int)) > 1 else 0.5
+    val_pr = round(float(average_precision_score(y_va_int, cal_val)), 4) if len(np.unique(y_va_int)) > 1 else 0.0
+    test_roc = round(float(roc_auc_score(y_te_int, cal_test)), 4) if len(np.unique(y_te_int)) > 1 else 0.5
+    test_pr = round(float(average_precision_score(y_te_int, cal_test)), 4) if len(np.unique(y_te_int)) > 1 else 0.0
+    val_ece = round(float(expected_calibration_error(y_va_int, cal_val)), 4)
+    test_ece = round(float(expected_calibration_error(y_te_int, cal_test)), 4)
+
+    manifest = build_manifest(
+        artifact_path,
+        model_name="AEGIS Hybrid GraphSAGE-GAT Detector (SAGE->GAT->SAGE)",
+        version="1.0.0",
+        model_type="PyTorch-HybridGraphSAGEGATNet",
+        training={
+            "dataset_name": dataset_name,
+            "seed": int(seed),
+            "samples": int(len(tr_acc)),
+            "val_samples": int(len(va_acc)),
+            "test_samples": int(len(te_acc)),
+            "feature_schema_version": FEATURE_SCHEMA_VERSION,
+            "feature_schema_digest": feature_schema_digest(),
+            "features": list(FEATURE_NAMES_V2),
+            "feature_matrix_sha256": hashlib.sha256(X_tr.numpy().tobytes()).hexdigest(),
+            "train_duration_ms": train_ms,
+        },
+        extra={
+            "calibration": {
+                "method": calibrator.method,
+                "fitted_on": "validation_split",
+                "probability_calibrated": True,
+                "val_ece": val_ece,
+                "test_ece": test_ece,
+            },
+            "stacker_weights": stacker_weights,
+            "metrics": {
+                "validation": {"roc_auc": val_roc, "pr_auc": val_pr, "ece": val_ece},
+                "test": {"roc_auc": test_roc, "pr_auc": test_pr, "ece": test_ece},
+            },
+            "deployment": {
+                "status": "FEATURE_FLAGGED",
+                "feature_flag": "ENABLE_LIVE_GNN",
+                "validated_on_synthetic_only": True,
+            },
+        },
+    )
+    atomic_write_json(meta_path, manifest)
+    return {
+        "artifact_path": str(artifact_path),
+        "meta_path": str(meta_path),
+        "sha256": manifest["sha256"],
+        "metrics": manifest["metrics"],
+        "stacker_weights": stacker_weights,
     }

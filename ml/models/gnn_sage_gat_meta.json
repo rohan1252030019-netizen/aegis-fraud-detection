@@ -1,0 +1,113 @@
+{
+  "model_name": "AEGIS Hybrid GraphSAGE-GAT Detector (SAGE->GAT->SAGE)",
+  "version": "1.0.0",
+  "model_type": "PyTorch-HybridGraphSAGEGATNet",
+  "artifact": "gnn_sage_gat.pt",
+  "sha256": "f430df274b1c83a44be8d33ca8fc7dcc8e94995d2234d520362a9c36fd7c1942",
+  "created_at": "2026-12-09T15:40:24.528336+00:00",
+  "dependencies": {
+    "python": "3.13.14",
+    "numpy": "2.5.1",
+    "pandas": "3.0.3",
+    "scikit_learn": "1.9.0",
+    "xgboost": "3.4.1",
+    "shap": "0.52.0",
+    "joblib": "1.5.3",
+    "torch": "2.11.0+cu128"
+  },
+  "training": {
+    "dataset_name": "synthetic_v4_chronological",
+    "seed": 202609,
+    "samples": 350,
+    "val_samples": 150,
+    "test_samples": 150,
+    "feature_schema_version": "2.0.0",
+    "feature_schema_digest": "e08837b4247321c3",
+    "features": [
+      "tx_count",
+      "send_count",
+      "recv_count",
+      "avg_amount",
+      "median_amount",
+      "amount_std",
+      "amount_cv",
+      "iqr_amount",
+      "max_amount",
+      "max_amount_ratio",
+      "log_amount_mean",
+      "round_amount_ratio",
+      "near_threshold_ratio",
+      "repeated_amount_ratio",
+      "total_sent",
+      "total_recv",
+      "net_flow",
+      "send_recv_ratio",
+      "passthrough_closeness",
+      "rapid_passthrough_1h_count",
+      "rapid_passthrough_24h_count",
+      "unique_senders",
+      "unique_receivers",
+      "unique_counterparties",
+      "counterparty_hhi",
+      "reciprocity_ratio",
+      "active_duration_hrs",
+      "shared_device_accounts",
+      "tx_velocity_per_day",
+      "tx_velocity_per_hour",
+      "inter_tx_min_sec",
+      "inter_tx_median_sec",
+      "inter_tx_cv",
+      "rolling_max_1h_count",
+      "rolling_max_24h_count",
+      "rolling_max_1h_sum",
+      "rolling_max_24h_sum",
+      "burst_concentration_1h",
+      "weekend_tx_ratio",
+      "night_tx_ratio",
+      "graph_in_degree",
+      "graph_out_degree",
+      "degree_asymmetry",
+      "weighted_in_degree",
+      "weighted_out_degree",
+      "in_repeat_ratio",
+      "out_repeat_ratio",
+      "pagerank",
+      "local_clustering",
+      "cycle_3plus_count",
+      "cycle_2_reciprocal_count",
+      "avg_neighbor_degree"
+    ],
+    "feature_matrix_sha256": "1350797479d62a138c7147032573c1bb797411d3235e2bc56bcc627758905f1b",
+    "train_duration_ms": 1517.95
+  },
+  "calibration": {
+    "method": "platt",
+    "fitted_on": "validation_split",
+    "probability_calibrated": true,
+    "val_ece": 0.0139,
+    "test_ece": 0.0138
+  },
+  "stacker_weights": {
+    "intercept": -2.906113,
+    "rf_coef": 3.088226,
+    "gnn_coef": 3.196457,
+    "method": "validation_logistic_regression"
+  },
+  "metrics": {
+    "validation": {
+      "roc_auc": 1.0,
+      "pr_auc": 1.0,
+      "ece": 0.0139
+    },
+    "test": {
+      "roc_auc": 0.9997,
+      "pr_auc": 0.9989,
+      "ece": 0.0138
+    }
+  },
+  "deployment": {
+    "status": "FEATURE_FLAGGED",
+    "feature_flag": "ENABLE_LIVE_GNN",
+    "validated_on_synthetic_only": true
+  }
+}
