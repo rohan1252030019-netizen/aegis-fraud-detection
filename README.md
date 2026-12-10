@@ -1,3 +1,7 @@
+<p align="left">
+  <img src="docs/assets/aegis-logo.png" alt="AEGIS Logo" width="280" />
+</p>
+
 # AEGIS (`v2.0.0`): Enterprise Multi-Layer Financial Fraud & Anti-Mule Intelligence Platform
 
 > **AEGIS (`v2.0.0`)**: *An Enterprise Multi-Layer Framework for Explainable Mule-Account and Coordinated Financial Fraud Detection Using Distributed Asynchronous Execution, Graph Correlation, Cryptographically Verifiable Audit Chains, and Scientifically Grounded Multi-Model Baselines.*

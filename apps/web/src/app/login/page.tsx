@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Loader2, ShieldCheck } from "lucide-react";
+import { AlertTriangle, Loader2 } from "lucide-react";
+import { AegisLogo } from "@/components/ui/AegisLogo";
 import { writeAuthSession } from "@/hooks/useAuth";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -65,12 +66,10 @@ export default function LoginPage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="w-full max-w-md rounded-2xl border border-border/70 bg-card p-8 shadow-xl">
-        <div className="mb-6 flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-primary/30 bg-primary/10 text-primary">
-            <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-          </div>
+        <div className="mb-6 space-y-3">
+          <AegisLogo variant="lockup" className="px-3 py-1.5" imgClassName="h-8" />
           <div>
-            <h1 className="text-lg font-bold text-foreground">AEGIS analyst sign-in</h1>
+            <h1 className="text-lg font-bold text-foreground">Analyst sign-in</h1>
             <p className="text-xs text-muted-foreground">
               Access is provisioned by your administrator. Self-registration is disabled.
             </p>

@@ -27,12 +27,20 @@ export const metadata: Metadata = {
   description:
     "Honest, fail-closed anti-money-laundering console: multi-rail ingestion, evidence fusion with human abstention, signed audit chain and model lifecycle governance.",
   applicationName: "AEGIS",
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/icon.png", type: "image/png", sizes: "256x256" },
+    ],
+    apple: [{ url: "/apple-icon.png", sizes: "180x180", type: "image/png" }],
+  },
   robots: { index: false, follow: false },
   openGraph: {
     title: "AEGIS — Multi-Layer AML & Mule Detection Console",
     description:
       "Explainable, fail-closed fraud investigation console. Risk indexes are disclosed as unvalidated unless a validated model is active.",
     type: "website",
+    images: [{ url: "/aegis-logo.png", width: 1334, height: 464, alt: "AEGIS" }],
   },
 };
 

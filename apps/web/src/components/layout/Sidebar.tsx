@@ -3,7 +3,8 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Activity, LogOut, Shield, X } from "lucide-react";
+import { Activity, LogOut, X } from "lucide-react";
+import { AegisLogo } from "@/components/ui/AegisLogo";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import {
@@ -72,18 +73,13 @@ export function Sidebar({ onCloseMobile }: SidebarProps) {
           onClick={onCloseMobile}
           className="group flex items-center gap-2.5"
         >
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-primary/20 bg-primary/10 text-primary transition-colors group-hover:border-primary/40">
-            <Shield className="h-4 w-4" aria-hidden="true" />
-          </div>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <span className="text-sm font-semibold tracking-tight text-foreground">AEGIS</span>
-              <span className="rounded border border-border/40 bg-muted/80 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                v{APP_VERSION}
-              </span>
-            </div>
-            <p className="mt-0.5 text-[11px] leading-none text-muted-foreground">
-              AML &amp; Mule Detection
+          <AegisLogo variant="lockup" className="px-2 py-1" imgClassName="h-6" />
+          <div className="min-w-0">
+            <span className="rounded border border-border/40 bg-muted/80 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+              v{APP_VERSION}
+            </span>
+            <p className="mt-0.5 truncate text-[10px] leading-none text-muted-foreground">
+              AML &amp; Mule
             </p>
           </div>
         </Link>

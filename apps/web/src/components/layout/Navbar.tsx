@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Clock, Menu, Search, ShieldAlert, ShieldCheck } from "lucide-react";
+import { AegisLogo } from "@/components/ui/AegisLogo";
 import { QuickFindDialog } from "@/components/ui/QuickFindDialog";
 import { isDemoMode } from "@/lib/api";
 import { navTitleForPath } from "@/lib/nav";
@@ -122,6 +123,7 @@ export function Navbar({ onOpenMobileMenu }: NavbarProps) {
           </button>
 
           <div className="flex min-w-0 items-center gap-2 text-xs font-medium">
+            <AegisLogo variant="mark" className="h-5 w-5 rounded" />
             <span className="hidden text-muted-foreground/80 sm:inline">AEGIS</span>
             <span className="hidden text-muted-foreground/40 sm:inline">/</span>
             <span className="truncate font-semibold text-foreground">{currentTitle}</span>

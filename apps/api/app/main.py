@@ -9,10 +9,12 @@ import logging
 import time
 import uuid
 
+from pathlib import Path
+
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 
 import app.models  # noqa: F401 - registers SQLAlchemy metadata
 from app.api.v1 import api_router
@@ -254,6 +256,13 @@ def create_app() -> FastAPI:
             "broker": broker_health,
             "model_registry": reg_health,
         }
+
+    @app.get("/favicon.ico", include_in_schema=False)
+    async def favicon():
+        icon_path = Path(__file__).resolve().parents[2] / "web" / "public" / "favicon.ico"
+        if icon_path.is_file():
+            return FileResponse(icon_path, media_type="image/x-icon")
+        return Response(status_code=204)
 
     @app.get("/metrics")
     async def prometheus_metrics():

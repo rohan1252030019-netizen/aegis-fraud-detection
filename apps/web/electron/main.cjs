@@ -66,6 +66,7 @@ async function createWindow() {
     height: 920,
     minWidth: 1100,
     minHeight: 700,
+    icon: path.join(__dirname, "icon.png"),
     show: false,
     webPreferences: {
       contextIsolation: true,

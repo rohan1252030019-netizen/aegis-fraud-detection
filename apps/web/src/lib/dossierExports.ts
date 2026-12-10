@@ -5,6 +5,7 @@
  * the export dialog. Nothing here invents data: every field is read from the
  * investigation payload and rendered as "not reported" when absent.
  */
+import { AEGIS_LOGO_DATA_URI } from "./logoDataUri";
 import { escapeHtml, sanitizeCsvCell } from "./sanitize";
 
 export interface DossierInput {
@@ -170,6 +171,9 @@ export function buildDossierHtml({ data, caseNumber }: DossierInput): string {
   <div class="container">
     <div class="header">
       <div>
+        <div style="display:inline-flex;background:#FAF9F6;padding:6px 10px;border-radius:8px;margin-bottom:10px;">
+          <img src="${AEGIS_LOGO_DATA_URI}" alt="AEGIS" style="height:28px;width:auto;display:block;" />
+        </div>
         <h1>AEGIS Anti-Money Laundering Dossier</h1>
         <p style="margin:0; color:#94a3b8; font-size:13px;">Suspicious Activity Report (SAR) • Evidence checked against ledger records</p>
         <p style="margin:6px 0 0 0; font-size:12px; color:#64748b;">Target Account: <strong style="color:#ffffff;">${escapeHtml(data.account_id)}</strong> | Case: ${escapeHtml(caseNumber || "CASE-001")}</p>
@@ -338,6 +342,9 @@ export function buildSarPrintHtml({ data, caseNumber }: DossierInput): string {
 <body>
   <div class="header">
     <div>
+      <div style="display:inline-flex;background:#FAF9F6;padding:4px 8px;border-radius:6px;border:1px solid #e5e7eb;margin-bottom:8px;">
+        <img src="${AEGIS_LOGO_DATA_URI}" alt="AEGIS" style="height:24px;width:auto;display:block;" />
+      </div>
       <div class="title">AEGIS ANTI-MONEY LAUNDERING (AML) DOSSIER</div>
       <div class="subtitle">Suspicious Activity Report (SAR) • Evidence Checked Against Ledger Records</div>
       <div style="margin-top: 6px; font-size: 11px;">
