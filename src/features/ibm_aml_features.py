@@ -58,12 +58,15 @@ def add_ibm_aml_tabular_features(df: pd.DataFrame) -> tuple[pd.DataFrame, list[s
     return out, num_cols, cat_cols
 
 
-def build_ibm_aml_account_graph(
+def build_ibm_aml_link_graph(
     train_df: pd.DataFrame,
     val_df: pd.DataFrame,
     test_df: pd.DataFrame,
+    x_train_edge: pd.DataFrame,
+    x_val_edge: pd.DataFrame,
+    x_test_edge: pd.DataFrame,
 ) -> dict[str, object]:
-    """Build account graph with train-only node statistics and disjoint temporal masks."""
+    """Build transductive past-only message-passing graphs for link-level GNN."""
     all_accts = pd.Index(
         pd.concat(
             [
@@ -85,9 +88,14 @@ def build_ibm_aml_account_graph(
         return np.vstack([src.astype(np.int64), dst.astype(np.int64)])
 
     edge_train = _encode_edges(train_df)
-    edge_all = np.hstack([edge_train, _encode_edges(val_df), _encode_edges(test_df)])
+    edge_val = _encode_edges(val_df)
+    edge_test = _encode_edges(test_df)
 
-    # Node features computed STRICTLY from train_df only (zero future leakage).
+    # Past-only message-passing graphs: train sees train; val sees train; test sees train+val.
+    val_graph_edges = edge_train
+    test_graph_edges = np.hstack([edge_train, edge_val])
+
+    # Node features computed STRICTLY from train_df only (zero future leakage), then z-scored.
     x = np.zeros((n_nodes, 8), dtype=np.float32)
     tr_src = edge_train[0]
     tr_dst = edge_train[1]
@@ -107,40 +115,22 @@ def build_ibm_aml_account_graph(
     x[:, 6] = np.log1p(np.abs(out_sum - in_sum))
     x[:, 7] = ((out_deg > 0) & (in_deg > 0)).astype(np.float32)
 
-    # Disjoint account masks by first appearance split, labels from respective split.
-    def _split_accts(df_part: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
-        s_idx = all_accts.get_indexer(df_part["from_account"].astype(str))
-        d_idx = all_accts.get_indexer(df_part["to_account"].astype(str))
-        present = np.zeros(n_nodes, dtype=bool)
-        present[s_idx] = True
-        present[d_idx] = True
-        pos = np.zeros(n_nodes, dtype=np.int64)
-        l_mask = df_part["is_laundering"].to_numpy(dtype=np.int64) == 1
-        if np.any(l_mask):
-            pos[s_idx[l_mask]] = 1
-            pos[d_idx[l_mask]] = 1
-        return present, pos
-
-    tr_present, tr_pos = _split_accts(train_df)
-    va_present, va_pos = _split_accts(val_df)
-    te_present, te_pos = _split_accts(test_df)
-
-    train_mask = tr_present
-    val_mask = va_present & ~train_mask
-    test_mask = te_present & ~train_mask & ~val_mask
-
-    node_labels = np.zeros(n_nodes, dtype=np.int64)
-    node_labels[train_mask] = tr_pos[train_mask]
-    node_labels[val_mask] = va_pos[val_mask]
-    node_labels[test_mask] = te_pos[test_mask]
+    mean = np.mean(x, axis=0, keepdims=True)
+    std = np.maximum(np.std(x, axis=0, keepdims=True), 1e-5)
+    x = ((x - mean) / std).astype(np.float32)
 
     return {
         "node_features": x,
-        "edge_index": edge_all,
-        "edge_index_train": edge_train,
-        "node_labels": node_labels,
-        "train_mask": train_mask,
-        "val_mask": val_mask,
-        "test_mask": test_mask,
-        "accounts": all_accts,
+        "train_graph_edges": edge_train,
+        "val_graph_edges": val_graph_edges,
+        "test_graph_edges": test_graph_edges,
+        "train_target_edges": edge_train,
+        "val_target_edges": edge_val,
+        "test_target_edges": edge_test,
+        "train_edge_attr": x_train_edge.to_numpy(dtype=np.float32, copy=False),
+        "val_edge_attr": x_val_edge.to_numpy(dtype=np.float32, copy=False),
+        "test_edge_attr": x_test_edge.to_numpy(dtype=np.float32, copy=False),
+        "train_labels": train_df["is_laundering"].to_numpy(dtype=np.int64),
+        "val_labels": val_df["is_laundering"].to_numpy(dtype=np.int64),
+        "test_labels": test_df["is_laundering"].to_numpy(dtype=np.int64),
     }

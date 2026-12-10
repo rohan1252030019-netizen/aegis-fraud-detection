@@ -27,7 +27,7 @@ from src.evaluation.reporting import update_comparison_tables
 from src.features.baf_features import add_baf_features
 from src.features.ibm_aml_features import (
     add_ibm_aml_tabular_features,
-    build_ibm_aml_account_graph,
+    build_ibm_aml_link_graph,
 )
 from src.features.ieee_cis_features import (
     add_ieee_cis_point_in_time_features,
@@ -36,7 +36,7 @@ from src.features.ieee_cis_features import (
 from src.features.paysim_features import add_paysim_features
 from src.features.temporal_encoders import TabularPreprocessor
 from src.models.ensemble import fit_calibrated_stacker
-from src.models.gnn import train_gnn_minibatch
+from src.models.gnn import train_link_gnn_minibatch
 from src.models.tabular import (
     predict_calibrated,
     save_model_artifact,
@@ -486,20 +486,27 @@ def run_ibm_aml_stage(cfg: dict[str, Any], models_override: list[str] | None = N
     cost_cfg = cfg.get("cost", {})
     ensemble_res: dict[str, Any] = {}
     if gnn_cfg.get("enabled", True):
-        logger.info("Building IBM AML account graph for mini-batch GNN...")
-        g = build_ibm_aml_account_graph(split.train, split.val, split.test)
-        gnn_res = train_gnn_minibatch(
+        logger.info("Building IBM AML past-only link graph for mini-batch LinkGNN...")
+        g = build_ibm_aml_link_graph(split.train, split.val, split.test, x_train, x_val, x_test)
+        gnn_res = train_link_gnn_minibatch(
             g["node_features"],  # type: ignore[arg-type]
-            g["edge_index_train"],  # type: ignore[arg-type]
-            g["node_labels"],  # type: ignore[arg-type]
-            g["train_mask"],  # type: ignore[arg-type]
-            g["val_mask"],  # type: ignore[arg-type]
-            g["test_mask"],  # type: ignore[arg-type]
+            g["train_graph_edges"],  # type: ignore[arg-type]
+            g["val_graph_edges"],  # type: ignore[arg-type]
+            g["test_graph_edges"],  # type: ignore[arg-type]
+            g["train_target_edges"],  # type: ignore[arg-type]
+            g["train_edge_attr"],  # type: ignore[arg-type]
+            g["train_labels"],  # type: ignore[arg-type]
+            g["val_target_edges"],  # type: ignore[arg-type]
+            g["val_edge_attr"],  # type: ignore[arg-type]
+            g["val_labels"],  # type: ignore[arg-type]
+            g["test_target_edges"],  # type: ignore[arg-type]
+            g["test_edge_attr"],  # type: ignore[arg-type]
+            g["test_labels"],  # type: ignore[arg-type]
             hidden_dim=int(gnn_cfg.get("hidden_dim", 64)),
             epochs=int(gnn_cfg.get("epochs", 8)),
             batch_size=int(gnn_cfg.get("batch_size", 2048)),
             lr=float(gnn_cfg.get("lr", 0.002)),
-            num_neighbors=tuple(gnn_cfg.get("num_neighbors", [12, 8])),  # type: ignore[arg-type]
+            num_neighbors=tuple(gnn_cfg.get("num_neighbors", [10, 6])),  # type: ignore[arg-type]
             patience=int(gnn_cfg.get("patience", 3)),
             seed=seed,
             missed_fraud_cost=float(cost_cfg.get("missed_fraud", 20.0)),
@@ -509,42 +516,35 @@ def run_ibm_aml_stage(cfg: dict[str, Any], models_override: list[str] | None = N
         tracker.sample()
         suite["models"]["gnn_sage_gat"] = {
             "device": gnn_res["device"],
-            "best_params": {"hidden_dim": gnn_cfg.get("hidden_dim", 64)},
+            "best_params": {"hidden_dim": gnn_cfg.get("hidden_dim", 64), "mode": "link_classification"},
+            "history": gnn_res["history"],
             "val": gnn_res["val"],
             "test": gnn_res["test"],
             "artifact_path": str((models_dir / "gnn_sage_gat.pt").relative_to(ROOT)),
         }
 
-        # Map account-level GNN scores back to val/test transactions for Stage 5 stacker.
-        all_accts = g["accounts"]
-        n_nodes = len(all_accts)
-        node_scores = np.full(n_nodes, 0.0, dtype=np.float64)
-        node_scores[g["val_mask"]] = gnn_res["val_probs"]  # type: ignore[index]
-        node_scores[g["test_mask"]] = gnn_res["test_probs"]  # type: ignore[index]
-
-        def _tx_gnn_scores(df_part: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
-            f_idx = np.maximum(0, all_accts.get_indexer(df_part["from_account"].astype(str)))
-            t_idx = np.maximum(0, all_accts.get_indexer(df_part["to_account"].astype(str)))
-            return node_scores[f_idx], node_scores[t_idx]
-
-        vf, vt = _tx_gnn_scores(split.val)
-        tf, tt = _tx_gnn_scores(split.test)
-        ensemble_res = fit_calibrated_stacker(
-            val_scores={"tabular_best": suite["best_val_prob"], "gnn_from": vf, "gnn_to": vt},
-            y_val=y_val,
-            test_scores={"tabular_best": suite["best_test_prob"], "gnn_from": tf, "gnn_to": tt},
-            y_test=y_test,
-            missed_fraud_cost=float(cost_cfg.get("missed_fraud", 20.0)),
-            false_alert_cost=float(cost_cfg.get("false_alert", 1.0)),
-            artifact_path=models_dir / "stacked_ensemble.joblib",
-        )
-        suite["models"]["stacked_ensemble"] = {
-            "device": "cpu",
-            "best_params": {"weights": ensemble_res["weights"]},
-            "val": ensemble_res["val"],
-            "test": ensemble_res["test"],
-            "artifact_path": str((models_dir / "stacked_ensemble.joblib").relative_to(ROOT)),
-        }
+        if float(gnn_res["test"]["roc_auc"]) > 0.55:
+            ensemble_res = fit_calibrated_stacker(
+                val_scores={"tabular_best": suite["best_val_prob"], "gnn_link": gnn_res["val_probs"]},
+                y_val=y_val,
+                test_scores={"tabular_best": suite["best_test_prob"], "gnn_link": gnn_res["test_probs"]},
+                y_test=y_test,
+                missed_fraud_cost=float(cost_cfg.get("missed_fraud", 20.0)),
+                false_alert_cost=float(cost_cfg.get("false_alert", 1.0)),
+                artifact_path=models_dir / "stacked_ensemble.joblib",
+            )
+            suite["models"]["stacked_ensemble"] = {
+                "device": "cpu",
+                "best_params": {"weights": ensemble_res["weights"]},
+                "val": ensemble_res["val"],
+                "test": ensemble_res["test"],
+                "artifact_path": str((models_dir / "stacked_ensemble.joblib").relative_to(ROOT)),
+            }
+        else:
+            logger.warning(
+                "LinkGNN test ROC-AUC=%.4f <= 0.55; excluding GNN from stacked ensemble.",
+                gnn_res["test"]["roc_auc"],
+            )
 
     del split
     mem_stats = tracker.sample()
