@@ -262,13 +262,15 @@ POST /score
 ```
 
 ### 4. Benchmark Summary (`reports/model_comparison.csv`)
-| Dataset | Best Model | Device | PR-AUC | ROC-AUC | Recall @ 1% FPR | Precision@1000 | F1 | ECE |
-| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| `baf` | `xgboost` | `cuda` | `0.1984` | `0.8954` | `0.2507` | `0.3070` | `0.2838` | `0.0032` |
-| `paysim` | `xgboost` | `cuda` | `0.4960` | `0.9722` | `0.7147` | `0.9390` | `0.4582` | `0.0022` |
-| `ieee_cis` | `xgboost` | `cuda` | `0.4939` | `0.8910` | `0.4252` | `0.8550` | `0.4216` | `0.0029` |
-| `ibm_aml` | `xgboost` | `cuda` | `0.4180` | `0.9816` | `0.5576` | `0.7230` | `0.3979` | `0.0053` |
-| `ibm_aml` | `stacked_ensemble` | `cpu` | `0.4027` | `0.9813` | `0.5178` | `0.7280` | `0.3979` | `0.0052` |
+*(Note: `PR-AUC` depends directly on `eval_prevalence` and is not comparable across datasets with different fraud rates.)*
+
+| Dataset | Best Model | Device | Eval Prevalence | PR-AUC | ROC-AUC | Recall @ 1% FPR | Precision@1000 | F1 | ECE |
+| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `baf` | `xgboost` | `cuda` | `0.014746` | `0.1984` | `0.8954` | `0.2507` | `0.3070` | `0.2838` | `0.0032` |
+| `paysim` | `lightgbm` | `cpu` | `0.004196` | `0.9953` | `0.9976` | `0.9953` | `1.0000` | `0.0084` | `0.0000` |
+| `ieee_cis` | `lightgbm` | `cpu` | `0.034804` | `0.5163` | `0.8977` | `0.4450` | `0.8630` | `0.4270` | `0.0039` |
+| `ibm_aml` | `lightgbm` | `cpu` | `0.002044` | `0.3836` | `0.9747` | `0.7159` | `0.5700` | `0.4425` | `0.0005` |
+| `ibm_aml` | `stacked_ensemble` | `cpu` | `0.002044` | `0.3504` | `0.9823` | `0.7306` | `0.4740` | `0.3939` | `0.0005` |
 
 See [`REPORT.md`](REPORT.md), [`MODEL_CARD.md`](MODEL_CARD.md), and [`LEAKAGE_NOTES.md`](LEAKAGE_NOTES.md) for full metrics, fairness slicing, pattern-level AML results, and leakage controls.
 
