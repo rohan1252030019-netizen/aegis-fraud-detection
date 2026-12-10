@@ -1,9 +1,9 @@
 """Unit tests for the Kaggle data download and streaming verification layer."""
 from __future__ import annotations
 
+import zipfile
 from pathlib import Path
 from types import SimpleNamespace
-import zipfile
 
 from scripts import download_data, verify_data
 

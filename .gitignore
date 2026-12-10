@@ -50,6 +50,7 @@ htmlcov/
 /mlruns/
 /mlartifacts/
 /models/
+/catboost_info/
 reports/*.png
 reports/*.pdf
 reports/*.html

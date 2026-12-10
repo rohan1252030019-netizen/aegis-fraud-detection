@@ -9,11 +9,11 @@ import lightgbm as lgb
 import numpy as np
 import optuna
 import pandas as pd
+import xgboost as xgb
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.isotonic import IsotonicRegression
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import average_precision_score
-import xgboost as xgb
 
 from src.utils.logging_utils import get_logger
 
@@ -191,7 +191,7 @@ def train_tabular_model(
                 }
                 try:
                     clf = _fit_xgb(p, device_used)
-                except Exception:
+                except (RuntimeError, ValueError):
                     clf = _fit_xgb(p, "cpu")
                 return float(average_precision_score(y_val, _predict_pos_proba(clf, x_val)))
 

@@ -1,17 +1,20 @@
 """Local MLflow experiment tracking helper."""
 from __future__ import annotations
 
+import os
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
+os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 import mlflow
 
 
 def setup_mlflow(tracking_dir: Path, experiment_name: str) -> None:
     tracking_dir.mkdir(parents=True, exist_ok=True)
-    mlflow.set_tracking_uri(tracking_dir.resolve().as_uri())
+    db_path = (tracking_dir / "mlflow.db").resolve()
+    mlflow.set_tracking_uri(f"sqlite:///{db_path.as_posix()}")
     mlflow.set_experiment(experiment_name)
 
 
