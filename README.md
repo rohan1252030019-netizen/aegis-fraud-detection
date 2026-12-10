@@ -193,6 +193,85 @@ AEGIS expects the four public fraud/AML benchmark datasets under `data/raw/` (gi
    python scripts/verify_data.py
    ```
 
+---
+
+## 🧠 Reproducible ML Pipeline (`src/`) & Inference Service
+
+### 1. Python 3.12 CUDA Environment Setup
+```powershell
+uv venv .venv --python 3.12
+uv pip install --python .venv\Scripts\python.exe --index-url https://download.pytorch.org/whl/cu126 torch
+uv pip install --python .venv\Scripts\python.exe -r requirements.txt
+```
+*(WSL2 fallback: only needed if native Windows PyG installation fails; keep the repo on native Linux ext4 `~/` rather than `/mnt/c/` if using WSL2.)*
+
+### 2. Running Stages on Windows Without `make`
+Use `scripts/run_all.ps1` or invoke `python -m src.train` directly from `.venv`:
+```powershell
+# Run individual stages
+.venv\Scripts\python.exe -m src.train --dataset baf --model all --config configs\baf.yaml
+.venv\Scripts\python.exe -m src.train --dataset paysim --model all --config configs\paysim.yaml
+.venv\Scripts\python.exe -m src.train --dataset ieee_cis --model all --config configs\ieee_cis.yaml
+.venv\Scripts\python.exe -m src.train --dataset ibm_aml --model all --config configs\ibm_aml.yaml
+
+# Or via PowerShell / Makefile targets (setup, download-data, verify-data, train-all, evaluate, test, serve)
+.\scripts\run_all.ps1 -Task test
+.\scripts\run_all.ps1 -Task train-all
+.\scripts\run_all.ps1 -Task serve
+```
+
+### 3. Inference API (`src/api/app.py`)
+```powershell
+.venv\Scripts\python.exe -m uvicorn src.api.app:app --host 127.0.0.1 --port 8080
+```
+Sample request & observed response (`models/baf/xgboost.joblib`):
+```json
+POST /score
+{
+  "record": {
+    "income": 0.8,
+    "name_email_similarity": 0.12,
+    "customer_age": 55,
+    "proposed_credit_limit": 1500.0,
+    "velocity_6h": 8000.0,
+    "velocity_24h": 12000.0,
+    "velocity_4w": 15000.0,
+    "payment_type": "AC",
+    "employment_status": "CA",
+    "housing_status": "BA",
+    "source": "INTERNET",
+    "device_os": "windows"
+  },
+  "top_k": 3
+}
+```
+```json
+{
+  "dataset": "baf",
+  "model_name": "xgboost",
+  "fraud_score": 0.158559,
+  "threshold": 0.112523,
+  "flagged": true,
+  "risk_band": "HIGH",
+  "top_reasons": [
+    {"feature": "housing_status__te", "value": 170.5435, "shap_impact": 0.58867},
+    {"feature": "name_email_similarity", "value": -0.7093, "shap_impact": 0.35813},
+    {"feature": "velocity_24h", "value": 3.7341, "shap_impact": -0.28571}
+  ]
+}
+```
+
+### 4. Benchmark Summary (`reports/model_comparison.csv`)
+| Dataset | Best Model | Device | PR-AUC | ROC-AUC | Recall @ 1% FPR | Precision@1000 | F1 | ECE |
+| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `baf` | `xgboost` | `cuda` | `0.1984` | `0.8954` | `0.2507` | `0.3070` | `0.2838` | `0.0032` |
+| `paysim` | `xgboost` | `cuda` | `0.4960` | `0.9722` | `0.7147` | `0.9390` | `0.4582` | `0.0022` |
+| `ieee_cis` | `xgboost` | `cuda` | `0.4939` | `0.8910` | `0.4252` | `0.8550` | `0.4216` | `0.0029` |
+| `ibm_aml` | `xgboost` | `cuda` | `0.4180` | `0.9816` | `0.5576` | `0.7230` | `0.3979` | `0.0053` |
+| `ibm_aml` | `stacked_ensemble` | `cpu` | `0.4027` | `0.9813` | `0.5178` | `0.7280` | `0.3979` | `0.0052` |
+
+See [`REPORT.md`](REPORT.md), [`MODEL_CARD.md`](MODEL_CARD.md), and [`LEAKAGE_NOTES.md`](LEAKAGE_NOTES.md) for full metrics, fairness slicing, pattern-level AML results, and leakage controls.
+
 ### 2. Distributed Enterprise Production (PostgreSQL + Redis + Celery)
 
 ```bash

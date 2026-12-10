@@ -1,0 +1,29 @@
+name: AEGIS ML Pipeline CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "configs/**"
+      - "tests/test_stage*.py"
+      - "tests/test_data_download_and_verify.py"
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint-and-ml-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install CPU ML & Test Dependencies
+        run: |
+          pip install --index-url https://download.pytorch.org/whl/cpu torch
+          pip install torch-geometric lightgbm xgboost catboost optuna mlflow shap pandera pyarrow scikit-learn pandas numpy networkx fastapi httpx pydantic pyyaml matplotlib psutil pytest ruff joblib
+      - name: Lint src and ML tests
+        run: ruff check --ignore S110 src tests/test_stage*.py tests/test_data_download_and_verify.py
+      - name: Run synthetic unit and API smoke tests
+        run: pytest tests/test_stage*.py tests/test_data_download_and_verify.py -v --tb=short
