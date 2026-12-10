@@ -408,28 +408,15 @@ def run_ibm_aml_stage(cfg: dict[str, Any], models_override: list[str] | None = N
     reports_dir = ROOT / cfg.get("reports_dir", "reports")
     split_cfg = cfg["split"]
 
-    df_full = load_ibm_aml_small(raw_dir=raw_dir, cache_dir=cache_dir)
+    variants = tuple(cfg.get("variants", ["HI-Small"]))
+    df_work = load_ibm_aml_small(raw_dir=raw_dir, cache_dir=cache_dir, variants=variants)
     max_rows = int(cfg.get("max_rows_for_tabular", 0))
-    subsampled_note = "full_12m"
-    if max_rows > 0 and len(df_full) > max_rows:
-        # Preserve 100% of laundering rows + uniform time-strided negative rows across full timeline.
-        pos_mask = df_full["is_laundering"].to_numpy() == 1
-        pos_df = df_full[pos_mask]
-        neg_df = df_full[~pos_mask]
-        keep_neg = max(1, max_rows - len(pos_df))
-        step = max(1, len(neg_df) // keep_neg)
-        neg_sub = neg_df.iloc[::step].iloc[:keep_neg]
-        df_work = (
-            pd.concat([pos_df, neg_sub], ignore_index=True)
-            .sort_values("timestamp_sec", kind="mergesort")
-            .reset_index(drop=True)
-        )
-        subsampled_note = f"time_strided_neg_all_pos_{len(df_work)}_of_{len(df_full)}"
-        logger.info("IBM AML time-stratified subsample: %d rows (%d positives)", len(df_work), len(pos_df))
-    else:
-        df_work = df_full
-    del df_full
-    release_memory()
+    sampling_note = f"full_{'+'.join(variants)}_{len(df_work)}_rows_natural_prevalence"
+    if max_rows > 0 and len(df_work) > max_rows:
+        # Contiguous chronological tail window (never strided or random row sampling).
+        df_work = df_work.iloc[-max_rows:].reset_index(drop=True)
+        sampling_note = f"contiguous_recent_window_{len(df_work)}_rows"
+        logger.info("IBM AML contiguous window: %d rows", len(df_work))
 
     feat_df, num_cols, cat_cols = add_ibm_aml_tabular_features(df_work)
     del df_work
@@ -550,7 +537,7 @@ def run_ibm_aml_stage(cfg: dict[str, Any], models_override: list[str] | None = N
     mem_stats = tracker.sample()
     payload = {
         "dataset": "ibm_aml",
-        "sampling_policy": subsampled_note,
+        "sampling_policy": sampling_note,
         "best_model": suite["best_model"],
         "models": suite["models"],
         "pattern_breakdown": pattern_breakdown,

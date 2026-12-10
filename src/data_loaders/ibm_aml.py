@@ -60,11 +60,13 @@ def load_ibm_aml_small(
     raw_dir: Path = Path("data/raw/ibm_aml"),
     cache_dir: Path | None = Path("cache/ibm_aml"),
     *,
+    variants: tuple[str, ...] = ("HI-Small", "LI-Small"),
     max_rows: int | None = None,
     validate: bool = True,
 ) -> pd.DataFrame:
-    """Load HI-Small and LI-Small transactions + pattern labels (never Medium/Large)."""
-    cache_path = cache_dir / "ibm_aml_small.parquet" if cache_dir is not None else None
+    """Load IBM AML Small transactions + pattern labels (never Medium/Large)."""
+    cache_key = "_".join(v.lower().replace("-", "_") for v in variants)
+    cache_path = cache_dir / f"ibm_aml_{cache_key}.parquet" if cache_dir is not None else None
     if cache_path is not None and cache_path.is_file():
         df = pd.read_parquet(cache_path)
         if max_rows and len(df) > max_rows:
@@ -72,7 +74,7 @@ def load_ibm_aml_small(
         return validate_dataframe(df, IBM_AML_SCHEMA) if validate else df
 
     frames: list[pd.DataFrame] = []
-    for prefix in ("HI-Small", "LI-Small"):
+    for prefix in variants:
         trans_path = raw_dir / f"{prefix}_Trans.csv"
         pat_path = raw_dir / f"{prefix}_Patterns.txt"
         if not trans_path.is_file():

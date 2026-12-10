@@ -15,9 +15,10 @@ cost:
   missed_fraud: 20.0
   false_alert: 1.0
 
-# Time-stratified row cap for 16GB RAM / 6GB VRAM laptop execution if needed (0 = full 12M rows)
-max_rows_for_tabular: 2500000
-max_edges_for_gnn: 2500000
+# Use full HI-Small (~5.08M rows, natural prevalence, continuous timeline; never strided negatives)
+variants:
+  - HI-Small
+max_rows_for_tabular: 0
 
 models:
   - logistic_regression

@@ -21,6 +21,7 @@ def update_comparison_tables(reports_dir: Path) -> pd.DataFrame:
                     "dataset": dataset,
                     "model": model_name,
                     "device": res.get("device", "cpu"),
+                    "eval_prevalence": round(float(test_m.get("positive_rate", 0.0)), 6),
                     "pr_auc": round(float(test_m.get("pr_auc", 0.0)), 4),
                     "roc_auc": round(float(test_m.get("roc_auc", 0.0)), 4),
                     "recall_at_1pct_fpr": round(float(test_m.get("recall_at_1pct_fpr", 0.0)), 4),
