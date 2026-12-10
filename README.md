@@ -18,6 +18,59 @@ The platform provides dual-mode flexibility:
 
 Every public claim, detector capability, and operational limitation is tracked with mathematical evidence in [`docs/CLAIMS_REGISTER.md`](docs/CLAIMS_REGISTER.md) and [`docs/KNOWN_LIMITATIONS.md`](docs/KNOWN_LIMITATIONS.md).
 
+> **Research Prototype Disclaimer:** The live ML models (`baf`, `ieee_cis`, `paysim`, `ibm_aml`) are trained on public and synthetic benchmark datasets and have **not** been validated on real production customer or UPI/NEFT rails. PaySim and IBM AML are synthetic benchmarks; PaySim scores are inflated by a simulator artifact (`full_drain_flag`) and must not be interpreted as real-world accuracy.
+
+---
+
+## ⚡ Live ML Scoring Integration (`src/api` + `apps/api` + `apps/web`)
+
+```mermaid
+flowchart LR
+  Web["Next.js Console<br/>apps/web :3000"] -->|HTTP + JWT| Gateway["FastAPI Gateway<br/>apps/api :8000<br/>/api/v1/ml/*"]
+  Gateway -->|httpx + retries + rate limit| ML["Standalone ML Service<br/>src/api :8080<br/>/score, /clusters, /health"]
+  Gateway -->|Persist MlScoredEvent| DB[(SQLite / Postgres)]
+  Gateway -->|Read metrics| CSV["reports/model_comparison.csv"]
+  ML -->|SHAP + Champion Models| Models["models/"]
+  ML -->|Cached Graphs| Cache["cache/"]
+```
+
+### Quick Start (Windows PowerShell)
+
+One-command launcher (starts ML service `:8080`, FastAPI gateway `:8000`, and Next.js `:3000`):
+
+```powershell
+.\scripts\dev.ps1
+```
+
+Or start each service manually in separate terminals:
+
+```powershell
+# Terminal 1 — Standalone ML Inference Service (port 8080)
+.\.venv\Scripts\python.exe -m uvicorn src.api.app:app --host 127.0.0.1 --port 8080
+
+# Terminal 2 — Gateway API (port 8000)
+cd apps\api
+python -m alembic upgrade head
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+
+# Terminal 3 — Web Console (port 3000)
+cd apps\web
+npm run dev -- --port 3000
+```
+
+### Key Environment Variables (`.env.example`)
+
+- `ML_SERVICE_URL=http://127.0.0.1:8080`
+- `ML_SERVICE_TIMEOUT_SECONDS=10.0`
+- `ML_SCORE_RATE_LIMIT_PER_MINUTE=60`
+
+### Console Views & Screenshot Placeholders
+
+- **Live ML Scoring (`/live-scoring`)**: Scenario presets (`baf`, `ieee_cis`, `paysim` realtime, `ibm_aml`), score/risk-band card, ranked SHAP feature drivers, and offline banner. *(Screenshot placeholder: `docs/assets/screenshot-live-scoring.png`)*
+- **Security Alerts (`/alerts`)**: Persisted ML scored alerts table with dataset/band/date filters, sorting, pagination, and SHAP inspection modal. *(Screenshot placeholder: `docs/assets/screenshot-ml-alerts.png`)*
+- **Graph Network (`/graph`)**: D3 force-directed visualization of flagged mule/shared-attribute clusters from `/api/v1/ml/clusters`. *(Screenshot placeholder: `docs/assets/screenshot-mule-clusters.png`)*
+- **Model Intelligence (`/models`)**: Cross-dataset benchmark table (`reports/model_comparison.csv`), BAF age-group FPR disparity (`5.16%` vs `1.46%`), and PaySim `full_drain_flag` limitation banner. *(Screenshot placeholder: `docs/assets/screenshot-model-benchmarks.png`)*
+
 ---
 
 ## 🏛️ System Architecture

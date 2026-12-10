@@ -36,6 +36,20 @@ services:
     networks:
       - aegis_network
 
+  ml-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.inference
+    container_name: aegis_ml_service
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./models:/app/models:ro
+      - ./cache:/app/cache:ro
+    networks:
+      - aegis_network
+
   migrate:
     build:
       context: .
@@ -77,6 +91,7 @@ services:
       ALLOWED_ORIGIN_REGEX: ${ALLOWED_ORIGIN_REGEX:-}
       AUDIT_ANCHOR_PATH: /app/audit_anchors
       UPLOAD_DIR: /app/uploads
+      ML_SERVICE_URL: ${ML_SERVICE_URL:-http://ml-service:8080}
     volumes:
       - audit_anchors:/app/audit_anchors
       - uploads_data:/app/uploads
@@ -85,7 +100,21 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      migrate:
+      ml-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.inference
+    container_name: aegis_ml_service
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./models:/app/models:ro
+      - ./cache:/app/cache:ro
+    networks:
+      - aegis_network
+
+  migrate:
         condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8000/health/ready"]
@@ -113,6 +142,7 @@ services:
       SECRET_KEY: ${SECRET_KEY:?Set a unique SECRET_KEY (32+ chars) before starting AEGIS}
       AUDIT_ANCHOR_PATH: /app/audit_anchors
       UPLOAD_DIR: /app/uploads
+      ML_SERVICE_URL: ${ML_SERVICE_URL:-http://ml-service:8080}
     volumes:
       - audit_anchors:/app/audit_anchors
       - uploads_data:/app/uploads
@@ -121,7 +151,21 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      migrate:
+      ml-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.inference
+    container_name: aegis_ml_service
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./models:/app/models:ro
+      - ./cache:/app/cache:ro
+    networks:
+      - aegis_network
+
+  migrate:
         condition: service_completed_successfully
     healthcheck:
       test: ["CMD-SHELL", "celery -A app.worker.celery_app inspect ping -d celery@$$(hostname) --timeout=5 | grep -q pong"]
@@ -150,7 +194,21 @@ services:
     depends_on:
       redis:
         condition: service_healthy
-      migrate:
+      ml-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.inference
+    container_name: aegis_ml_service
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./models:/app/models:ro
+      - ./cache:/app/cache:ro
+    networks:
+      - aegis_network
+
+  migrate:
         condition: service_completed_successfully
     healthcheck:
       test:
