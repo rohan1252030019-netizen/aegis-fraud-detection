@@ -7,6 +7,7 @@ from app.models.audit_log import AuditCheckpoint, AuditEvent
 from app.models.job import InvestigationJobRecord, JobOutbox
 from app.models.mlops import ModelLifecycleRecord
 from app.models.threat_memory import ThreatPatternRecordModel
+from app.models.ml_scored_event import MlScoredEvent
 from app.models.token import RevokedToken
 from app.models.xrpl import XrplAccountCursor
 
@@ -25,6 +26,7 @@ __all__ = [
     "JobOutbox",
     "ModelLifecycleRecord",
     "ThreatPatternRecordModel",
+    "MlScoredEvent",
     "RevokedToken",
     "XrplAccountCursor",
 ]

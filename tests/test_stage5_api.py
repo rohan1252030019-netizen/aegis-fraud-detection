@@ -67,3 +67,25 @@ def test_calibrated_ensemble_and_api_smoke(tmp_path: Path):
         assert 0.0 <= body["fraud_score"] <= 1.0
         assert body["risk_band"] in {"LOW", "MEDIUM", "HIGH", "CRITICAL"}
         assert len(body["top_reasons"]) == 3
+        assert "model_version" in body
+
+        s_ds = client.post(
+            "/score",
+            json={"record": {"amt": 250.0, "vel": 12.0, "cat": "A"}, "dataset": "synthetic", "top_k": 2},
+        )
+        assert s_ds.status_code == 200
+        assert s_ds.json()["dataset"] == "synthetic"
+
+        s_bad = client.post(
+            "/score",
+            json={"record": {"amt": 250.0}, "dataset": "nonexistent_dataset"},
+        )
+        assert s_bad.status_code in {400, 404}
+
+        c = client.get("/clusters?limit=2")
+        assert c.status_code == 200
+        c_body = c.json()
+        assert "clusters" in c_body
+        assert isinstance(c_body["clusters"], list)
+        assert len(c_body["clusters"]) <= 2
+        assert c_body.get("source") == "cached_parquet_graphs"

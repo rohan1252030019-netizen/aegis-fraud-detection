@@ -94,6 +94,11 @@ class Settings(BaseSettings):
     LOG_FORMAT: str = "json"
     MAX_REQUEST_BODY_BYTES: int = 270_000_000
 
+    # External ML Inference Service (src/api on port 8080)
+    ML_SERVICE_URL: str = "http://127.0.0.1:8080"
+    ML_SERVICE_TIMEOUT_SECONDS: float = 10.0
+    ML_SCORE_RATE_LIMIT_PER_MINUTE: int = 60
+
     SECRET_KEY: str = DEFAULT_SECRET_KEY
     ALGORITHM: str = "HS256"
     JWT_ISSUER: str = "aegis"

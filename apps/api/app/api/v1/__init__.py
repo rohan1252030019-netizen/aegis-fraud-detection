@@ -6,6 +6,7 @@ from app.api.v1 import (
     analytics_graph,
     audit,
     cases,
+    ml_live,
     system_health,
     xrpl,
 )
@@ -19,3 +20,4 @@ api_router.include_router(cases.router, tags=["Case Management & Investigation"]
 api_router.include_router(audit.router, tags=["Audit Trail"])
 api_router.include_router(system_health.router, tags=["System Health & Model Registry"])
 api_router.include_router(xrpl.router, prefix="/xrpl", tags=["XRPL Connector"])
+api_router.include_router(ml_live.router, prefix="/ml", tags=["Live ML Scoring"])
