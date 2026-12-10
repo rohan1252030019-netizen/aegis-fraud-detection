@@ -1,0 +1,30 @@
+dataset: ieee_cis
+raw_dir: data/raw/ieee_cis
+cache_dir: cache/ieee_cis
+mlflow_dir: mlruns
+models_dir: models/ieee_cis
+reports_dir: reports
+seed: 42
+
+split:
+  time_col: TransactionDT
+  train_frac: 0.70
+  val_frac: 0.15
+
+cost:
+  missed_fraud: 12.0
+  false_alert: 1.0
+
+models:
+  - logistic_regression
+  - lightgbm
+  - xgboost
+  - catboost
+
+optuna:
+  trials: 4
+  timeout_sec: 90
+
+imbalance_strategy: class_weight
+precision_k: 1000
+shap_sample_rows: 1500

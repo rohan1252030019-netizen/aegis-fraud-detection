@@ -1,0 +1,535 @@
+{
+  "dataset": "ieee_cis",
+  "best_model": "xgboost",
+  "models": {
+    "logistic_regression": {
+      "device": "cpu",
+      "best_params": {},
+      "val": {
+        "n_samples": 88581,
+        "n_positives": 3042,
+        "positive_rate": 0.03434145019812375,
+        "pr_auc": 0.17239705833222238,
+        "roc_auc": 0.7810930200825228,
+        "recall_at_1pct_fpr": 0.1301775147928994,
+        "precision_at_1000": 0.348,
+        "threshold": 0.08292079207920793,
+        "f1": 0.2361642014292837,
+        "precision": 0.15802935943060498,
+        "recall": 0.46712689020381326,
+        "brier": 0.03043347401201995,
+        "ece": 2.85135342909002e-19,
+        "confusion_matrix": {
+          "tn": 77968,
+          "fp": 7571,
+          "fn": 1621,
+          "tp": 1421
+        },
+        "calibration_curve": {
+          "prob_true": [
+            0.02213,
+            0.13032,
+            0.22636,
+            0.32427,
+            0.47368,
+            0.55172,
+            0.65714,
+            0.72727
+          ],
+          "prob_pred": [
+            0.02213,
+            0.13032,
+            0.22636,
+            0.32427,
+            0.47368,
+            0.55172,
+            0.65714,
+            0.72727
+          ]
+        }
+      },
+      "val_expected_cost": 27023.0,
+      "test": {
+        "n_samples": 88581,
+        "n_positives": 3083,
+        "positive_rate": 0.03480430340592226,
+        "pr_auc": 0.12231053648279673,
+        "roc_auc": 0.774664923790415,
+        "recall_at_1pct_fpr": 0.029516704508595525,
+        "precision_at_1000": 0.144,
+        "threshold": 0.08292079207920793,
+        "f1": 0.2193981887233421,
+        "precision": 0.1415779055518899,
+        "recall": 0.4871878040869283,
+        "brier": 0.034271407788064735,
+        "ece": 0.005323195204209141,
+        "confusion_matrix": {
+          "tn": 76391,
+          "fp": 9107,
+          "fn": 1581,
+          "tp": 1502
+        },
+        "calibration_curve": {
+          "prob_true": [
+            0.02222,
+            0.12164,
+            0.22462,
+            0.28532,
+            0.15385,
+            0.22222,
+            0.1811,
+            0.00239
+          ],
+          "prob_pred": [
+            0.02212,
+            0.1305,
+            0.22767,
+            0.32344,
+            0.47368,
+            0.55172,
+            0.66929,
+            0.72706
+          ]
+        }
+      },
+      "artifact_path": "models\\ieee_cis\\logistic_regression.joblib"
+    },
+    "lightgbm": {
+      "device": "cpu",
+      "best_params": {
+        "n_estimators": 444,
+        "learning_rate": 0.03370158413473581,
+        "num_leaves": 90,
+        "subsample": 0.6918481581956125,
+        "colsample_bytree": 0.7376433945605655,
+        "min_child_samples": 49
+      },
+      "val": {
+        "n_samples": 88581,
+        "n_positives": 3042,
+        "positive_rate": 0.03434145019812375,
+        "pr_auc": 0.33178451720743063,
+        "roc_auc": 0.8632995196742097,
+        "recall_at_1pct_fpr": 0.3126232741617357,
+        "precision_at_1000": 0.667,
+        "threshold": 0.08287825248955993,
+        "f1": 0.29807166835818566,
+        "precision": 0.19545408006552678,
+        "recall": 0.6275476660092044,
+        "brier": 0.026208708903549052,
+        "ece": 2.0445144093200422e-18,
+        "confusion_matrix": {
+          "tn": 77681,
+          "fp": 7858,
+          "fn": 1133,
+          "tp": 1909
+        },
+        "calibration_curve": {
+          "prob_true": [
+            0.01698,
+            0.1319,
+            0.21567,
+            0.3528,
+            0.55665,
+            0.68177
+          ],
+          "prob_pred": [
+            0.01698,
+            0.1319,
+            0.21567,
+            0.3528,
+            0.55665,
+            0.68177
+          ]
+        }
+      },
+      "val_expected_cost": 21454.0,
+      "test": {
+        "n_samples": 88581,
+        "n_positives": 3083,
+        "positive_rate": 0.03480430340592226,
+        "pr_auc": 0.2764911985244216,
+        "roc_auc": 0.8467868495511675,
+        "recall_at_1pct_fpr": 0.2928965293545248,
+        "precision_at_1000": 0.531,
+        "threshold": 0.08287825248955993,
+        "f1": 0.25910134470318136,
+        "precision": 0.1623910541029436,
+        "recall": 0.6406097956535842,
+        "brier": 0.028811159472851924,
+        "ece": 0.008489930188082495,
+        "confusion_matrix": {
+          "tn": 75311,
+          "fp": 10187,
+          "fn": 1108,
+          "tp": 1975
+        },
+        "calibration_curve": {
+          "prob_true": [
+            0.01678,
+            0.09552,
+            0.20655,
+            0.11552,
+            0.47964,
+            0.53924
+          ],
+          "prob_pred": [
+            0.01716,
+            0.13049,
+            0.21504,
+            0.34488,
+            0.55856,
+            0.68258
+          ]
+        }
+      },
+      "artifact_path": "models\\ieee_cis\\lightgbm.joblib"
+    },
+    "xgboost": {
+      "device": "cuda",
+      "best_params": {
+        "n_estimators": 418,
+        "learning_rate": 0.10985745201142037,
+        "max_depth": 8,
+        "subsample": 0.829597545259111,
+        "colsample_bytree": 0.696805592132731,
+        "reg_lambda": 0.7978542347074177
+      },
+      "val": {
+        "n_samples": 88581,
+        "n_positives": 3042,
+        "positive_rate": 0.03434145019812375,
+        "pr_auc": 0.5648955388316662,
+        "roc_auc": 0.9141073110443357,
+        "recall_at_1pct_fpr": 0.4838921761998685,
+        "precision_at_1000": 0.905,
+        "threshold": 0.09395973154362416,
+        "f1": 0.45999299147295875,
+        "precision": 0.35676753034970105,
+        "recall": 0.6472715318869166,
+        "brier": 0.02042211352875343,
+        "ece": 9.017796888924262e-19,
+        "confusion_matrix": {
+          "tn": 81989,
+          "fp": 3550,
+          "fn": 1073,
+          "tp": 1969
+        },
+        "calibration_curve": {
+          "prob_true": [
+            0.01323,
+            0.13735,
+            0.23816,
+            0.34469,
+            0.52,
+            0.63111,
+            0.7449,
+            0.82143,
+            0.93227
+          ],
+          "prob_pred": [
+            0.01323,
+            0.13735,
+            0.23816,
+            0.34469,
+            0.52,
+            0.63111,
+            0.7449,
+            0.82143,
+            0.93227
+          ]
+        }
+      },
+      "val_expected_cost": 16426.0,
+      "test": {
+        "n_samples": 88581,
+        "n_positives": 3083,
+        "positive_rate": 0.03480430340592226,
+        "pr_auc": 0.4938594911251086,
+        "roc_auc": 0.8909654194679233,
+        "recall_at_1pct_fpr": 0.4252351605578982,
+        "precision_at_1000": 0.855,
+        "threshold": 0.09395973154362416,
+        "f1": 0.4215786484951732,
+        "precision": 0.32436211114994756,
+        "recall": 0.602011028219267,
+        "brier": 0.02287351032186743,
+        "ece": 0.002941348168830298,
+        "confusion_matrix": {
+          "tn": 81632,
+          "fp": 3866,
+          "fn": 1227,
+          "tp": 1856
+        },
+        "calibration_curve": {
+          "prob_true": [
+            0.01507,
+            0.14302,
+            0.23143,
+            0.31746,
+            0.4382,
+            0.56931,
+            0.71605,
+            0.80695,
+            0.88389
+          ],
+          "prob_pred": [
+            0.0132,
+            0.13717,
+            0.23873,
+            0.34316,
+            0.52102,
+            0.62833,
+            0.74277,
+            0.82154,
+            0.92908
+          ]
+        }
+      },
+      "artifact_path": "models\\ieee_cis\\xgboost.joblib"
+    },
+    "catboost": {
+      "device": "gpu",
+      "best_params": {},
+      "val": {
+        "n_samples": 88581,
+        "n_positives": 3042,
+        "positive_rate": 0.03434145019812375,
+        "pr_auc": 0.5047812881724857,
+        "roc_auc": 0.9137877148885624,
+        "recall_at_1pct_fpr": 0.40401051939513477,
+        "precision_at_1000": 0.837,
+        "threshold": 0.08830744071954215,
+        "f1": 0.4019346560063172,
+        "precision": 0.28720552969389196,
+        "recall": 0.6692965154503616,
+        "brier": 0.022297010302024543,
+        "ece": 2.5405245717650424e-18,
+        "confusion_matrix": {
+          "tn": 80486,
+          "fp": 5053,
+          "fn": 1006,
+          "tp": 2036
+        },
+        "calibration_curve": {
+          "prob_true": [
+            0.01347,
+            0.12288,
+            0.21429,
+            0.34671,
+            0.45213,
+            0.52941,
+            0.66667,
+            0.73196,
+            0.88281,
+            0.92692
+          ],
+          "prob_pred": [
+            0.01347,
+            0.12288,
+            0.21429,
+            0.34671,
+            0.45213,
+            0.52941,
+            0.66667,
+            0.73196,
+            0.88281,
+            0.92692
+          ]
+        }
+      },
+      "val_expected_cost": 17125.0,
+      "test": {
+        "n_samples": 88581,
+        "n_positives": 3083,
+        "positive_rate": 0.03480430340592226,
+        "pr_auc": 0.4671244690382029,
+        "roc_auc": 0.9017463515942129,
+        "recall_at_1pct_fpr": 0.38469023678235487,
+        "precision_at_1000": 0.805,
+        "threshold": 0.08830744071954215,
+        "f1": 0.38417752050168835,
+        "precision": 0.27341389728096677,
+        "recall": 0.6457995458968537,
+        "brier": 0.02373765811502582,
+        "ece": 0.0026717459530455627,
+        "confusion_matrix": {
+          "tn": 80207,
+          "fp": 5291,
+          "fn": 1092,
+          "tp": 1991
+        },
+        "calibration_curve": {
+          "prob_true": [
+            0.0145,
+            0.13398,
+            0.20502,
+            0.27931,
+            0.38155,
+            0.4928,
+            0.52632,
+            0.72778,
+            0.87692,
+            0.89011
+          ],
+          "prob_pred": [
+            0.0133,
+            0.12368,
+            0.21528,
+            0.34724,
+            0.45175,
+            0.52986,
+            0.66456,
+            0.72972,
+            0.88034,
+            0.92904
+          ]
+        }
+      },
+      "artifact_path": "models\\ieee_cis\\catboost.joblib"
+    }
+  },
+  "shap_top_features": [
+    {
+      "feature": "device_prior_tx_count",
+      "mean_abs_shap": 0.505644
+    },
+    {
+      "feature": "C13",
+      "mean_abs_shap": 0.37584
+    },
+    {
+      "feature": "TransactionAmt",
+      "mean_abs_shap": 0.27671
+    },
+    {
+      "feature": "card1",
+      "mean_abs_shap": 0.2372
+    },
+    {
+      "feature": "graph_card_pagerank",
+      "mean_abs_shap": 0.215142
+    },
+    {
+      "feature": "C14",
+      "mean_abs_shap": 0.212199
+    },
+    {
+      "feature": "V258",
+      "mean_abs_shap": 0.203793
+    },
+    {
+      "feature": "C1",
+      "mean_abs_shap": 0.200109
+    },
+    {
+      "feature": "card2",
+      "mean_abs_shap": 0.184165
+    },
+    {
+      "feature": "graph_addr_degree",
+      "mean_abs_shap": 0.170765
+    },
+    {
+      "feature": "D1",
+      "mean_abs_shap": 0.163091
+    },
+    {
+      "feature": "V70",
+      "mean_abs_shap": 0.154319
+    },
+    {
+      "feature": "addr1",
+      "mean_abs_shap": 0.151436
+    },
+    {
+      "feature": "card_prior_tx_count",
+      "mean_abs_shap": 0.150208
+    },
+    {
+      "feature": "tx_hour_of_day",
+      "mean_abs_shap": 0.146676
+    }
+  ],
+  "drift_top_features": [
+    {
+      "feature": "dist2",
+      "psi": 0.0622,
+      "ks_stat": 0.0582,
+      "ks_pvalue": 0.0,
+      "severity": "STABLE"
+    },
+    {
+      "feature": "graph_device_degree",
+      "psi": 0.0192,
+      "ks_stat": 0.0633,
+      "ks_pvalue": 0.0,
+      "severity": "STABLE"
+    },
+    {
+      "feature": "C2",
+      "psi": 0.0162,
+      "ks_stat": 0.0576,
+      "ks_pvalue": 0.0,
+      "severity": "STABLE"
+    },
+    {
+      "feature": "C1",
+      "psi": 0.013,
+      "ks_stat": 0.0502,
+      "ks_pvalue": 0.0,
+      "severity": "STABLE"
+    },
+    {
+      "feature": "card5",
+      "psi": 0.012,
+      "ks_stat": 0.0276,
+      "ks_pvalue": 0.0,
+      "severity": "STABLE"
+    },
+    {
+      "feature": "C4",
+      "psi": 0.0104,
+      "ks_stat": 0.0429,
+      "ks_pvalue": 0.0,
+      "severity": "STABLE"
+    },
+    {
+      "feature": "card2",
+      "psi": 0.0078,
+      "ks_stat": 0.0233,
+      "ks_pvalue": 0.0,
+      "severity": "STABLE"
+    },
+    {
+      "feature": "graph_card_degree",
+      "psi": 0.0055,
+      "ks_stat": 0.0215,
+      "ks_pvalue": 0.0,
+      "severity": "STABLE"
+    },
+    {
+      "feature": "graph_card_betweenness",
+      "psi": 0.0053,
+      "ks_stat": 0.02,
+      "ks_pvalue": 0.0,
+      "severity": "STABLE"
+    },
+    {
+      "feature": "addr2",
+      "psi": 0.0049,
+      "ks_stat": 0.0051,
+      "ks_pvalue": 0.227969,
+      "severity": "STABLE"
+    }
+  ],
+  "resources": {
+    "peak_rss_gb": 2.022,
+    "peak_vram_gb": 0.0,
+    "cuda_available": true,
+    "device_name": "NVIDIA GeForce RTX 4050 Laptop GPU",
+    "free_disk_gb": 65.77,
+    "cache_gb": 0.497,
+    "models_gb": 0.004
+  }
+}
