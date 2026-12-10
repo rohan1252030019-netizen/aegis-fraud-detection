@@ -20,9 +20,9 @@
 | `baf` | `xgboost` | `cuda` | `0.014746` | **0.1984** | 0.8954 | **0.2507** | **0.3070** | **0.2838** | 0.0032 | 0.1125 |
 | `baf` | `lightgbm` | `cpu` | `0.014746` | 0.1981 | **0.8958** | 0.2080 | **0.3070** | 0.2801 | **0.0031** | 0.0955 |
 | `baf` | `logistic_regression` | `cpu` | `0.014746` | 0.1715 | 0.8844 | 0.2129 | 0.2770 | 0.2510 | 0.0042 | 0.1071 |
-| `paysim` | `lightgbm` | `cpu` | `0.004196` | **0.9953** | **0.9976** | **0.9953** | **1.0000** | 0.0084 | 0.0000 | 0.0000 |
-| `paysim` | `xgboost` | `cuda` | `0.004196` | 0.9938 | 0.9969 | 0.9938 | **1.0000** | 0.0084 | 0.0000 | 0.0000 |
-| `paysim` | `logistic_regression` | `cpu` | `0.004196` | 0.1380 | 0.9221 | 0.2671 | 0.4500 | **0.1608** | 0.0037 | 0.0217 |
+| `paysim` (`realtime`) | `lightgbm` | `cpu` | `0.004196` | **0.9980** | **0.9991** | **0.9983** | **1.0000** | 0.0084 | 0.0000 | 0.0000 |
+| `paysim` (`realtime`) | `xgboost` | `cuda` | `0.004196` | 0.9958 | 0.9979 | 0.9958 | **1.0000** | 0.0084 | 0.0000 | 0.0000 |
+| `paysim` (`realtime`) | `logistic_regression` | `cpu` | `0.004196` | 0.0555 | 0.8939 | 0.1080 | 0.2460 | **0.1283** | 0.0037 | 0.0100 |
 | `ieee_cis` | `lightgbm` | `cpu` | `0.034804` | **0.5163** | 0.8977 | **0.4450** | **0.8630** | **0.4270** | 0.0039 | 0.0762 |
 | `ieee_cis` | `xgboost` | `cuda` | `0.034804` | 0.4939 | 0.8910 | 0.4252 | 0.8550 | 0.4216 | 0.0029 | 0.0940 |
 | `ieee_cis` | `catboost` | `gpu` | `0.034804` | 0.4671 | **0.9017** | 0.3847 | 0.8050 | 0.3842 | **0.0027** | 0.0883 |
@@ -42,7 +42,7 @@
   - **Finding:** Older applicants (`age>=50`) experience a **3.5x higher false-positive rate (`5.16%` vs `1.46%`)** under a global cost-optimal threshold (`0.1125`), requiring subgroup-aware threshold post-processing before deployment.
 - **Temporal / Covariate Shift Across Variants (`month == 7`):**
   - `Base`: PR-AUC `0.1984` · `Variant I`: `0.1847` · `Variant II`: `0.1935` · `Variant III`: `0.0968` · `Variant IV`: `0.0968` · `Variant V`: `0.1069`.
-  - **Verification of Variants III vs IV (`0.0968`):** Verified directly on `month == 7` (`105,580` rows, `984` positives each) that `Variant III` (`sha256: f7ebe81914b5e27f`) and `Variant IV` (`sha256: d43dbad0d2b64a30`) have distinct row orderings but **identical 10-decimal scores (`PR-AUC = 0.0968233376`, `ROC-AUC = 0.8683999394`)** because `Variant III` only adds two extra columns (`x1`, `x2`) to the same underlying 32-column base distribution as `Variant IV`.
+  - **Verification of Variants III vs IV (`0.0968`):** Verified rigorously on `month == 7` (`105,580` rows, `984` positives each): `Variant III` has `34` columns (`32` common + `x1`, `x2` standard normal covariates), `Variant IV` has `32` columns. After sorting both `month == 7` frames by the `32` common columns, **`s3.equals(s4) == True`** (`DIFF COLS AFTER SORTING: []`), and sorted `xgboost` predictions match identically (**`PRED MAX ABS DIFF: 0.0`**, `PR-AUC = 0.0968233376`, `ROC-AUC = 0.8683999394`). The claim that `Variant III` only adds `x1`/`x2` to the same base row set as `Variant IV` is **verified true**.
 - **PSI Feature Drift (`month 0..5` -> `month 7`):** High shift on `velocity_4w` (`PSI=3.698`), `velocity_24h` (`2.3169`), and `velocity_6h` (`1.2211`).
 
 ---
@@ -55,6 +55,6 @@
 ---
 
 ## 5. Limitations & Next Steps
-1. **PaySim Simulation Artifact:** Adding `orig_balance_mismatch`, `dest_balance_mismatch`, and `full_drain_flag` (with `isFlaggedFraud` dropped) lifts PaySim PR-AUC to `0.9953` (`lightgbm`) / `0.9938` (`xgboost`). **PaySim is a synthetic simulator**, so balance-mismatch rules overstate real-world fraud detection performance.
+1. **PaySim Simulation Artifact (`realtime` vs `post_hoc_audit`):** In `mode: realtime` (pre-decision only, `newbalance*` excluded), `lightgbm` still reaches `0.9980` PR-AUC / `1.0` Precision@1000 because `full_drain_flag` (`amount == oldbalanceOrg`, SHAP `0.5180`) encodes PaySim's simulator rule where fraudulent transfers/cash-outs drain `oldbalanceOrg` to the cent. Separate `post_hoc_audit` mode (`orig_balance_mismatch`, `dest_balance_mismatch`, never headline) is saved in `reports/paysim_post_hoc_audit.json`. **PaySim is a synthetic simulator**, so these scores overstate real-world fraud detection performance.
 2. **Synthetic / Public Data Only:** BAF, PaySim, and IBM AML are synthetic generators; IEEE-CIS is card-not-present e-commerce fraud. **No real UPI, IMPS, or NEFT bank transaction rail has been evaluated.**
 3. **Next Steps:** Subgroup-fair thresholding for `age>=50` on BAF (`FPR <= 1.5%`), stacking `lightgbm` + `LinkSageGatNet` on IBM AML, and shadow-mode evaluation on real bank rails.

@@ -13,12 +13,12 @@
 
 ## Training & Evaluation Data
 - **BAF (`data/raw/baf/`):** 6M rows across `Base` + `Variants I–V`; temporal split on `month` (`0..5` train, `6` val, `7` test; `eval_prevalence = 0.014746`).
-- **PaySim (`data/raw/paysim/`):** 6,362,620 rows; `isFlaggedFraud` dropped; derived balance-mismatch/drain features documented in `LEAKAGE_NOTES.md`; chronological `70/15/15` split on `step` (`eval_prevalence = 0.004196`).
+- **PaySim (`data/raw/paysim/`):** 6,362,620 rows; `isFlaggedFraud` dropped; headline `realtime` mode uses pre-decision features only (`oldbalanceOrg`, `oldbalanceDest`, `full_drain_flag`, `type`, `amount`, `step`-based velocity/pass-through) and excludes `newbalance*`; chronological `70/15/15` split on `step` (`eval_prevalence = 0.004196`).
 - **IEEE-CIS (`data/raw/ieee_cis/`):** 590,540 joined train rows (`434` columns + train-only NetworkX entity graph); chronological `70/15/15` split on `TransactionDT` (`eval_prevalence = 0.034804`).
 - **IBM AML `HI-Small` (`data/raw/ibm_aml/`):** Full `HI-Small` (`5,078,345` continuous chronological rows, no strided subsampling); chronological `70/15/15` split on `timestamp_sec` (`eval_prevalence = 0.002044`).
 
 ## Known Biases & Failure Modes
 1. **Age False-Positive Disparity (BAF):** On `Base` `month == 7`, `age>=50` applicants had **`FPR = 5.16%`** (`0.0516`) vs **`1.46%`** (`0.0146`) for `age<50` (`3.5x` disparity).
 2. **Covariate Shift:** BAF `xgboost` PR-AUC drops from `0.1984` (`Base`) to `0.0968` (`Variant III`/`IV`) under feature-distribution shift.
-3. **PaySim Simulation Artifact:** `lightgbm` (`0.9953` PR-AUC) and `xgboost` (`0.9938` PR-AUC) exploit simulator balance-consistency artifacts (`orig_balance_mismatch`, `full_drain_flag`) that overstate real-world accuracy.
+3. **PaySim Simulation Artifact:** Even in `realtime` mode (`newbalance*` excluded), `lightgbm` (`0.9980` PR-AUC) and `xgboost` (`0.9958` PR-AUC) exploit PaySim's synthetic full-drain rule (`amount == oldbalanceOrg`, SHAP `0.5180`), which overstates real-world accuracy.
 4. **Domain Gap:** Public/synthetic benchmarks do not capture live domestic bank mule behaviors (UPI VPA clustering, SIM-swap carrier signals, or RTGS cutoffs).
