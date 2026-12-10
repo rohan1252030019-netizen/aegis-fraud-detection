@@ -1,7 +1,7 @@
 {
   "dataset": "ibm_aml",
   "sampling_policy": "full_HI-Small_5078345_rows_natural_prevalence",
-  "best_model": "xgboost",
+  "best_model": "lightgbm",
   "models": {
     "logistic_regression": {
       "device": "cpu",
@@ -70,69 +70,107 @@
     "lightgbm": {
       "device": "cpu",
       "best_params": {
-        "n_estimators": 625,
-        "learning_rate": 0.029259165815356234,
-        "num_leaves": 48,
-        "subsample": 0.7050213529560302,
-        "colsample_bytree": 0.7412726728878614,
-        "min_child_samples": 62
+        "n_estimators": 701,
+        "learning_rate": 0.05337429672856024,
+        "num_leaves": 32,
+        "subsample": 0.9424774630404985,
+        "colsample_bytree": 0.8997327922401265,
+        "min_child_samples": 45,
+        "reg_lambda": 0.8620446097910766,
+        "scale_pos_weight": 2.1189512176200282
       },
       "val": {
         "n_samples": 761506,
         "n_positives": 763,
         "positive_rate": 0.00100196190181036,
-        "pr_auc": 0.026403745058727286,
-        "roc_auc": 0.8211802287330296,
-        "recall_at_1pct_fpr": 0.36041939711664484,
-        "precision_at_1000": 0.065,
-        "threshold": 0.05657835653345308,
-        "f1": 0.09660724554341575,
-        "precision": 0.05657835653345308,
-        "recall": 0.3302752293577982,
-        "brier": 0.0009796600159657427,
-        "ece": 0.0,
+        "pr_auc": 0.38358403720526774,
+        "roc_auc": 0.9752928893622552,
+        "recall_at_1pct_fpr": 0.6933158584534731,
+        "precision_at_1000": 0.338,
+        "threshold": 0.08,
+        "f1": 0.42297650130548303,
+        "precision": 0.4213263979193758,
+        "recall": 0.42463958060288337,
+        "brier": 0.0007193463205401897,
+        "ece": 3.240251123732985e-20,
         "confusion_matrix": {
-          "tn": 756541,
-          "fp": 4202,
-          "fn": 511,
-          "tp": 252
+          "tn": 760298,
+          "fp": 445,
+          "fn": 439,
+          "tp": 324
         },
         "calibration_curve": {
           "prob_true": [
-            0.001
+            0.00058,
+            0.15047,
+            0.23256,
+            0.33333,
+            0.43137,
+            0.57143,
+            0.61224,
+            0.73636,
+            0.88,
+            0.91304
           ],
           "prob_pred": [
-            0.001
+            0.00058,
+            0.15047,
+            0.23256,
+            0.33333,
+            0.43137,
+            0.57143,
+            0.61224,
+            0.73636,
+            0.88,
+            0.91304
           ]
         }
       },
-      "val_expected_cost": 14422.0,
+      "val_expected_cost": 9225.0,
       "test": {
         "n_samples": 764739,
         "n_positives": 1563,
         "positive_rate": 0.0020438345631646876,
-        "pr_auc": 0.046969097745906685,
-        "roc_auc": 0.8581998429622095,
-        "recall_at_1pct_fpr": 0.3685220729366603,
-        "precision_at_1000": 0.258,
-        "threshold": 0.05657835653345308,
-        "f1": 0.13463241806908768,
-        "precision": 0.08391167192429022,
-        "recall": 0.34037108125399873,
-        "brier": 0.0019777547115012242,
-        "ece": 0.0009033207754845975,
+        "pr_auc": 0.3835706329126072,
+        "roc_auc": 0.9747372965141442,
+        "recall_at_1pct_fpr": 0.7159309021113244,
+        "precision_at_1000": 0.57,
+        "threshold": 0.08,
+        "f1": 0.44251261918115536,
+        "precision": 0.3939091362955567,
+        "recall": 0.5047984644913628,
+        "brier": 0.0015410187155684818,
+        "ece": 0.0005358620118323605,
         "confusion_matrix": {
-          "tn": 757368,
-          "fp": 5808,
-          "fn": 1031,
-          "tp": 532
+          "tn": 761962,
+          "fp": 1214,
+          "fn": 774,
+          "tp": 789
         },
         "calibration_curve": {
           "prob_true": [
-            0.00204
+            0.00102,
+            0.18883,
+            0.32231,
+            0.32836,
+            0.43796,
+            0.42857,
+            0.53472,
+            0.45503,
+            0.68182,
+            0.82819
           ],
           "prob_pred": [
-            0.00114
+            0.00075,
+            0.15158,
+            0.23338,
+            0.33305,
+            0.43188,
+            0.57119,
+            0.61224,
+            0.73562,
+            0.87977,
+            0.91303
           ]
         }
       },
@@ -788,12 +826,12 @@
     }
   ],
   "resources": {
-    "peak_rss_gb": 2.196,
-    "peak_vram_gb": 0.158,
+    "peak_rss_gb": 0.821,
+    "peak_vram_gb": 0.0,
     "cuda_available": true,
     "device_name": "NVIDIA GeForce RTX 4050 Laptop GPU",
-    "free_disk_gb": 65.39,
+    "free_disk_gb": 65.33,
     "cache_gb": 0.961,
-    "models_gb": 0.005
+    "models_gb": 0.007
   }
 }

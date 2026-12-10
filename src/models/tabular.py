@@ -114,15 +114,22 @@ def train_tabular_model(
         est.fit(x_rf, y_rf)
 
     elif model_name == "lightgbm":
+        # Extreme scale_pos_weight (>50) with binary_logloss early stopping collapses LightGBM at iter ~1.
+        # Optimize PR-AUC (average_precision) directly, enable bagging (subsample_freq=1), and stabilize leaves.
+        base_spw = min(spw, 50.0)
+
         def _fit_lgb(params: dict[str, Any]) -> lgb.LGBMClassifier:
             clf = lgb.LGBMClassifier(
-                n_estimators=params.get("n_estimators", 500),
-                learning_rate=params.get("learning_rate", 0.05),
+                n_estimators=params.get("n_estimators", 700),
+                learning_rate=params.get("learning_rate", 0.04),
                 num_leaves=params.get("num_leaves", 63),
                 subsample=params.get("subsample", 0.8),
+                subsample_freq=1,
                 colsample_bytree=params.get("colsample_bytree", 0.8),
-                min_child_samples=params.get("min_child_samples", 40),
-                scale_pos_weight=spw,
+                min_child_samples=params.get("min_child_samples", 50),
+                reg_lambda=params.get("reg_lambda", 2.0),
+                scale_pos_weight=params.get("scale_pos_weight", base_spw),
+                metric="average_precision",
                 random_state=seed,
                 n_jobs=-1,
                 verbose=-1,
@@ -131,19 +138,22 @@ def train_tabular_model(
                 x_tr,
                 y_tr,
                 eval_set=[(x_val, y_val)],
-                callbacks=[lgb.early_stopping(30, verbose=False)],
+                eval_metric="average_precision",
+                callbacks=[lgb.early_stopping(50, verbose=False)],
             )
             return clf
 
         if optuna_trials > 0:
             def _obj_lgb(trial: optuna.Trial) -> float:
                 p = {
-                    "n_estimators": trial.suggest_int("n_estimators", 250, 700),
-                    "learning_rate": trial.suggest_float("learning_rate", 0.02, 0.12, log=True),
+                    "n_estimators": trial.suggest_int("n_estimators", 400, 900),
+                    "learning_rate": trial.suggest_float("learning_rate", 0.02, 0.08, log=True),
                     "num_leaves": trial.suggest_int("num_leaves", 31, 127),
-                    "subsample": trial.suggest_float("subsample", 0.65, 0.95),
+                    "subsample": trial.suggest_float("subsample", 0.70, 0.95),
                     "colsample_bytree": trial.suggest_float("colsample_bytree", 0.65, 0.95),
-                    "min_child_samples": trial.suggest_int("min_child_samples", 20, 100),
+                    "min_child_samples": trial.suggest_int("min_child_samples", 25, 120),
+                    "reg_lambda": trial.suggest_float("reg_lambda", 0.5, 10.0, log=True),
+                    "scale_pos_weight": trial.suggest_float("scale_pos_weight", 1.0, max(2.0, min(spw, 60.0)), log=True),
                 }
                 clf = _fit_lgb(p)
                 return float(average_precision_score(y_val, _predict_pos_proba(clf, x_val)))
@@ -152,7 +162,7 @@ def train_tabular_model(
                 direction="maximize",
                 sampler=optuna.samplers.TPESampler(seed=seed),
             )
-            study.optimize(_obj_lgb, n_trials=optuna_trials, timeout=optuna_timeout_sec)
+            study.optimize(_obj_lgb, n_trials=optuna_trials, timeout=max(optuna_timeout_sec, 180))
             best_params = dict(study.best_params)
 
         est = _fit_lgb(best_params)

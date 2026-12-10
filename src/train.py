@@ -51,6 +51,30 @@ ROOT = Path(__file__).resolve().parents[1]
 logger = get_logger("aegis.train")
 
 
+def _merge_partial_metrics(
+    reports_dir: Path,
+    dataset: str,
+    new_payload: dict[str, Any],
+    is_partial: bool,
+) -> dict[str, Any]:
+    out_path = reports_dir / f"{dataset}_metrics.json"
+    if not is_partial or not out_path.is_file():
+        return new_payload
+    import json
+
+    existing = json.loads(out_path.read_text(encoding="utf-8"))
+    merged_models = dict(existing.get("models", {}))
+    merged_models.update(new_payload.get("models", {}))
+    existing["models"] = merged_models
+    best_name = max(
+        merged_models.keys(),
+        key=lambda k: float(merged_models[k].get("test", {}).get("pr_auc", 0.0)),
+    )
+    existing["best_model"] = best_name
+    existing["resources"] = new_payload.get("resources", existing.get("resources"))
+    return existing
+
+
 def _load_config(config_path: Path) -> dict[str, Any]:
     return yaml.safe_load(config_path.read_text(encoding="utf-8"))
 
@@ -270,6 +294,7 @@ def run_baf_stage(cfg: dict[str, Any], models_override: list[str] | None = None)
             **hardware_summary(ROOT),
         },
     }
+    payload = _merge_partial_metrics(reports_dir, "baf", payload, models_override is not None)
     save_metrics_json(payload, reports_dir / "baf_metrics.json")
     update_comparison_tables(reports_dir)
     release_memory()
@@ -328,6 +353,7 @@ def run_paysim_stage(cfg: dict[str, Any], models_override: list[str] | None = No
             **hardware_summary(ROOT),
         },
     }
+    payload = _merge_partial_metrics(reports_dir, "paysim", payload, models_override is not None)
     save_metrics_json(payload, reports_dir / "paysim_metrics.json")
     update_comparison_tables(reports_dir)
     release_memory()
@@ -391,6 +417,7 @@ def run_ieee_cis_stage(cfg: dict[str, Any], models_override: list[str] | None = 
             **hardware_summary(ROOT),
         },
     }
+    payload = _merge_partial_metrics(reports_dir, "ieee_cis", payload, models_override is not None)
     save_metrics_json(payload, reports_dir / "ieee_cis_metrics.json")
     update_comparison_tables(reports_dir)
     release_memory()
@@ -472,7 +499,7 @@ def run_ibm_aml_stage(cfg: dict[str, Any], models_override: list[str] | None = N
     gnn_cfg = cfg.get("gnn", {})
     cost_cfg = cfg.get("cost", {})
     ensemble_res: dict[str, Any] = {}
-    if gnn_cfg.get("enabled", True):
+    if gnn_cfg.get("enabled", True) and models_override is None:
         logger.info("Building IBM AML past-only link graph for mini-batch LinkGNN...")
         g = build_ibm_aml_link_graph(split.train, split.val, split.test, x_train, x_val, x_test)
         gnn_res = train_link_gnn_minibatch(
@@ -550,6 +577,7 @@ def run_ibm_aml_stage(cfg: dict[str, Any], models_override: list[str] | None = N
             **hardware_summary(ROOT),
         },
     }
+    payload = _merge_partial_metrics(reports_dir, "ibm_aml", payload, models_override is not None)
     save_metrics_json(payload, reports_dir / "ibm_aml_metrics.json")
     update_comparison_tables(reports_dir)
     release_memory()
