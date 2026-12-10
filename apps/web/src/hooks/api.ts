@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery, type UseQueryOptions } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type UseQueryOptions } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useAuth } from "@/hooks/useAuth";
 import type {
@@ -12,6 +12,11 @@ import type {
   AuthUser,
   DriftSummary,
   GraphSubgraph,
+  MlAlertsResponse,
+  MlClustersResponse,
+  MlDataset,
+  MlModelsResponse,
+  MlScoreResponse,
   ModelRegistryHealth,
   OverviewMetrics,
   Paginated,
@@ -240,3 +245,60 @@ export function useMe(enabled = true) {
 }
 
 export type QueryOptions<T> = Omit<UseQueryOptions<T>, "queryKey" | "queryFn">;
+
+export function useMlModels(enabled = true) {
+  const { orgId } = useAuth();
+  return useQuery({
+    queryKey: ["ml-models", orgId],
+    queryFn: async () => (await api.get<MlModelsResponse>("/ml/models")).data,
+    enabled,
+  });
+}
+
+export interface MlAlertsParams {
+  dataset?: string;
+  risk_band?: string;
+  flagged_only?: boolean;
+  date_from?: string;
+  date_to?: string;
+  sort_by?: "created_at" | "score";
+  sort_dir?: "asc" | "desc";
+  limit?: number;
+  offset?: number;
+}
+
+export function useMlAlerts(params: MlAlertsParams = {}, enabled = true) {
+  const { orgId } = useAuth();
+  return useQuery({
+    queryKey: ["ml-alerts", orgId, params],
+    queryFn: async () =>
+      (await api.get<MlAlertsResponse>("/ml/alerts", { params })).data,
+    enabled,
+  });
+}
+
+export function useMlClusters(limit = 6, enabled = true) {
+  const { orgId } = useAuth();
+  return useQuery({
+    queryKey: ["ml-clusters", orgId, limit],
+    queryFn: async () =>
+      (await api.get<MlClustersResponse>("/ml/clusters", { params: { limit } })).data,
+    enabled,
+  });
+}
+
+export function useScoreMlEvent() {
+  const { orgId } = useAuth();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: {
+      dataset: MlDataset;
+      mode?: "realtime" | "post_hoc_audit";
+      top_k?: number;
+      record: Record<string, unknown>;
+    }) => (await api.post<MlScoreResponse>("/ml/score", payload)).data,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["ml-alerts", orgId] });
+    },
+  });
+}

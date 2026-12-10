@@ -1,0 +1,457 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import { PageHeader } from "@/components/ui/page-header";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { RiskBadge } from "@/components/ui/RiskBadge";
+import { Badge } from "@/components/ui/badge";
+import { EmptyState } from "@/components/ui/empty-state";
+import { useMlAlerts, useMlModels, useScoreMlEvent } from "@/hooks/api";
+import type { MlDataset, MlScoreResponse } from "@/types/api";
+import {
+  Activity,
+  AlertTriangle,
+  CheckCircle2,
+  Cpu,
+  RotateCcw,
+  Send,
+  ShieldAlert,
+} from "lucide-react";
+
+interface ScenarioPreset {
+  dataset: MlDataset;
+  label: string;
+  subtitle: string;
+  mode: "realtime" | "post_hoc_audit";
+  record: Record<string, unknown>;
+}
+
+const SCENARIO_PRESETS: ScenarioPreset[] = [
+  {
+    dataset: "baf",
+    label: "Account Onboarding (BAF)",
+    subtitle: "Bank account application risk scoring",
+    mode: "realtime",
+    record: {
+      income: 0.2,
+      name_email_similarity: 0.12,
+      prev_address_months_count: 2,
+      current_address_months_count: 6,
+      customer_age: 54,
+      days_since_request: 0.05,
+      intended_balcon_amount: 42.5,
+      payment_type: "AB",
+      zip_count_4w: 8,
+      velocity_6h: 4120.5,
+      velocity_24h: 5900.2,
+      velocity_4w: 4800.0,
+      bank_branch_count_8w: 3,
+      date_of_birth_distinct_emails_4w: 6,
+      employment_status: "CA",
+      credit_risk_score: 185,
+      email_is_free: 1,
+      housing_status: "BA",
+      phone_home_valid: 0,
+      phone_mobile_valid: 1,
+      bank_months_count: 1,
+      has_other_cards: 0,
+      proposed_credit_limit: 1500.0,
+      foreign_request: 0,
+      source: "INTERNET",
+      session_length_in_minutes: 3.4,
+      device_os: "linux",
+      keep_alive_session: 0,
+      device_distinct_emails_8w: 3,
+      device_fraud_count: 1,
+      month: 7,
+    },
+  },
+  {
+    dataset: "ieee_cis",
+    label: "Card Payment (IEEE-CIS)",
+    subtitle: "Card-not-present e-commerce transaction",
+    mode: "realtime",
+    record: {
+      TransactionDT: 14500000,
+      TransactionAmt: 489.5,
+      ProductCD: "W",
+      card1: 12695,
+      card2: 490.0,
+      card3: 150.0,
+      card4: "visa",
+      card5: 226.0,
+      card6: "debit",
+      addr1: 325.0,
+      addr2: 87.0,
+      P_emaildomain: "gmail.com",
+      R_emaildomain: "gmail.com",
+      DeviceType: "mobile",
+      DeviceInfo: "SM-G960F",
+    },
+  },
+  {
+    dataset: "paysim",
+    label: "Mobile Wallet (PaySim)",
+    subtitle: "Rapid transfer / cash-out velocity (realtime mode)",
+    mode: "realtime",
+    record: {
+      step: 320,
+      type: "TRANSFER",
+      amount: 185000.0,
+      nameOrig: "C1000019",
+      oldbalanceOrg: 185000.0,
+      nameDest: "C2000084",
+      oldbalanceDest: 0.0,
+    },
+  },
+  {
+    dataset: "ibm_aml",
+    label: "Account Transfer (IBM AML)",
+    subtitle: "Cross-account wire / ACH laundering check",
+    mode: "realtime",
+    record: {
+      Timestamp: "2022/09/12 14:25",
+      From_Account: "8000A1B2C",
+      To_Account: "8000F9E8D",
+      Amount_Received: 9850.0,
+      Receiving_Currency: "US Dollar",
+      Amount_Paid: 9850.0,
+      Payment_Currency: "US Dollar",
+      Payment_Format: "ACH",
+    },
+  },
+];
+
+export default function LiveScoringPage() {
+  const [selectedDataset, setSelectedDataset] = useState<MlDataset>("baf");
+  const activePreset = useMemo(
+    () => SCENARIO_PRESETS.find((p) => p.dataset === selectedDataset) ?? SCENARIO_PRESETS[0],
+    [selectedDataset],
+  );
+  const [jsonText, setJsonText] = useState<string>(() =>
+    JSON.stringify(SCENARIO_PRESETS[0].record, null, 2),
+  );
+  const [parseError, setParseError] = useState<string | null>(null);
+  const [lastResult, setLastResult] = useState<MlScoreResponse | null>(null);
+
+  const modelsQuery = useMlModels();
+  const alertsQuery = useMlAlerts({ flagged_only: false, limit: 8 });
+  const scoreMutation = useScoreMlEvent();
+
+  const mlOffline =
+    modelsQuery.data?.ml_service_status === "offline" ||
+    (scoreMutation.error &&
+      String((scoreMutation.error as { response?: { status?: number } })?.response?.status) ===
+        "503");
+
+  const handleSelectScenario = (dataset: MlDataset) => {
+    setSelectedDataset(dataset);
+    const preset = SCENARIO_PRESETS.find((p) => p.dataset === dataset) ?? SCENARIO_PRESETS[0];
+    setJsonText(JSON.stringify(preset.record, null, 2));
+    setParseError(null);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setParseError(null);
+    let parsed: Record<string, unknown>;
+    try {
+      const raw = JSON.parse(jsonText);
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+        setParseError("Payload must be a JSON object.");
+        return;
+      }
+      parsed = raw as Record<string, unknown>;
+    } catch (err) {
+      setParseError(err instanceof Error ? err.message : "Invalid JSON");
+      return;
+    }
+
+    scoreMutation.mutate(
+      {
+        dataset: selectedDataset,
+        mode: activePreset.mode,
+        top_k: 5,
+        record: parsed,
+      },
+      {
+        onSuccess: (data) => {
+          setLastResult(data);
+        },
+      },
+    );
+  };
+
+  const maxAbsImpact = useMemo(() => {
+    if (!lastResult?.top_reasons?.length) return 1;
+    return Math.max(
+      0.01,
+      ...lastResult.top_reasons.map((r) => Math.abs(Number(r.shap_impact) || 0)),
+    );
+  }, [lastResult]);
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Live ML Scoring"
+        description="Submit onboarding, card, wallet, or transfer records to the standalone ML inference service and inspect SHAP attributions."
+      />
+
+      {mlOffline && (
+        <div
+          role="alert"
+          className="flex items-start gap-3 rounded-lg border border-rose-500/40 bg-rose-950/40 px-4 py-3 text-sm text-rose-200"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+          <div>
+            <p className="font-medium text-rose-100">ML service offline</p>
+            <p className="text-xs text-rose-200/80">
+              The standalone ML scoring service on port 8080 is unreachable. Start it with{" "}
+              <code className="rounded bg-rose-900/50 px-1 py-0.5">scripts/dev.ps1</code> or{" "}
+              <code className="rounded bg-rose-900/50 px-1 py-0.5">
+                uvicorn src.api.app:app --port 8080
+              </code>
+              .
+            </p>
+          </div>
+        </div>
+      )}
+
+      <div className="rounded-lg border border-amber-500/30 bg-amber-950/20 px-4 py-2.5 text-xs text-amber-200/90">
+        <strong>Research Prototype Notice:</strong> Models are trained on public/synthetic datasets
+        (BAF, IEEE-CIS, PaySim, IBM AML Small) and are not validated for production use on live
+        customer rails.
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Left: Scenario picker & JSON payload */}
+        <Card className="p-5 lg:col-span-7">
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="mb-2 block text-xs font-medium uppercase tracking-wider text-zinc-400">
+                1. Select Scoring Scenario
+              </label>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {SCENARIO_PRESETS.map((preset) => {
+                  const active = preset.dataset === selectedDataset;
+                  return (
+                    <button
+                      key={preset.dataset}
+                      type="button"
+                      onClick={() => handleSelectScenario(preset.dataset)}
+                      className={`rounded-lg border p-3 text-left transition ${
+                        active
+                          ? "border-indigo-500 bg-indigo-950/40 text-zinc-100"
+                          : "border-zinc-800 bg-zinc-900/50 text-zinc-300 hover:border-zinc-700"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-medium">{preset.label}</span>
+                        <Badge variant="outline">{preset.dataset}</Badge>
+                      </div>
+                      <p className="mt-1 text-xs text-zinc-400">{preset.subtitle}</p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <div className="mb-2 flex items-center justify-between">
+                <label
+                  htmlFor="ml-record-json"
+                  className="text-xs font-medium uppercase tracking-wider text-zinc-400"
+                >
+                  2. Event Record Payload (JSON)
+                </label>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setJsonText(JSON.stringify(activePreset.record, null, 2));
+                    setParseError(null);
+                  }}
+                >
+                  <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                  Reset Preset
+                </Button>
+              </div>
+              <textarea
+                id="ml-record-json"
+                rows={13}
+                value={jsonText}
+                onChange={(e) => setJsonText(e.target.value)}
+                spellCheck={false}
+                className="w-full rounded-lg border border-zinc-800 bg-zinc-950 p-3 font-mono text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
+              />
+              {parseError && (
+                <p className="mt-1.5 text-xs text-rose-400" role="alert">
+                  JSON error: {parseError}
+                </p>
+              )}
+              {scoreMutation.isError && (
+                <p className="mt-1.5 text-xs text-rose-400" role="alert">
+                  {(scoreMutation.error as { response?: { data?: { detail?: string } } })?.response
+                    ?.data?.detail ?? "Scoring request failed. Verify the ML service is running."}
+                </p>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between pt-1">
+              <span className="text-xs text-zinc-500">
+                Mode: <code className="text-zinc-300">{activePreset.mode}</code>
+              </span>
+              <Button type="submit" disabled={scoreMutation.isPending}>
+                <Send className="mr-2 h-4 w-4" />
+                {scoreMutation.isPending ? "Scoring..." : "Score Event"}
+              </Button>
+            </div>
+          </form>
+        </Card>
+
+        {/* Right: Result + SHAP reasons */}
+        <Card className="p-5 lg:col-span-5">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-zinc-100">Scoring Result &amp; Reasons</h2>
+            {lastResult && <RiskBadge level={lastResult.risk_band} />}
+          </div>
+
+          {!lastResult ? (
+            <EmptyState
+              icon={Cpu}
+              title="No event scored yet"
+              description="Choose a scenario preset on the left and click Score Event to view risk score, threshold decision, and SHAP feature drivers."
+            />
+          ) : (
+            <div className="space-y-5">
+              <div className="grid grid-cols-2 gap-3 rounded-lg border border-zinc-800 bg-zinc-950/60 p-4">
+                <div>
+                  <p className="text-xs text-zinc-400">Fraud / Mule Score</p>
+                  <p className="mt-1 text-2xl font-semibold tabular-nums text-zinc-100">
+                    {(lastResult.score * 100).toFixed(1)}%
+                  </p>
+                  <p className="text-[11px] text-zinc-500">
+                    Raw: {lastResult.score.toFixed(4)} · Threshold: {lastResult.threshold.toFixed(2)}
+                  </p>
+                </div>
+                <div className="flex flex-col items-end justify-center">
+                  {lastResult.flagged ? (
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/40 bg-rose-500/15 px-3 py-1 text-xs font-medium text-rose-300">
+                      <ShieldAlert className="h-3.5 w-3.5" />
+                      Flagged Alert
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 text-xs font-medium text-emerald-300">
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Below Threshold
+                    </span>
+                  )}
+                  <span className="mt-2 text-[11px] text-zinc-500">
+                    {lastResult.model_name} · {lastResult.latency_ms.toFixed(1)} ms
+                  </span>
+                </div>
+              </div>
+
+              <div>
+                <h3 className="mb-2.5 text-xs font-medium uppercase tracking-wider text-zinc-400">
+                  Top Feature Attributions (SHAP)
+                </h3>
+                <div className="space-y-2.5">
+                  {lastResult.top_reasons.map((reason) => {
+                    const pct = Math.min(
+                      100,
+                      Math.round((Math.abs(reason.shap_impact) / maxAbsImpact) * 100),
+                    );
+                    const positive = reason.shap_impact >= 0;
+                    return (
+                      <div key={reason.feature} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-mono text-zinc-200">
+                            {reason.feature}{" "}
+                            <span className="text-zinc-500">= {String(reason.value)}</span>
+                          </span>
+                          <span
+                            className={`font-mono tabular-nums ${
+                              positive ? "text-rose-400" : "text-emerald-400"
+                            }`}
+                          >
+                            {positive ? "+" : ""}
+                            {reason.shap_impact.toFixed(4)}
+                          </span>
+                        </div>
+                        <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-900">
+                          <div
+                            className={`h-full rounded-full ${
+                              positive ? "bg-rose-500" : "bg-emerald-500"
+                            }`}
+                            style={{ width: `${Math.max(6, pct)}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+        </Card>
+      </div>
+
+      {/* Recent Live Scored Events */}
+      <Card className="p-5">
+        <div className="mb-3 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Activity className="h-4 w-4 text-indigo-400" />
+            <h2 className="text-sm font-semibold text-zinc-100">Recent Live Scored Events</h2>
+          </div>
+          <span className="text-xs text-zinc-500">
+            Persisted in PostgreSQL/SQLite (`ml_scored_events`)
+          </span>
+        </div>
+
+        {alertsQuery.isLoading ? (
+          <p className="text-xs text-zinc-400">Loading recent live scores...</p>
+        ) : !alertsQuery.data?.items?.length ? (
+          <p className="text-xs text-zinc-500">
+            No live ML events scored yet in this organization.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-zinc-800 text-zinc-400">
+                  <th className="py-2 pr-4">Dataset</th>
+                  <th className="py-2 pr-4">Model</th>
+                  <th className="py-2 pr-4">Score</th>
+                  <th className="py-2 pr-4">Risk Band</th>
+                  <th className="py-2 pr-4">Latency</th>
+                  <th className="py-2">Top Driver</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-900">
+                {alertsQuery.data.items.map((ev) => (
+                  <tr key={ev.id} className="text-zinc-200">
+                    <td className="py-2 pr-4 font-mono">{ev.dataset}</td>
+                    <td className="py-2 pr-4 text-zinc-400">{ev.model_name}</td>
+                    <td className="py-2 pr-4 tabular-nums">{(ev.score * 100).toFixed(1)}%</td>
+                    <td className="py-2 pr-4">
+                      <RiskBadge level={ev.risk_band} />
+                    </td>
+                    <td className="py-2 pr-4 tabular-nums text-zinc-400">
+                      {ev.latency_ms.toFixed(1)} ms
+                    </td>
+                    <td className="py-2 font-mono text-zinc-400">
+                      {ev.top_reasons?.[0]?.feature ?? "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+    </div>
+  );
+}

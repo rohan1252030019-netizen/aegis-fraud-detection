@@ -16,6 +16,7 @@ import { PaginationFooter } from "@/components/ui/pagination";
 import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ALERT_SEVERITIES } from "@/lib/risk";
+import { LiveMlAlertsPanel } from "@/components/ml/LiveMlAlertsPanel";
 import {
   AlertTriangle,
   ArrowRight,
@@ -358,6 +359,8 @@ export default function AlertsPage() {
           </div>
         )}
       </Dialog>
+
+      <LiveMlAlertsPanel />
     </div>
   );
 }

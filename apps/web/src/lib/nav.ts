@@ -61,6 +61,15 @@ export const NAV_ITEMS: NavItem[] = [
     group: "Overview",
   },
   {
+    path: "/live-scoring",
+    title: "Live ML Scoring",
+    label: "Live ML Scoring",
+    description: "Score onboarding, card, wallet & transfer events with SHAP explanations",
+    icon: Activity,
+    group: "Overview",
+    badge: "Live",
+  },
+  {
     path: "/cases",
     title: "Cases & Investigation Dossier",
     label: "Cases & Investigation",

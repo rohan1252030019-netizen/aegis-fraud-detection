@@ -13,6 +13,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { truncateMiddle } from "@/lib/utils";
 import { RegisteredModel } from "@/types/api";
+import { CrossDatasetBenchmarksPanel } from "@/components/ml/CrossDatasetBenchmarksPanel";
 import {
   AlertTriangle,
   Boxes,
@@ -432,6 +433,8 @@ export default function ModelIntelligencePage() {
           </dl>
         )}
       </Dialog>
+
+      <CrossDatasetBenchmarksPanel />
     </div>
   );
 }

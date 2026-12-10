@@ -352,3 +352,108 @@ export interface AuditEventsResponse extends Paginated<AuditEventItem> {
   chain_id?: string;
   signing?: Record<string, unknown>;
 }
+
+/* ------------------------------------------------------------------ */
+/* Live ML Service Gateway (/api/v1/ml/*)                             */
+/* ------------------------------------------------------------------ */
+
+export type MlDataset = "baf" | "ieee_cis" | "paysim" | "ibm_aml";
+
+export interface MlTopReason {
+  feature: string;
+  value: unknown;
+  shap_impact: number;
+}
+
+export interface MlScoreResponse {
+  event_id: string;
+  score: number;
+  risk_band: string;
+  threshold: number;
+  flagged: boolean;
+  top_reasons: MlTopReason[];
+  model_name: string;
+  model_version: string;
+  dataset: MlDataset;
+  mode: string;
+  latency_ms: number;
+  created_at: string;
+}
+
+export interface MlScoredAlertItem {
+  id: string;
+  dataset: MlDataset | string;
+  mode: string;
+  model_name: string;
+  model_version: string;
+  score: number;
+  threshold: number;
+  flagged: boolean;
+  risk_band: string;
+  latency_ms: number;
+  top_reasons: MlTopReason[];
+  record_summary: Record<string, unknown>;
+  created_at: string | null;
+}
+
+export interface MlAlertsResponse {
+  items: MlScoredAlertItem[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface MlModelComparisonRow {
+  dataset: string;
+  model: string;
+  pr_auc: number | null;
+  roc_auc: number | null;
+  recall_at_1pct_fpr: number | null;
+  precision_at_1000: number | null;
+  f1: number | null;
+  ece: number | null;
+  prevalence: number | null;
+  status: string;
+}
+
+export interface MlModelsResponse {
+  ml_service_status: string;
+  loaded_datasets: string[];
+  models: MlModelComparisonRow[];
+  fairness_disparity: {
+    dataset: string;
+    group_gte_50_fpr: number;
+    group_lt_50_fpr: number;
+    summary: string;
+  };
+  limitations: string;
+}
+
+export interface MlClusterNode {
+  id: string;
+  kind: string;
+  risk_band: string;
+  risk_score: number;
+}
+
+export interface MlClusterEdge {
+  source: string;
+  target: string;
+  amount: number;
+  relation: string;
+}
+
+export interface MlClusterGroup {
+  cluster_id: string;
+  dataset: string;
+  pattern_type: string;
+  risk_band: string;
+  total_laundering_tx: number;
+  nodes: MlClusterNode[];
+  edges: MlClusterEdge[];
+}
+
+export interface MlClustersResponse {
+  clusters: MlClusterGroup[];
+  source: string;
+}

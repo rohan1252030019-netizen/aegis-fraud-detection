@@ -28,6 +28,7 @@ import {
   X,
 } from "lucide-react";
 import * as d3 from "d3";
+import { MuleClustersPanel } from "@/components/ml/MuleClustersPanel";
 
 interface GraphNode extends d3.SimulationNodeDatum {
   id: string;
@@ -462,6 +463,8 @@ function GraphContent() {
           className="w-full h-[560px] bg-card/30 cursor-grab active:cursor-grabbing"
         />
       </Card>
+
+      <MuleClustersPanel />
     </div>
   );
 }
