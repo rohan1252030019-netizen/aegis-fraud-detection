@@ -22,6 +22,22 @@ def add_paysim_features(df: pd.DataFrame) -> tuple[pd.DataFrame, list[str], list
     ).astype(np.float32)
     out["dest_is_merchant"] = out["nameDest"].astype(str).str.startswith("M").astype(np.float32)
 
+    # Derived PaySim balance-consistency and full-drain signals (isFlaggedFraud remains dropped).
+    if {"oldbalanceOrg", "newbalanceOrig", "oldbalanceDest", "newbalanceDest"}.issubset(out.columns):
+        old_org = out["oldbalanceOrg"].to_numpy(dtype=np.float32)
+        new_org = out["newbalanceOrig"].to_numpy(dtype=np.float32)
+        old_dst = out["oldbalanceDest"].to_numpy(dtype=np.float32)
+        new_dst = out["newbalanceDest"].to_numpy(dtype=np.float32)
+        out["orig_balance_mismatch"] = (old_org - amt - new_org).astype(np.float32)
+        out["dest_balance_mismatch"] = (old_dst + amt - new_dst).astype(np.float32)
+        out["full_drain_flag"] = ((old_org > 0.0) & (np.abs(old_org - amt) <= 1e-2)).astype(
+            np.float32
+        )
+    else:
+        out["orig_balance_mismatch"] = np.zeros(len(out), dtype=np.float32)
+        out["dest_balance_mismatch"] = np.zeros(len(out), dtype=np.float32)
+        out["full_drain_flag"] = np.zeros(len(out), dtype=np.float32)
+
     # Sender (nameOrig) past-only cumulative velocity & dormancy
     orig_grp = out.groupby("nameOrig", sort=False, observed=False)
     orig_prior_cnt = orig_grp.cumcount().to_numpy(dtype=np.float32)
@@ -102,6 +118,9 @@ def add_paysim_features(df: pd.DataFrame) -> tuple[pd.DataFrame, list[str], list
         "orig_prior_inbound_sum",
         "pass_through_ratio",
         "rapid_passthrough_flag",
+        "orig_balance_mismatch",
+        "dest_balance_mismatch",
+        "full_drain_flag",
     ]
     cat_cols = ["type"]
     return out, num_cols, cat_cols

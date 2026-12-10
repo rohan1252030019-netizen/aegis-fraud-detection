@@ -11,13 +11,17 @@ from src.utils.logging_utils import get_logger
 
 logger = get_logger("aegis.data_loaders.paysim")
 
-# Only non-leaky raw columns are loaded; oldbalance*/newbalance* and isFlaggedFraud are dropped.
+# Keep isFlaggedFraud dropped; load pre/post balances only to derive documented mismatch/drain features.
 PAYSIM_SAFE_COLS: tuple[str, ...] = (
     "step",
     "type",
     "amount",
     "nameOrig",
+    "oldbalanceOrg",
+    "newbalanceOrig",
     "nameDest",
+    "oldbalanceDest",
+    "newbalanceDest",
     "isFraud",
 )
 
@@ -27,7 +31,11 @@ PAYSIM_SCHEMA = pa.DataFrameSchema(
         "type": pa.Column(str, coerce=True),
         "amount": pa.Column(float, checks=pa.Check.ge(0.0), coerce=True),
         "nameOrig": pa.Column(str, coerce=True),
+        "oldbalanceOrg": pa.Column(float, checks=pa.Check.ge(0.0), coerce=True),
+        "newbalanceOrig": pa.Column(float, checks=pa.Check.ge(0.0), coerce=True),
         "nameDest": pa.Column(str, coerce=True),
+        "oldbalanceDest": pa.Column(float, checks=pa.Check.ge(0.0), coerce=True),
+        "newbalanceDest": pa.Column(float, checks=pa.Check.ge(0.0), coerce=True),
         "isFraud": pa.Column(int, checks=pa.Check.isin([0, 1]), coerce=True),
     },
     strict=False,
@@ -58,7 +66,11 @@ def load_paysim(
             "type": "category",
             "amount": "float32",
             "nameOrig": "string",
+            "oldbalanceOrg": "float32",
+            "newbalanceOrig": "float32",
             "nameDest": "string",
+            "oldbalanceDest": "float32",
+            "newbalanceDest": "float32",
             "isFraud": "int8",
         },
     )

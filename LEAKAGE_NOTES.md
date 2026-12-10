@@ -7,8 +7,8 @@ This document records every leaky, post-hoc, or protected column across the four
 ## 1. PaySim (`data/raw/paysim/`)
 | Column(s) | Risk / Mechanism | Action Taken |
 | :--- | :--- | :--- |
-| `oldbalanceOrg`, `newbalanceOrig`, `oldbalanceDest`, `newbalanceDest` | Encode post-transaction account balances; in PaySim, fraud drains `oldbalanceOrg` to `newbalanceOrig == 0.0` (deterministic label leak). | **Dropped at load time** in `src/data_loaders/paysim.py` (`PAYSIM_SAFE_COLS`). |
 | `isFlaggedFraud` | Simulator rule flag (`amount > 200,000` transfer rule) directly coupled to the simulator's fraud logic. | **Dropped at load time** in `src/data_loaders/paysim.py`. |
+| `oldbalanceOrg`, `newbalanceOrig`, `oldbalanceDest`, `newbalanceDest` | Post-transaction balance fields reflect simulator accounting rules (e.g., fraud drains `oldbalanceOrg` to `newbalanceOrig == 0.0`, or leaves non-zero `orig_balance_mismatch` / `dest_balance_mismatch`). | Raw `newbalance*` are excluded from model features; derived `orig_balance_mismatch = oldbalanceOrg - amount - newbalanceOrig`, `dest_balance_mismatch = oldbalanceDest + amount - newbalanceDest`, and `full_drain_flag = (amount == oldbalanceOrg)` are included for benchmark parity. **Limitation:** PaySim is a simulation, so balance-derived features overstate real-world generalization. |
 | `step` | Monotonic hourly step (`1..743`). | Used **only** for strict chronological `70/15/15` split (`chronological_split`); `hour_of_day = step % 24` only in features. |
 | Rolling/pass-through features | Future transactions or future inbound receipts would leak future labels. | Computed strictly point-in-time (`cumsum - current` and `merge_asof(..., allow_exact_matches=False)`). |
 
