@@ -148,6 +148,51 @@ npm run test:e2e   # Playwright route/RBAC smoke suite (demo mode)
 stack (PostgreSQL + FastAPI + production build). `npm run test:e2e` is a
 lighter, demo-mode browser smoke suite and does not replace it.
 
+---
+
+## 📦 Data setup (Kaggle Raw Datasets)
+
+AEGIS expects the four public fraud/AML benchmark datasets under `data/raw/` (gitignored; configured in `configs/datasets.yaml` within a **< 6 GB** raw budget, requiring **>= 15 GB** free disk space before download):
+
+1. **Kaggle API Token Setup (never commit `kaggle.json` or `.env`):**
+   - Sign in to Kaggle → **Settings** → **API** → **Create New Token** (downloads `kaggle.json`).
+   - **Linux / WSL:** place at `~/.kaggle/kaggle.json` and run `chmod 600 ~/.kaggle/kaggle.json`
+   - **Windows:** place at `%USERPROFILE%\.kaggle\kaggle.json`
+   - Or set `KAGGLE_USERNAME` + `KAGGLE_KEY` (or `KAGGLE_API_TOKEN`) in your environment / `.env`.
+   - **WSL2 Tip:** If your repo lives under `/mnt/c/...`, disk extraction and scanning will be slow; move it to the Linux filesystem (`~/aegis-fraud-detection`) for best performance.
+
+2. **Competition Rules Acceptance (`ieee_cis`):**
+   - Before downloading IEEE-CIS (`ieee-fraud-detection`), visit <https://www.kaggle.com/competitions/ieee-fraud-detection/rules> with the same Kaggle account and click **I Understand and Accept**; otherwise Kaggle returns `403 Forbidden`.
+   - Only `train_transaction.csv` and `train_identity.csv` are downloaded (`test_*` files are skipped).
+
+3. **Download & Verify Commands:**
+   ```bash
+   # Verify configured slugs, download datasets into data/raw/<name>/, unzip, prune IBM AML Medium/Large, and verify
+   make verify-slugs
+   make download-data
+   make verify-data
+
+   # Single dataset or force re-download
+   python scripts/download_data.py --dataset ibm_aml
+   python scripts/download_data.py --dataset paysim --force
+   python scripts/verify_data.py
+   ```
+
+4. **Expected Folder Layout (`data/raw/`):**
+   ```text
+   data/raw/
+   ├── baf/        # Feedzai NeurIPS 2022 Bank Account Fraud CSVs (~1M rows/variant, label: fraud_bool)
+   ├── ieee_cis/   # train_transaction.csv (~590k rows, label: isFraud) & train_identity.csv
+   ├── ibm_aml/    # HI-Small_Trans.csv, LI-Small_Trans.csv (label: Is Laundering), *_Patterns.txt only
+   └── paysim/     # PS_*_log.csv (~6.36M rows, label: isFraud)
+   ```
+
+5. **Manual Fallback:**
+   If behind a firewall or corporate proxy, download the archives manually from the Kaggle dataset/competition pages (`configs/datasets.yaml` lists each slug), extract each dataset into `data/raw/<dataset_name>/` (remove any `*Medium*`/`*Large*` IBM AML files and delete `.zip`s), then run:
+   ```bash
+   python scripts/verify_data.py
+   ```
+
 ### 2. Distributed Enterprise Production (PostgreSQL + Redis + Celery)
 
 ```bash

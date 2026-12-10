@@ -54,9 +54,13 @@ uploads/*
 audit_anchors/
 apps/api/audit_anchors/
 
-# Local public datasets: never commit data files. Keep the README and the
-# bundled sample only. Public datasets are placed locally by an operator.
+# Local public datasets: never commit data files, raw archives, or Kaggle secrets.
 data/*
+data/raw/
+*.zip
+kaggle.json
+.kaggle/
+access_token
 !data/README.md
 !data/sample/
 !data/sample/**

@@ -1,0 +1,121 @@
+# AEGIS Raw Dataset Manifest (Kaggle Data Layer)
+# Override slugs or filenames here without editing Python scripts.
+
+settings:
+  raw_dir: data/raw
+  min_free_disk_gb: 15.0
+  max_raw_budget_gb: 6.0
+  max_retries: 3
+  retry_backoff_seconds: 2.0
+  chunk_bytes: 4194304 # 4 MiB streaming chunk size
+
+datasets:
+  baf:
+    display_name: "Bank Account Fraud (BAF) Dataset Suite, NeurIPS 2022"
+    kind: dataset
+    slug: "sgpjesus/bank-account-fraud-dataset-neurips-2022"
+    search_query: "bank account fraud neurips 2022"
+    target_dir: "data/raw/baf"
+    requires_rules_acceptance: false
+    download_mode: full
+    expected_files:
+      - pattern: "*.csv"
+        min_files: 1
+        min_file_size_mb: 50.0
+        min_rows: 900000
+        max_rows: 1100000
+        label_column: "fraud_bool"
+    notes: "Expects ~1M rows per variant CSV (Base.csv and Variant*.csv) with fraud_bool."
+
+  ieee_cis:
+    display_name: "IEEE-CIS Fraud Detection"
+    kind: competition
+    slug: "ieee-fraud-detection"
+    search_query: "ieee-fraud-detection"
+    target_dir: "data/raw/ieee_cis"
+    requires_rules_acceptance: true
+    rules_url: "https://www.kaggle.com/competitions/ieee-fraud-detection/rules"
+    download_mode: files
+    requested_files:
+      - "train_transaction.csv"
+      - "train_identity.csv"
+    skip_files:
+      - "test_transaction.csv"
+      - "test_identity.csv"
+      - "sample_submission.csv"
+    expected_files:
+      - pattern: "train_transaction.csv"
+        min_files: 1
+        min_file_size_mb: 100.0
+        min_rows: 500000
+        max_rows: 700000
+        label_column: "isFraud"
+      - pattern: "train_identity.csv"
+        min_files: 1
+        min_file_size_mb: 5.0
+        min_rows: 100000
+        max_rows: 200000
+        label_column: null
+    notes: "Competition dataset; accept rules on Kaggle before download. Skips test_* files."
+
+  ibm_aml:
+    display_name: "IBM Transactions for Anti Money Laundering (AML)"
+    kind: dataset
+    slug: "ealtman2019/ibm-transactions-for-anti-money-laundering-aml"
+    search_query: "ibm transactions for anti money laundering"
+    target_dir: "data/raw/ibm_aml"
+    requires_rules_acceptance: false
+    download_mode: small_only
+    requested_files:
+      - "HI-Small_Trans.csv"
+      - "HI-Small_Patterns.txt"
+      - "LI-Small_Trans.csv"
+      - "LI-Small_Patterns.txt"
+    disallowed_globs:
+      - "*Medium*"
+      - "*Large*"
+      - "*medium*"
+      - "*large*"
+    expected_files:
+      - pattern: "HI-Small_Trans.csv"
+        min_files: 1
+        min_file_size_mb: 10.0
+        min_rows: 100000
+        max_rows: 20000000
+        label_column: "Is Laundering"
+      - pattern: "LI-Small_Trans.csv"
+        min_files: 1
+        min_file_size_mb: 10.0
+        min_rows: 100000
+        max_rows: 20000000
+        label_column: "Is Laundering"
+      - pattern: "HI-Small_Patterns.txt"
+        min_files: 1
+        min_file_size_mb: 0.001
+        min_rows: 1
+        max_rows: 20000000
+        label_column: null
+      - pattern: "LI-Small_Patterns.txt"
+        min_files: 1
+        min_file_size_mb: 0.001
+        min_rows: 1
+        max_rows: 20000000
+        label_column: null
+    notes: "Keeps only HI-Small and LI-Small files; Medium/Large files are deleted if fetched."
+
+  paysim:
+    display_name: "PaySim Synthetic Financial Datasets For Fraud Detection"
+    kind: dataset
+    slug: "ealaxi/paysim1"
+    search_query: "paysim1"
+    target_dir: "data/raw/paysim"
+    requires_rules_acceptance: false
+    download_mode: full
+    expected_files:
+      - pattern: "PS_*.csv"
+        min_files: 1
+        min_file_size_mb: 100.0
+        min_rows: 6000000
+        max_rows: 6700000
+        label_column: "isFraud"
+    notes: "Expects ~6.36M rows in PS_*_log.csv with isFraud label column."
