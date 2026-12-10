@@ -301,18 +301,23 @@ def run_baf_stage(cfg: dict[str, Any], models_override: list[str] | None = None)
     return payload
 
 
-def run_paysim_stage(cfg: dict[str, Any], models_override: list[str] | None = None) -> dict[str, Any]:
+def run_paysim_stage(
+    cfg: dict[str, Any],
+    models_override: list[str] | None = None,
+    mode_override: str | None = None,
+) -> dict[str, Any]:
     seed = int(cfg.get("seed", 42))
     seed_everything(seed)
     tracker = MemoryTracker()
 
+    mode = mode_override or str(cfg.get("mode", "realtime"))
     raw_dir = ROOT / cfg.get("raw_dir", "data/raw/paysim")
     cache_dir = ROOT / cfg.get("cache_dir", "cache/paysim")
     reports_dir = ROOT / cfg.get("reports_dir", "reports")
     split_cfg = cfg["split"]
 
     df = load_paysim(raw_dir=raw_dir, cache_dir=cache_dir)
-    feat_df, num_cols, cat_cols = add_paysim_features(df)
+    feat_df, num_cols, cat_cols = add_paysim_features(df, mode=mode)
     del df
     release_memory()
 
@@ -337,12 +342,17 @@ def run_paysim_stage(cfg: dict[str, Any], models_override: list[str] | None = No
     del split
     release_memory()
 
+    run_cfg = dict(cfg)
+    if mode == "post_hoc_audit":
+        run_cfg["models_dir"] = "models/paysim_post_hoc_audit"
+
     suite = _train_tabular_suite(
-        "paysim", cfg, x_train, y_train, x_val, y_val, x_test, y_test, preprocessor, tracker, models_override
+        "paysim", run_cfg, x_train, y_train, x_val, y_val, x_test, y_test, preprocessor, tracker, models_override
     )
     mem_stats = tracker.sample()
     payload = {
         "dataset": "paysim",
+        "mode": mode,
         "best_model": suite["best_model"],
         "models": suite["models"],
         "shap_top_features": suite["shap_top_features"],
@@ -353,9 +363,12 @@ def run_paysim_stage(cfg: dict[str, Any], models_override: list[str] | None = No
             **hardware_summary(ROOT),
         },
     }
-    payload = _merge_partial_metrics(reports_dir, "paysim", payload, models_override is not None)
-    save_metrics_json(payload, reports_dir / "paysim_metrics.json")
-    update_comparison_tables(reports_dir)
+    if mode == "post_hoc_audit":
+        save_metrics_json(payload, reports_dir / "paysim_post_hoc_audit.json")
+    else:
+        payload = _merge_partial_metrics(reports_dir, "paysim", payload, models_override is not None)
+        save_metrics_json(payload, reports_dir / "paysim_metrics.json")
+        update_comparison_tables(reports_dir)
     release_memory()
     return payload
 
@@ -589,18 +602,21 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dataset", required=True, choices=["baf", "paysim", "ieee_cis", "ibm_aml"])
     parser.add_argument("--model", default="all", help="Model name or 'all' from config.")
     parser.add_argument("--config", type=Path, required=True, help="Path to YAML config.")
+    parser.add_argument("--mode", default=None, help="Optional PaySim mode override (realtime | post_hoc_audit).")
     args = parser.parse_args(argv)
 
     cfg = _load_config(args.config)
     models_override = None if args.model == "all" else [args.model]
 
-    runners = {
-        "baf": run_baf_stage,
-        "paysim": run_paysim_stage,
-        "ieee_cis": run_ieee_cis_stage,
-        "ibm_aml": run_ibm_aml_stage,
-    }
-    res = runners[args.dataset](cfg, models_override=models_override)
+    if args.dataset == "paysim":
+        res = run_paysim_stage(cfg, models_override=models_override, mode_override=args.mode)
+    else:
+        runners = {
+            "baf": run_baf_stage,
+            "ieee_cis": run_ieee_cis_stage,
+            "ibm_aml": run_ibm_aml_stage,
+        }
+        res = runners[args.dataset](cfg, models_override=models_override)
     logger.info(
         "Stage (%s) finished. Best=%s PeakRAM=%.2fGB PeakVRAM=%.2fGB",
         args.dataset,

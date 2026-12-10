@@ -6,6 +6,13 @@ models_dir: models/paysim
 reports_dir: reports
 seed: 42
 
+# Execution modes:
+# - "realtime" (headline): pre-decision features only (oldbalanceOrg, oldbalanceDest,
+#   full_drain_flag, type, amount, step-based velocity/pass-through). Excludes newbalance*.
+# - "post_hoc_audit": adds post-transaction orig_balance_mismatch and dest_balance_mismatch
+#   (simulation artifact; reported separately and never used as headline benchmark).
+mode: realtime
+
 split:
   time_col: step
   train_frac: 0.70
@@ -22,7 +29,7 @@ models:
 
 optuna:
   trials: 4
-  timeout_sec: 90
+  timeout_sec: 120
 
 imbalance_strategy: class_weight
 precision_k: 1000

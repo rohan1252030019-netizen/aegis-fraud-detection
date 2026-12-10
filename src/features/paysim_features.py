@@ -5,12 +5,21 @@ import numpy as np
 import pandas as pd
 
 
-def add_paysim_features(df: pd.DataFrame) -> tuple[pd.DataFrame, list[str], list[str]]:
-    """Compute strictly past-only velocity, spike, and pass-through features.
+def add_paysim_features(
+    df: pd.DataFrame,
+    mode: str = "realtime",
+) -> tuple[pd.DataFrame, list[str], list[str]]:
+    """Compute strictly past-only velocity, dormancy, and pass-through features.
 
-    Assumes ``df`` is chronologically ordered by ``step``. All rolling/cumulative
-    statistics subtract the current transaction so zero future information leaks.
+    Modes:
+    - ``realtime`` (default): only features known BEFORE decision time (pre-transaction
+      ``oldbalanceOrg`` / ``oldbalanceDest``, ``full_drain_flag``, ``type``, ``amount``,
+      and ``step``-based past-only velocity/pass-through). Excludes ``newbalance*``.
+    - ``post_hoc_audit``: adds post-transaction ``orig_balance_mismatch`` and
+      ``dest_balance_mismatch`` for audit/simulation-artifact comparison only.
     """
+    if mode not in {"realtime", "post_hoc_audit"}:
+        raise ValueError(f"Unsupported PaySim mode '{mode}'; expected 'realtime' or 'post_hoc_audit'.")
     out = df.sort_values("step", kind="mergesort").reset_index(drop=True)
     amt = out["amount"].to_numpy(dtype=np.float32)
     steps = out["step"].to_numpy(dtype=np.float32)
@@ -22,21 +31,25 @@ def add_paysim_features(df: pd.DataFrame) -> tuple[pd.DataFrame, list[str], list
     ).astype(np.float32)
     out["dest_is_merchant"] = out["nameDest"].astype(str).str.startswith("M").astype(np.float32)
 
-    # Derived PaySim balance-consistency and full-drain signals (isFlaggedFraud remains dropped).
-    if {"oldbalanceOrg", "newbalanceOrig", "oldbalanceDest", "newbalanceDest"}.issubset(out.columns):
-        old_org = out["oldbalanceOrg"].to_numpy(dtype=np.float32)
+    old_org = (
+        out["oldbalanceOrg"].to_numpy(dtype=np.float32)
+        if "oldbalanceOrg" in out.columns
+        else np.zeros(len(out), dtype=np.float32)
+    )
+    old_dst = (
+        out["oldbalanceDest"].to_numpy(dtype=np.float32)
+        if "oldbalanceDest" in out.columns
+        else np.zeros(len(out), dtype=np.float32)
+    )
+    out["oldbalanceOrg"] = old_org
+    out["oldbalanceDest"] = old_dst
+    out["full_drain_flag"] = ((old_org > 0.0) & (np.abs(old_org - amt) <= 1e-2)).astype(np.float32)
+
+    if mode == "post_hoc_audit" and {"newbalanceOrig", "newbalanceDest"}.issubset(out.columns):
         new_org = out["newbalanceOrig"].to_numpy(dtype=np.float32)
-        old_dst = out["oldbalanceDest"].to_numpy(dtype=np.float32)
         new_dst = out["newbalanceDest"].to_numpy(dtype=np.float32)
         out["orig_balance_mismatch"] = (old_org - amt - new_org).astype(np.float32)
         out["dest_balance_mismatch"] = (old_dst + amt - new_dst).astype(np.float32)
-        out["full_drain_flag"] = ((old_org > 0.0) & (np.abs(old_org - amt) <= 1e-2)).astype(
-            np.float32
-        )
-    else:
-        out["orig_balance_mismatch"] = np.zeros(len(out), dtype=np.float32)
-        out["dest_balance_mismatch"] = np.zeros(len(out), dtype=np.float32)
-        out["full_drain_flag"] = np.zeros(len(out), dtype=np.float32)
 
     # Sender (nameOrig) past-only cumulative velocity & dormancy
     orig_grp = out.groupby("nameOrig", sort=False, observed=False)
@@ -118,9 +131,11 @@ def add_paysim_features(df: pd.DataFrame) -> tuple[pd.DataFrame, list[str], list
         "orig_prior_inbound_sum",
         "pass_through_ratio",
         "rapid_passthrough_flag",
-        "orig_balance_mismatch",
-        "dest_balance_mismatch",
+        "oldbalanceOrg",
+        "oldbalanceDest",
         "full_drain_flag",
     ]
+    if mode == "post_hoc_audit":
+        num_cols.extend(["orig_balance_mismatch", "dest_balance_mismatch"])
     cat_cols = ["type"]
     return out, num_cols, cat_cols
