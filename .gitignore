@@ -46,14 +46,14 @@ coverage.xml
 htmlcov/
 
 # Local ML pipeline cache, tracking & model artifacts
-cache/
-mlruns/
-mlartifacts/
-models/
+/cache/
+/mlruns/
+/mlartifacts/
+/models/
 reports/*.png
 reports/*.pdf
 reports/*.html
-.venv/
+/.venv/
 
 # Local databases, runtime audit anchors & uploads
 *.db

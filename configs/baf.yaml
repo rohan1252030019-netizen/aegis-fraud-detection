@@ -1,0 +1,43 @@
+dataset: baf
+raw_dir: data/raw/baf
+cache_dir: cache/baf
+mlflow_dir: mlruns
+models_dir: models/baf
+reports_dir: reports
+seed: 42
+
+split:
+  time_col: month
+  train_max_month: 5
+  val_month: 6
+  test_month: 7
+
+cost:
+  missed_fraud: 10.0
+  false_alert: 1.0
+
+models:
+  - logistic_regression
+  - lightgbm
+  - xgboost
+
+optuna:
+  trials: 4
+  timeout_sec: 90
+
+imbalance_strategy: class_weight
+precision_k: 1000
+shap_sample_rows: 2000
+
+protected_attributes:
+  age_col: customer_age
+  age_cutoff: 50
+  income_col: income
+
+variants:
+  - Base
+  - Variant I
+  - Variant II
+  - Variant III
+  - Variant IV
+  - Variant V

@@ -1,0 +1,4 @@
+dataset,model,device,pr_auc,roc_auc,recall_at_1pct_fpr,precision_at_k,f1,ece,threshold
+baf,xgboost,cuda,0.1984,0.8954,0.2507,0.307,0.2838,0.0032,0.1125
+baf,logistic_regression,cpu,0.1715,0.8844,0.2129,0.277,0.251,0.0042,0.1071
+baf,lightgbm,cpu,0.1486,0.8694,0.2171,0.263,0.2369,0.0037,0.1014

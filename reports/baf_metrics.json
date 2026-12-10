@@ -1,0 +1,518 @@
+{
+  "dataset": "baf",
+  "best_model": "xgboost",
+  "models": {
+    "logistic_regression": {
+      "device": "cpu",
+      "best_params": {},
+      "val": {
+        "n_samples": 108168,
+        "n_positives": 1450,
+        "positive_rate": 0.013405073589231566,
+        "pr_auc": 0.1497826109009221,
+        "roc_auc": 0.8821505017089836,
+        "recall_at_1pct_fpr": 0.21655172413793103,
+        "precision_at_1000": 0.254,
+        "threshold": 0.10714285714285714,
+        "f1": 0.22598870056497175,
+        "precision": 0.16806722689075632,
+        "recall": 0.3448275862068966,
+        "brier": 0.012130740909583168,
+        "ece": 2.6686079654106638e-20,
+        "confusion_matrix": {
+          "tn": 104243,
+          "fp": 2475,
+          "fn": 950,
+          "tp": 500
+        },
+        "calibration_curve": {
+          "prob_true": [
+            0.00903,
+            0.13271,
+            0.23901,
+            0.32877,
+            0.43434,
+            0.61538,
+            1.0
+          ],
+          "prob_pred": [
+            0.00903,
+            0.13271,
+            0.23901,
+            0.32877,
+            0.43434,
+            0.61538,
+            1.0
+          ]
+        }
+      },
+      "val_expected_cost": 11975.0,
+      "test": {
+        "n_samples": 96843,
+        "n_positives": 1428,
+        "positive_rate": 0.014745515938167962,
+        "pr_auc": 0.1715151619025561,
+        "roc_auc": 0.8843988321105312,
+        "recall_at_1pct_fpr": 0.21288515406162464,
+        "precision_at_1000": 0.277,
+        "threshold": 0.10714285714285714,
+        "f1": 0.2510460251046025,
+        "precision": 0.21897810218978103,
+        "recall": 0.29411764705882354,
+        "brier": 0.013254950527887392,
+        "ece": 0.0041639876638783855,
+        "confusion_matrix": {
+          "tn": 93917,
+          "fp": 1498,
+          "fn": 1008,
+          "tp": 420
+        },
+        "calibration_curve": {
+          "prob_true": [
+            0.01062,
+            0.18487,
+            0.29167,
+            0.43038,
+            0.5122,
+            0.8,
+            1.0
+          ],
+          "prob_pred": [
+            0.00751,
+            0.1322,
+            0.2367,
+            0.32877,
+            0.4263,
+            0.61538,
+            1.0
+          ]
+        }
+      },
+      "artifact_path": "models\\baf\\logistic_regression.joblib"
+    },
+    "lightgbm": {
+      "device": "cpu",
+      "best_params": {
+        "n_estimators": 276,
+        "learning_rate": 0.09441609766876465,
+        "num_leaves": 89,
+        "subsample": 0.8624217733388136,
+        "colsample_bytree": 0.6561753482887408,
+        "min_child_samples": 98
+      },
+      "val": {
+        "n_samples": 108168,
+        "n_positives": 1450,
+        "positive_rate": 0.013405073589231566,
+        "pr_auc": 0.13751352936403127,
+        "roc_auc": 0.8705340985685123,
+        "recall_at_1pct_fpr": 0.15586206896551724,
+        "precision_at_1000": 0.24,
+        "threshold": 0.10144927536231885,
+        "f1": 0.21901883282957452,
+        "precision": 0.16520519116099613,
+        "recall": 0.32482758620689656,
+        "brier": 0.012192345276391469,
+        "ece": 1.8829883836704465e-18,
+        "confusion_matrix": {
+          "tn": 104338,
+          "fp": 2380,
+          "fn": 979,
+          "tp": 471
+        },
+        "calibration_curve": {
+          "prob_true": [
+            0.0093,
+            0.13731,
+            0.29741,
+            0.31034,
+            0.49315,
+            0.73684
+          ],
+          "prob_pred": [
+            0.0093,
+            0.13731,
+            0.29741,
+            0.31034,
+            0.49315,
+            0.73684
+          ]
+        }
+      },
+      "val_expected_cost": 12170.0,
+      "test": {
+        "n_samples": 96843,
+        "n_positives": 1428,
+        "positive_rate": 0.014745515938167962,
+        "pr_auc": 0.1485672872064422,
+        "roc_auc": 0.869370078901969,
+        "recall_at_1pct_fpr": 0.21708683473389356,
+        "precision_at_1000": 0.263,
+        "threshold": 0.10144927536231885,
+        "f1": 0.23694419576245898,
+        "precision": 0.2064482579303172,
+        "recall": 0.27801120448179273,
+        "brier": 0.013396327753000764,
+        "ece": 0.003696012850430311,
+        "confusion_matrix": {
+          "tn": 93889,
+          "fp": 1526,
+          "fn": 1031,
+          "tp": 397
+        },
+        "calibration_curve": {
+          "prob_true": [
+            0.01086,
+            0.18356,
+            0.3254,
+            0.40909,
+            0.675,
+            0.375
+          ],
+          "prob_pred": [
+            0.00812,
+            0.13599,
+            0.29697,
+            0.31034,
+            0.49315,
+            0.73684
+          ]
+        }
+      },
+      "artifact_path": "models\\baf\\lightgbm.joblib"
+    },
+    "xgboost": {
+      "device": "cuda",
+      "best_params": {
+        "n_estimators": 625,
+        "learning_rate": 0.029259165815356234,
+        "max_depth": 5,
+        "subsample": 0.7050213529560302,
+        "colsample_bytree": 0.7412726728878614,
+        "reg_lambda": 2.4082072654535422
+      },
+      "val": {
+        "n_samples": 108168,
+        "n_positives": 1450,
+        "positive_rate": 0.013405073589231566,
+        "pr_auc": 0.17758710916637802,
+        "roc_auc": 0.8954981902028614,
+        "recall_at_1pct_fpr": 0.2096551724137931,
+        "precision_at_1000": 0.292,
+        "threshold": 0.11252268602540834,
+        "f1": 0.2515230635335074,
+        "precision": 0.18372536554354738,
+        "recall": 0.3986206896551724,
+        "brier": 0.011849821581910632,
+        "ece": 1.0777070629543066e-19,
+        "confusion_matrix": {
+          "tn": 104150,
+          "fp": 2568,
+          "fn": 872,
+          "tp": 578
+        },
+        "calibration_curve": {
+          "prob_true": [
+            0.00828,
+            0.13122,
+            0.23077,
+            0.35673,
+            0.5,
+            0.57282,
+            0.83333,
+            1.0
+          ],
+          "prob_pred": [
+            0.00828,
+            0.13122,
+            0.23077,
+            0.35673,
+            0.5,
+            0.57282,
+            0.83333,
+            1.0
+          ]
+        }
+      },
+      "val_expected_cost": 11288.0,
+      "test": {
+        "n_samples": 96843,
+        "n_positives": 1428,
+        "positive_rate": 0.014745515938167962,
+        "pr_auc": 0.19840258575152533,
+        "roc_auc": 0.8954161688780736,
+        "recall_at_1pct_fpr": 0.2507002801120448,
+        "precision_at_1000": 0.307,
+        "threshold": 0.11252268602540834,
+        "f1": 0.28376606346708627,
+        "precision": 0.22683438155136268,
+        "recall": 0.3788515406162465,
+        "brier": 0.012904713280685615,
+        "ece": 0.0031602184181396065,
+        "confusion_matrix": {
+          "tn": 93571,
+          "fp": 1844,
+          "fn": 887,
+          "tp": 541
+        },
+        "calibration_curve": {
+          "prob_true": [
+            0.00936,
+            0.1741,
+            0.28439,
+            0.4,
+            0.61194,
+            1.0,
+            1.0
+          ],
+          "prob_pred": [
+            0.00727,
+            0.13124,
+            0.233,
+            0.35524,
+            0.5742,
+            0.83333,
+            1.0
+          ]
+        }
+      },
+      "artifact_path": "models\\baf\\xgboost.joblib"
+    }
+  },
+  "fairness_age": [
+    {
+      "group": "age<50",
+      "n_samples": 84176,
+      "n_positives": 1010,
+      "tpr": 0.3099,
+      "fpr": 0.0146,
+      "pr_auc": 0.1578,
+      "flagged_rate": 0.0181
+    },
+    {
+      "group": "age>=50",
+      "n_samples": 12667,
+      "n_positives": 418,
+      "tpr": 0.5455,
+      "fpr": 0.0516,
+      "pr_auc": 0.2948,
+      "flagged_rate": 0.0679
+    }
+  ],
+  "fairness_income": [
+    {
+      "group": "(0.099, 0.4]",
+      "n_samples": 27617,
+      "n_positives": 221,
+      "tpr": 0.2851,
+      "fpr": 0.0058,
+      "pr_auc": 0.1914,
+      "flagged_rate": 0.0081
+    },
+    {
+      "group": "(0.4, 0.7]",
+      "n_samples": 25606,
+      "n_positives": 272,
+      "tpr": 0.2757,
+      "fpr": 0.0107,
+      "pr_auc": 0.1416,
+      "flagged_rate": 0.0135
+    },
+    {
+      "group": "(0.7, 0.9]",
+      "n_samples": 43620,
+      "n_positives": 935,
+      "tpr": 0.431,
+      "fpr": 0.0331,
+      "pr_auc": 0.2184,
+      "flagged_rate": 0.0417
+    }
+  ],
+  "variant_shift": [
+    {
+      "variant": "Base",
+      "pr_auc": 0.1984,
+      "roc_auc": 0.8954,
+      "recall_at_1pct_fpr": 0.2507,
+      "f1": 0.2838
+    },
+    {
+      "variant": "Variant I",
+      "pr_auc": 0.1847,
+      "roc_auc": 0.8888,
+      "recall_at_1pct_fpr": 0.2115,
+      "f1": 0.2559
+    },
+    {
+      "variant": "Variant II",
+      "pr_auc": 0.1935,
+      "roc_auc": 0.8939,
+      "recall_at_1pct_fpr": 0.2619,
+      "f1": 0.2499
+    },
+    {
+      "variant": "Variant III",
+      "pr_auc": 0.0968,
+      "roc_auc": 0.8684,
+      "recall_at_1pct_fpr": 0.1911,
+      "f1": 0.1554
+    },
+    {
+      "variant": "Variant IV",
+      "pr_auc": 0.0968,
+      "roc_auc": 0.8684,
+      "recall_at_1pct_fpr": 0.1911,
+      "f1": 0.1554
+    },
+    {
+      "variant": "Variant V",
+      "pr_auc": 0.1069,
+      "roc_auc": 0.8749,
+      "recall_at_1pct_fpr": 0.2266,
+      "f1": 0.1625
+    }
+  ],
+  "shap_top_features": [
+    {
+      "feature": "housing_status__te",
+      "mean_abs_shap": 0.429301
+    },
+    {
+      "feature": "phone_home_valid",
+      "mean_abs_shap": 0.400843
+    },
+    {
+      "feature": "name_email_similarity",
+      "mean_abs_shap": 0.329695
+    },
+    {
+      "feature": "keep_alive_session",
+      "mean_abs_shap": 0.313989
+    },
+    {
+      "feature": "device_os__freq",
+      "mean_abs_shap": 0.296132
+    },
+    {
+      "feature": "device_os__te",
+      "mean_abs_shap": 0.276241
+    },
+    {
+      "feature": "has_other_cards",
+      "mean_abs_shap": 0.267455
+    },
+    {
+      "feature": "email_is_free",
+      "mean_abs_shap": 0.252484
+    },
+    {
+      "feature": "income",
+      "mean_abs_shap": 0.244471
+    },
+    {
+      "feature": "current_address_months_count",
+      "mean_abs_shap": 0.243816
+    },
+    {
+      "feature": "address_stability_ratio",
+      "mean_abs_shap": 0.242374
+    },
+    {
+      "feature": "prev_address_months_count",
+      "mean_abs_shap": 0.2014
+    },
+    {
+      "feature": "bank_branch_count_8w",
+      "mean_abs_shap": 0.192177
+    },
+    {
+      "feature": "employment_status__te",
+      "mean_abs_shap": 0.167792
+    },
+    {
+      "feature": "credit_risk_score",
+      "mean_abs_shap": 0.16298
+    }
+  ],
+  "drift_top_features": [
+    {
+      "feature": "velocity_4w",
+      "psi": 3.698,
+      "ks_stat": 0.8682,
+      "ks_pvalue": 0.0,
+      "severity": "HIGH"
+    },
+    {
+      "feature": "velocity_24h",
+      "psi": 2.3169,
+      "ks_stat": 0.6171,
+      "ks_pvalue": 0.0,
+      "severity": "HIGH"
+    },
+    {
+      "feature": "velocity_6h",
+      "psi": 1.2211,
+      "ks_stat": 0.4457,
+      "ks_pvalue": 0.0,
+      "severity": "HIGH"
+    },
+    {
+      "feature": "zip_count_4w",
+      "psi": 0.788,
+      "ks_stat": 0.3569,
+      "ks_pvalue": 0.0,
+      "severity": "HIGH"
+    },
+    {
+      "feature": "date_of_birth_distinct_emails_4w",
+      "psi": 0.4245,
+      "ks_stat": 0.2737,
+      "ks_pvalue": 0.0,
+      "severity": "HIGH"
+    },
+    {
+      "feature": "credit_risk_score",
+      "psi": 0.2414,
+      "ks_stat": 0.1555,
+      "ks_pvalue": 0.0,
+      "severity": "MODERATE"
+    },
+    {
+      "feature": "current_address_months_count",
+      "psi": 0.0902,
+      "ks_stat": 0.1126,
+      "ks_pvalue": 0.0,
+      "severity": "STABLE"
+    },
+    {
+      "feature": "bank_branch_count_8w",
+      "psi": 0.0846,
+      "ks_stat": 0.115,
+      "ks_pvalue": 0.0,
+      "severity": "STABLE"
+    },
+    {
+      "feature": "income",
+      "psi": 0.057,
+      "ks_stat": 0.1044,
+      "ks_pvalue": 0.0,
+      "severity": "STABLE"
+    },
+    {
+      "feature": "customer_age",
+      "psi": 0.0451,
+      "ks_stat": 0.0593,
+      "ks_pvalue": 0.0,
+      "severity": "STABLE"
+    }
+  ],
+  "resources": {
+    "peak_rss_gb": 1.11,
+    "peak_vram_gb": 0.0,
+    "cuda_available": true,
+    "device_name": "NVIDIA GeForce RTX 4050 Laptop GPU",
+    "free_disk_gb": 66.0,
+    "cache_gb": 0.268,
+    "models_gb": 0.002
+  }
+}
