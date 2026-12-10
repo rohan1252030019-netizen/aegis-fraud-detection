@@ -1,0 +1,29 @@
+dataset: paysim
+raw_dir: data/raw/paysim
+cache_dir: cache/paysim
+mlflow_dir: mlruns
+models_dir: models/paysim
+reports_dir: reports
+seed: 42
+
+split:
+  time_col: step
+  train_frac: 0.70
+  val_frac: 0.15
+
+cost:
+  missed_fraud: 15.0
+  false_alert: 1.0
+
+models:
+  - logistic_regression
+  - lightgbm
+  - xgboost
+
+optuna:
+  trials: 4
+  timeout_sec: 90
+
+imbalance_strategy: class_weight
+precision_k: 1000
+shap_sample_rows: 2000

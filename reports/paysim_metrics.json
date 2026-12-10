@@ -1,0 +1,383 @@
+{
+  "dataset": "paysim",
+  "best_model": "xgboost",
+  "models": {
+    "logistic_regression": {
+      "device": "cpu",
+      "best_params": {},
+      "val": {
+        "n_samples": 973173,
+        "n_positives": 570,
+        "positive_rate": 0.0005857129205187567,
+        "pr_auc": 0.0049372045327448185,
+        "roc_auc": 0.8738591913171476,
+        "recall_at_1pct_fpr": 0.13333333333333333,
+        "precision_at_1000": 0.015,
+        "threshold": 0.014177978883861237,
+        "f1": 0.024195624195624196,
+        "precision": 0.014177978883861237,
+        "recall": 0.0824561403508772,
+        "brier": 0.000583676346388123,
+        "ece": 0.0,
+        "confusion_matrix": {
+          "tn": 969335,
+          "fp": 3268,
+          "fn": 523,
+          "tp": 47
+        },
+        "calibration_curve": {
+          "prob_true": [
+            0.00059
+          ],
+          "prob_pred": [
+            0.00059
+          ]
+        }
+      },
+      "val_expected_cost": 11113.0,
+      "test": {
+        "n_samples": 955744,
+        "n_positives": 4010,
+        "positive_rate": 0.004195684199953125,
+        "pr_auc": 0.08623224604116536,
+        "roc_auc": 0.8818425204433392,
+        "recall_at_1pct_fpr": 0.24089775561097257,
+        "precision_at_1000": 0.393,
+        "threshold": 0.014177978883861237,
+        "f1": 0.1523453715234537,
+        "precision": 0.4542079207920792,
+        "recall": 0.09152119700748129,
+        "brier": 0.004166742759868732,
+        "ece": 0.003694422943140924,
+        "confusion_matrix": {
+          "tn": 951293,
+          "fp": 441,
+          "fn": 3643,
+          "tp": 367
+        },
+        "calibration_curve": {
+          "prob_true": [
+            0.0042
+          ],
+          "prob_pred": [
+            0.0005
+          ]
+        }
+      },
+      "artifact_path": "models\\paysim\\logistic_regression.joblib"
+    },
+    "lightgbm": {
+      "device": "cpu",
+      "best_params": {
+        "n_estimators": 444,
+        "learning_rate": 0.03370158413473581,
+        "num_leaves": 90,
+        "subsample": 0.6918481581956125,
+        "colsample_bytree": 0.7376433945605655,
+        "min_child_samples": 49
+      },
+      "val": {
+        "n_samples": 973173,
+        "n_positives": 570,
+        "positive_rate": 0.0005857129205187567,
+        "pr_auc": 0.0198819849958601,
+        "roc_auc": 0.7009976510673447,
+        "recall_at_1pct_fpr": 0.387719298245614,
+        "precision_at_1000": 0.046,
+        "threshold": 0.04784313725490196,
+        "f1": 0.08541666666666667,
+        "precision": 0.04846335697399527,
+        "recall": 0.35964912280701755,
+        "brier": 0.0005751898915824945,
+        "ece": 5.3251377910641835e-08,
+        "confusion_matrix": {
+          "tn": 968578,
+          "fp": 4025,
+          "fn": 365,
+          "tp": 205
+        },
+        "calibration_curve": {
+          "prob_true": [
+            0.00059
+          ],
+          "prob_pred": [
+            0.00059
+          ]
+        }
+      },
+      "val_expected_cost": 9500.0,
+      "test": {
+        "n_samples": 955744,
+        "n_positives": 4010,
+        "positive_rate": 0.004195684199953125,
+        "pr_auc": 0.06317306339626406,
+        "roc_auc": 0.6805562708648234,
+        "recall_at_1pct_fpr": 0.35785536159601,
+        "precision_at_1000": 0.086,
+        "threshold": 0.04784313725490196,
+        "f1": 0.22745722244329486,
+        "precision": 0.16703682057276448,
+        "recall": 0.35635910224438905,
+        "brier": 0.004071108358845172,
+        "ece": 0.0033883921157231937,
+        "confusion_matrix": {
+          "tn": 944608,
+          "fp": 7126,
+          "fn": 2581,
+          "tp": 1429
+        },
+        "calibration_curve": {
+          "prob_true": [
+            0.0042
+          ],
+          "prob_pred": [
+            0.00081
+          ]
+        }
+      },
+      "artifact_path": "models\\paysim\\lightgbm.joblib"
+    },
+    "xgboost": {
+      "device": "cuda",
+      "best_params": {
+        "n_estimators": 276,
+        "learning_rate": 0.09441609766876465,
+        "max_depth": 7,
+        "subsample": 0.8624217733388136,
+        "colsample_bytree": 0.6561753482887408,
+        "reg_lambda": 9.138013915892865
+      },
+      "val": {
+        "n_samples": 973173,
+        "n_positives": 570,
+        "positive_rate": 0.0005857129205187567,
+        "pr_auc": 0.36373663904273995,
+        "roc_auc": 0.9695229203253465,
+        "recall_at_1pct_fpr": 0.743859649122807,
+        "precision_at_1000": 0.244,
+        "threshold": 0.03206724782067248,
+        "f1": 0.1575492341356674,
+        "precision": 0.09144792548687553,
+        "recall": 0.5684210526315789,
+        "brier": 0.00041046778025941093,
+        "ece": 1.08378661696728e-20,
+        "confusion_matrix": {
+          "tn": 969384,
+          "fp": 3219,
+          "fn": 246,
+          "tp": 324
+        },
+        "calibration_curve": {
+          "prob_true": [
+            0.00036,
+            0.25,
+            0.375,
+            0.41667,
+            0.56494,
+            0.775,
+            0.98876
+          ],
+          "prob_pred": [
+            0.00036,
+            0.25,
+            0.375,
+            0.41667,
+            0.56494,
+            0.775,
+            0.98876
+          ]
+        }
+      },
+      "val_expected_cost": 6909.0,
+      "test": {
+        "n_samples": 955744,
+        "n_positives": 4010,
+        "positive_rate": 0.004195684199953125,
+        "pr_auc": 0.4960239157729649,
+        "roc_auc": 0.9722377718104109,
+        "recall_at_1pct_fpr": 0.714713216957606,
+        "precision_at_1000": 0.939,
+        "threshold": 0.03206724782067248,
+        "f1": 0.45823118989251366,
+        "precision": 0.36840509399636145,
+        "recall": 0.6059850374064838,
+        "brier": 0.002771959774394543,
+        "ece": 0.002151879549019036,
+        "confusion_matrix": {
+          "tn": 947568,
+          "fp": 4166,
+          "fn": 1580,
+          "tp": 2430
+        },
+        "calibration_curve": {
+          "prob_true": [
+            0.00243,
+            0.28571,
+            0.45,
+            0.47059,
+            0.18852,
+            0.59981,
+            1.0,
+            0.87838,
+            0.95714
+          ],
+          "prob_pred": [
+            0.00043,
+            0.15622,
+            0.2505,
+            0.37605,
+            0.41636,
+            0.56488,
+            0.64125,
+            0.77894,
+            0.98879
+          ]
+        }
+      },
+      "artifact_path": "models\\paysim\\xgboost.joblib"
+    }
+  },
+  "shap_top_features": [
+    {
+      "feature": "is_transfer_or_cashout",
+      "mean_abs_shap": 2.835947
+    },
+    {
+      "feature": "type__te",
+      "mean_abs_shap": 1.171295
+    },
+    {
+      "feature": "hour_of_day",
+      "mean_abs_shap": 0.425556
+    },
+    {
+      "feature": "dest_prior_in_sum",
+      "mean_abs_shap": 0.394325
+    },
+    {
+      "feature": "dest_prior_in_count",
+      "mean_abs_shap": 0.289957
+    },
+    {
+      "feature": "amount",
+      "mean_abs_shap": 0.285995
+    },
+    {
+      "feature": "type__freq",
+      "mean_abs_shap": 0.245959
+    },
+    {
+      "feature": "dest_is_merchant",
+      "mean_abs_shap": 0.177115
+    },
+    {
+      "feature": "dest_hours_since_last_in",
+      "mean_abs_shap": 0.163591
+    },
+    {
+      "feature": "orig_amt_to_prior_mean",
+      "mean_abs_shap": 0.095438
+    },
+    {
+      "feature": "amount_log1p",
+      "mean_abs_shap": 0.070358
+    },
+    {
+      "feature": "orig_prior_tx_count",
+      "mean_abs_shap": 0.000187
+    },
+    {
+      "feature": "orig_prior_amt_sum",
+      "mean_abs_shap": 8.2e-05
+    },
+    {
+      "feature": "pass_through_ratio",
+      "mean_abs_shap": 7e-05
+    },
+    {
+      "feature": "orig_hours_since_last_tx",
+      "mean_abs_shap": 1.3e-05
+    }
+  ],
+  "drift_top_features": [
+    {
+      "feature": "dest_hours_since_last_in",
+      "psi": 0.5475,
+      "ks_stat": 0.2623,
+      "ks_pvalue": 0.0,
+      "severity": "HIGH"
+    },
+    {
+      "feature": "hour_of_day",
+      "psi": 0.093,
+      "ks_stat": 0.1391,
+      "ks_pvalue": 0.0,
+      "severity": "STABLE"
+    },
+    {
+      "feature": "amount",
+      "psi": 0.0027,
+      "ks_stat": 0.0119,
+      "ks_pvalue": 2e-06,
+      "severity": "STABLE"
+    },
+    {
+      "feature": "amount_log1p",
+      "psi": 0.0027,
+      "ks_stat": 0.0119,
+      "ks_pvalue": 2e-06,
+      "severity": "STABLE"
+    },
+    {
+      "feature": "dest_prior_in_sum",
+      "psi": 0.0026,
+      "ks_stat": 0.0108,
+      "ks_pvalue": 1.9e-05,
+      "severity": "STABLE"
+    },
+    {
+      "feature": "orig_amt_to_prior_mean",
+      "psi": 0.0025,
+      "ks_stat": 0.0115,
+      "ks_pvalue": 4e-06,
+      "severity": "STABLE"
+    },
+    {
+      "feature": "dest_prior_in_count",
+      "psi": 0.0009,
+      "ks_stat": 0.0093,
+      "ks_pvalue": 0.000355,
+      "severity": "STABLE"
+    },
+    {
+      "feature": "is_transfer_or_cashout",
+      "psi": 0.0,
+      "ks_stat": 0.0128,
+      "ks_pvalue": 0.0,
+      "severity": "STABLE"
+    },
+    {
+      "feature": "dest_is_merchant",
+      "psi": 0.0,
+      "ks_stat": 0.007,
+      "ks_pvalue": 0.014013,
+      "severity": "STABLE"
+    },
+    {
+      "feature": "orig_prior_tx_count",
+      "psi": 0.0,
+      "ks_stat": 0.0017,
+      "ks_pvalue": 0.999098,
+      "severity": "STABLE"
+    }
+  ],
+  "resources": {
+    "peak_rss_gb": 1.965,
+    "peak_vram_gb": 0.0,
+    "cuda_available": true,
+    "device_name": "NVIDIA GeForce RTX 4050 Laptop GPU",
+    "free_disk_gb": 65.85,
+    "cache_gb": 0.419,
+    "models_gb": 0.002
+  }
+}
