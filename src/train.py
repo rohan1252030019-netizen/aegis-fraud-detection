@@ -11,7 +11,10 @@ import pandas as pd
 import yaml
 
 from src.data_loaders.baf import load_baf_variant
-from src.data_loaders.base import assert_no_temporal_leakage
+from src.data_loaders.base import assert_no_temporal_leakage, chronological_split
+from src.data_loaders.ibm_aml import load_ibm_aml_small
+from src.data_loaders.ieee_cis import load_ieee_cis
+from src.data_loaders.paysim import load_paysim
 from src.evaluation.drift import compute_drift_report
 from src.evaluation.explainability import compute_shap_summary, plot_calibration_curve
 from src.evaluation.metrics import (
@@ -22,7 +25,18 @@ from src.evaluation.metrics import (
 )
 from src.evaluation.reporting import update_comparison_tables
 from src.features.baf_features import add_baf_features
+from src.features.ibm_aml_features import (
+    add_ibm_aml_tabular_features,
+    build_ibm_aml_account_graph,
+)
+from src.features.ieee_cis_features import (
+    add_ieee_cis_point_in_time_features,
+    fit_apply_ieee_entity_graph,
+)
+from src.features.paysim_features import add_paysim_features
 from src.features.temporal_encoders import TabularPreprocessor
+from src.models.ensemble import fit_calibrated_stacker
+from src.models.gnn import train_gnn_minibatch
 from src.models.tabular import (
     predict_calibrated,
     save_model_artifact,
@@ -41,51 +55,26 @@ def _load_config(config_path: Path) -> dict[str, Any]:
     return yaml.safe_load(config_path.read_text(encoding="utf-8"))
 
 
-def run_baf_stage(cfg: dict[str, Any], models_override: list[str] | None = None) -> dict[str, Any]:
+def _train_tabular_suite(
+    dataset: str,
+    cfg: dict[str, Any],
+    x_train: pd.DataFrame,
+    y_train: np.ndarray,
+    x_val: pd.DataFrame,
+    y_val: np.ndarray,
+    x_test: pd.DataFrame,
+    y_test: np.ndarray,
+    preprocessor: TabularPreprocessor,
+    tracker: MemoryTracker,
+    models_override: list[str] | None = None,
+) -> dict[str, Any]:
+    """Train all configured tabular models, log to MLflow, save bundles, and generate SHAP/calibration."""
     seed = int(cfg.get("seed", 42))
-    seed_everything(seed)
-    tracker = MemoryTracker()
-
-    raw_dir = ROOT / cfg.get("raw_dir", "data/raw/baf")
-    cache_dir = ROOT / cfg.get("cache_dir", "cache/baf")
-    models_dir = ROOT / cfg.get("models_dir", "models/baf")
+    models_dir = ROOT / cfg.get("models_dir", f"models/{dataset}")
     reports_dir = ROOT / cfg.get("reports_dir", "reports")
     mlflow_dir = ROOT / cfg.get("mlflow_dir", "mlruns")
-
-    logger.info("Loading BAF Base dataset from %s", raw_dir)
-    base_df = load_baf_variant("Base", raw_dir=raw_dir, cache_dir=cache_dir)
-    feat_df, num_cols, cat_cols = add_baf_features(base_df)
-    del base_df
-    release_memory()
-
-    split_cfg = cfg["split"]
-    train_df = feat_df[feat_df["month"] <= int(split_cfg["train_max_month"])].reset_index(drop=True)
-    val_df = feat_df[feat_df["month"] == int(split_cfg["val_month"])].reset_index(drop=True)
-    test_df = feat_df[feat_df["month"] == int(split_cfg["test_month"])].reset_index(drop=True)
-    assert_no_temporal_leakage(train_df, val_df, test_df, "month")
-
-    y_train = train_df["fraud_bool"].to_numpy(dtype=np.int64)
-    y_val = val_df["fraud_bool"].to_numpy(dtype=np.int64)
-    y_test = test_df["fraud_bool"].to_numpy(dtype=np.int64)
-    test_ages = test_df["customer_age"].copy()
-    test_income = test_df["income"].copy()
-
-    preprocessor = TabularPreprocessor(
-        numeric_cols=num_cols,
-        categorical_cols=cat_cols,
-        target_col="fraud_bool",
-        scale_numeric=True,
-    )
-    x_train = preprocessor.fit_transform(train_df)
-    x_val = preprocessor.transform(val_df)
-    x_test = preprocessor.transform(test_df)
-
-    drift_rows = compute_drift_report(train_df, test_df, num_cols[:20])
-    del feat_df, train_df, val_df, test_df
-    release_memory()
-    tracker.sample()
-
     selected_models = models_override or list(cfg.get("models", ["logistic_regression", "lightgbm", "xgboost"]))
+
     cost_cfg = cfg.get("cost", {})
     missed_cost = float(cost_cfg.get("missed_fraud", 10.0))
     false_alert_cost = float(cost_cfg.get("false_alert", 1.0))
@@ -97,14 +86,16 @@ def run_baf_stage(cfg: dict[str, Any], models_override: list[str] | None = None)
     best_pr_auc = -1.0
     best_bundle: dict[str, Any] | None = None
     best_thresh = 0.5
+    best_val_prob = np.zeros(len(y_val), dtype=np.float64)
+    best_test_prob = np.zeros(len(y_test), dtype=np.float64)
 
     for m_name in selected_models:
-        logger.info("Training BAF model: %s", m_name)
+        logger.info("Training %s model: %s", dataset, m_name)
         with start_run(
             mlflow_dir,
-            "aegis_baf",
-            run_name=f"baf_{m_name}",
-            params={"dataset": "baf", "model": m_name, "seed": seed, "n_train": len(x_train)},
+            f"aegis_{dataset}",
+            run_name=f"{dataset}_{m_name}",
+            params={"dataset": dataset, "model": m_name, "seed": seed, "n_train": len(x_train)},
         ):
             bundle = train_tabular_model(
                 m_name,
@@ -124,7 +115,6 @@ def run_baf_stage(cfg: dict[str, Any], models_override: list[str] | None = None)
                 y_val, val_prob, missed_fraud_cost=missed_cost, false_alert_cost=false_alert_cost
             )
             val_metrics = compute_classification_metrics(y_val, val_prob, threshold=thresh, precision_k=prec_k)
-
             test_prob = predict_calibrated(bundle, x_test)
             test_metrics = compute_classification_metrics(y_test, test_prob, threshold=thresh, precision_k=prec_k)
 
@@ -142,7 +132,7 @@ def run_baf_stage(cfg: dict[str, Any], models_override: list[str] | None = None)
             artifact_path = models_dir / f"{m_name}.joblib"
             save_model_artifact(
                 {
-                    "dataset": "baf",
+                    "dataset": dataset,
                     "model_name": m_name,
                     "preprocessor": preprocessor,
                     "bundle": bundle,
@@ -167,64 +157,112 @@ def run_baf_stage(cfg: dict[str, Any], models_override: list[str] | None = None)
                 best_model_name = m_name
                 best_bundle = bundle
                 best_thresh = thresh
+                best_val_prob = val_prob
+                best_test_prob = test_prob
 
-    # Fairness & variant-shift evaluation for the best model
-    fairness_age: list[dict[str, Any]] = []
-    fairness_income: list[dict[str, Any]] = []
-    variant_shift: list[dict[str, Any]] = []
     shap_top: list[dict[str, Any]] = []
-
     if best_bundle is not None:
-        best_test_prob = predict_calibrated(best_bundle, x_test)
-        age_groups = pd.Series(np.where(test_ages >= 50, "age>=50", "age<50"))
-        fairness_age = evaluate_group_fairness(y_test, best_test_prob, age_groups, best_thresh)
-        inc_groups = pd.qcut(test_income, q=4, duplicates="drop")
-        fairness_income = evaluate_group_fairness(y_test, best_test_prob, inc_groups.astype(str), best_thresh)
-
         plot_calibration_curve(
             model_results[best_model_name]["test"]["calibration_curve"],
-            f"BAF ({best_model_name}) Calibration",
-            reports_dir / f"cal_baf_{best_model_name}.png",
+            f"{dataset.upper()} ({best_model_name}) Calibration",
+            reports_dir / f"cal_{dataset}_{best_model_name}.png",
         )
-        sample_n = min(int(cfg.get("shap_sample_rows", 2000)), len(x_test))
+        sample_n = min(int(cfg.get("shap_sample_rows", 1500)), len(x_test))
         shap_top = compute_shap_summary(
             best_bundle["model"],
             x_test.sample(sample_n, random_state=seed),
             preprocessor.output_features_,
-            reports_dir / f"shap_baf_{best_model_name}.png",
+            reports_dir / f"shap_{dataset}_{best_model_name}.png",
         )
 
-        # Evaluate temporal/bias shift on month == 7 across all BAF variants (Base & I-V).
-        for variant in cfg.get("variants", ["Base"]):
-            v_df = load_baf_variant(variant, raw_dir=raw_dir, cache_dir=cache_dir)
-            v_test = v_df[v_df["month"] == int(split_cfg["test_month"])].reset_index(drop=True)
-            del v_df
-            v_feat, _, _ = add_baf_features(v_test)
-            y_v = v_feat["fraud_bool"].to_numpy(dtype=np.int64)
-            x_v = preprocessor.transform(v_feat)
-            p_v = predict_calibrated(best_bundle, x_v)
-            m_v = compute_classification_metrics(y_v, p_v, threshold=best_thresh, precision_k=prec_k)
-            variant_shift.append(
-                {
-                    "variant": variant,
-                    "pr_auc": round(m_v["pr_auc"], 4),
-                    "roc_auc": round(m_v["roc_auc"], 4),
-                    "recall_at_1pct_fpr": round(m_v["recall_at_1pct_fpr"], 4),
-                    "f1": round(m_v["f1"], 4),
-                }
-            )
-            del v_test, v_feat, x_v
-            release_memory()
+    return {
+        "best_model": best_model_name,
+        "best_bundle": best_bundle,
+        "best_thresh": best_thresh,
+        "best_val_prob": best_val_prob,
+        "best_test_prob": best_test_prob,
+        "models": model_results,
+        "shap_top_features": shap_top,
+    }
+
+
+def run_baf_stage(cfg: dict[str, Any], models_override: list[str] | None = None) -> dict[str, Any]:
+    seed = int(cfg.get("seed", 42))
+    seed_everything(seed)
+    tracker = MemoryTracker()
+
+    raw_dir = ROOT / cfg.get("raw_dir", "data/raw/baf")
+    cache_dir = ROOT / cfg.get("cache_dir", "cache/baf")
+    reports_dir = ROOT / cfg.get("reports_dir", "reports")
+    split_cfg = cfg["split"]
+
+    base_df = load_baf_variant("Base", raw_dir=raw_dir, cache_dir=cache_dir)
+    feat_df, num_cols, cat_cols = add_baf_features(base_df)
+    del base_df
+    release_memory()
+
+    train_df = feat_df[feat_df["month"] <= int(split_cfg["train_max_month"])].reset_index(drop=True)
+    val_df = feat_df[feat_df["month"] == int(split_cfg["val_month"])].reset_index(drop=True)
+    test_df = feat_df[feat_df["month"] == int(split_cfg["test_month"])].reset_index(drop=True)
+    assert_no_temporal_leakage(train_df, val_df, test_df, "month")
+
+    y_train = train_df["fraud_bool"].to_numpy(dtype=np.int64)
+    y_val = val_df["fraud_bool"].to_numpy(dtype=np.int64)
+    y_test = test_df["fraud_bool"].to_numpy(dtype=np.int64)
+    test_ages = test_df["customer_age"].copy()
+    test_income = test_df["income"].copy()
+
+    preprocessor = TabularPreprocessor(num_cols, cat_cols, "fraud_bool", scale_numeric=True)
+    x_train = preprocessor.fit_transform(train_df)
+    x_val = preprocessor.transform(val_df)
+    x_test = preprocessor.transform(test_df)
+    drift_rows = compute_drift_report(train_df, test_df, num_cols[:20])
+    del feat_df, train_df, val_df, test_df
+    release_memory()
+
+    suite = _train_tabular_suite(
+        "baf", cfg, x_train, y_train, x_val, y_val, x_test, y_test, preprocessor, tracker, models_override
+    )
+
+    age_groups = pd.Series(np.where(test_ages >= 50, "age>=50", "age<50"))
+    fairness_age = evaluate_group_fairness(y_test, suite["best_test_prob"], age_groups, suite["best_thresh"])
+    inc_groups = pd.qcut(test_income, q=4, duplicates="drop")
+    fairness_income = evaluate_group_fairness(
+        y_test, suite["best_test_prob"], inc_groups.astype(str), suite["best_thresh"]
+    )
+
+    prec_k = int(cfg.get("precision_k", 1000))
+    variant_shift: list[dict[str, Any]] = []
+    for variant in cfg.get("variants", ["Base"]):
+        v_df = load_baf_variant(variant, raw_dir=raw_dir, cache_dir=cache_dir)
+        v_test = v_df[v_df["month"] == int(split_cfg["test_month"])].reset_index(drop=True)
+        del v_df
+        v_feat, _, _ = add_baf_features(v_test)
+        y_v = v_feat["fraud_bool"].to_numpy(dtype=np.int64)
+        x_v = preprocessor.transform(v_feat)
+        p_v = predict_calibrated(suite["best_bundle"], x_v)
+        m_v = compute_classification_metrics(y_v, p_v, threshold=suite["best_thresh"], precision_k=prec_k)
+        variant_shift.append(
+            {
+                "variant": variant,
+                "pr_auc": round(m_v["pr_auc"], 4),
+                "roc_auc": round(m_v["roc_auc"], 4),
+                "recall_at_1pct_fpr": round(m_v["recall_at_1pct_fpr"], 4),
+                "f1": round(m_v["f1"], 4),
+            }
+        )
+        del v_test, v_feat, x_v
+        release_memory()
 
     mem_stats = tracker.sample()
     payload = {
         "dataset": "baf",
-        "best_model": best_model_name,
-        "models": model_results,
+        "best_model": suite["best_model"],
+        "models": suite["models"],
         "fairness_age": fairness_age,
         "fairness_income": fairness_income,
         "variant_shift": variant_shift,
-        "shap_top_features": shap_top,
+        "shap_top_features": suite["shap_top_features"],
         "drift_top_features": drift_rows[:10],
         "resources": {
             "peak_rss_gb": round(mem_stats["peak_rss_gb"], 3),
@@ -233,6 +271,299 @@ def run_baf_stage(cfg: dict[str, Any], models_override: list[str] | None = None)
         },
     }
     save_metrics_json(payload, reports_dir / "baf_metrics.json")
+    update_comparison_tables(reports_dir)
+    release_memory()
+    return payload
+
+
+def run_paysim_stage(cfg: dict[str, Any], models_override: list[str] | None = None) -> dict[str, Any]:
+    seed = int(cfg.get("seed", 42))
+    seed_everything(seed)
+    tracker = MemoryTracker()
+
+    raw_dir = ROOT / cfg.get("raw_dir", "data/raw/paysim")
+    cache_dir = ROOT / cfg.get("cache_dir", "cache/paysim")
+    reports_dir = ROOT / cfg.get("reports_dir", "reports")
+    split_cfg = cfg["split"]
+
+    df = load_paysim(raw_dir=raw_dir, cache_dir=cache_dir)
+    feat_df, num_cols, cat_cols = add_paysim_features(df)
+    del df
+    release_memory()
+
+    split = chronological_split(
+        feat_df,
+        time_col=str(split_cfg.get("time_col", "step")),
+        train_frac=float(split_cfg.get("train_frac", 0.70)),
+        val_frac=float(split_cfg.get("val_frac", 0.15)),
+    )
+    del feat_df
+    release_memory()
+
+    y_train = split.train["isFraud"].to_numpy(dtype=np.int64)
+    y_val = split.val["isFraud"].to_numpy(dtype=np.int64)
+    y_test = split.test["isFraud"].to_numpy(dtype=np.int64)
+
+    preprocessor = TabularPreprocessor(num_cols, cat_cols, "isFraud", scale_numeric=True)
+    x_train = preprocessor.fit_transform(split.train)
+    x_val = preprocessor.transform(split.val)
+    x_test = preprocessor.transform(split.test)
+    drift_rows = compute_drift_report(split.train, split.test, num_cols)
+    del split
+    release_memory()
+
+    suite = _train_tabular_suite(
+        "paysim", cfg, x_train, y_train, x_val, y_val, x_test, y_test, preprocessor, tracker, models_override
+    )
+    mem_stats = tracker.sample()
+    payload = {
+        "dataset": "paysim",
+        "best_model": suite["best_model"],
+        "models": suite["models"],
+        "shap_top_features": suite["shap_top_features"],
+        "drift_top_features": drift_rows[:10],
+        "resources": {
+            "peak_rss_gb": round(mem_stats["peak_rss_gb"], 3),
+            "peak_vram_gb": round(mem_stats["peak_vram_gb"], 3),
+            **hardware_summary(ROOT),
+        },
+    }
+    save_metrics_json(payload, reports_dir / "paysim_metrics.json")
+    update_comparison_tables(reports_dir)
+    release_memory()
+    return payload
+
+
+def run_ieee_cis_stage(cfg: dict[str, Any], models_override: list[str] | None = None) -> dict[str, Any]:
+    seed = int(cfg.get("seed", 42))
+    seed_everything(seed)
+    tracker = MemoryTracker()
+
+    raw_dir = ROOT / cfg.get("raw_dir", "data/raw/ieee_cis")
+    cache_dir = ROOT / cfg.get("cache_dir", "cache/ieee_cis")
+    reports_dir = ROOT / cfg.get("reports_dir", "reports")
+    split_cfg = cfg["split"]
+
+    df = load_ieee_cis(raw_dir=raw_dir, cache_dir=cache_dir)
+    feat_df, num_cols, cat_cols = add_ieee_cis_point_in_time_features(df)
+    del df
+    release_memory()
+
+    split = chronological_split(
+        feat_df,
+        time_col=str(split_cfg.get("time_col", "TransactionDT")),
+        train_frac=float(split_cfg.get("train_frac", 0.70)),
+        val_frac=float(split_cfg.get("val_frac", 0.15)),
+    )
+    del feat_df
+    release_memory()
+
+    tr_df, va_df, te_df, graph_cols = fit_apply_ieee_entity_graph(split.train, split.val, split.test)
+    del split
+    release_memory()
+    all_num_cols = num_cols + graph_cols
+
+    y_train = tr_df["isFraud"].to_numpy(dtype=np.int64)
+    y_val = va_df["isFraud"].to_numpy(dtype=np.int64)
+    y_test = te_df["isFraud"].to_numpy(dtype=np.int64)
+
+    preprocessor = TabularPreprocessor(all_num_cols, cat_cols, "isFraud", scale_numeric=True)
+    x_train = preprocessor.fit_transform(tr_df)
+    x_val = preprocessor.transform(va_df)
+    x_test = preprocessor.transform(te_df)
+    drift_rows = compute_drift_report(tr_df, te_df, (graph_cols + num_cols[:14]))
+    del tr_df, va_df, te_df
+    release_memory()
+
+    suite = _train_tabular_suite(
+        "ieee_cis", cfg, x_train, y_train, x_val, y_val, x_test, y_test, preprocessor, tracker, models_override
+    )
+    mem_stats = tracker.sample()
+    payload = {
+        "dataset": "ieee_cis",
+        "best_model": suite["best_model"],
+        "models": suite["models"],
+        "shap_top_features": suite["shap_top_features"],
+        "drift_top_features": drift_rows[:10],
+        "resources": {
+            "peak_rss_gb": round(mem_stats["peak_rss_gb"], 3),
+            "peak_vram_gb": round(mem_stats["peak_vram_gb"], 3),
+            **hardware_summary(ROOT),
+        },
+    }
+    save_metrics_json(payload, reports_dir / "ieee_cis_metrics.json")
+    update_comparison_tables(reports_dir)
+    release_memory()
+    return payload
+
+
+def run_ibm_aml_stage(cfg: dict[str, Any], models_override: list[str] | None = None) -> dict[str, Any]:
+    seed = int(cfg.get("seed", 42))
+    seed_everything(seed)
+    tracker = MemoryTracker()
+
+    raw_dir = ROOT / cfg.get("raw_dir", "data/raw/ibm_aml")
+    cache_dir = ROOT / cfg.get("cache_dir", "cache/ibm_aml")
+    models_dir = ROOT / cfg.get("models_dir", "models/ibm_aml")
+    reports_dir = ROOT / cfg.get("reports_dir", "reports")
+    split_cfg = cfg["split"]
+
+    df_full = load_ibm_aml_small(raw_dir=raw_dir, cache_dir=cache_dir)
+    max_rows = int(cfg.get("max_rows_for_tabular", 0))
+    subsampled_note = "full_12m"
+    if max_rows > 0 and len(df_full) > max_rows:
+        # Preserve 100% of laundering rows + uniform time-strided negative rows across full timeline.
+        pos_mask = df_full["is_laundering"].to_numpy() == 1
+        pos_df = df_full[pos_mask]
+        neg_df = df_full[~pos_mask]
+        keep_neg = max(1, max_rows - len(pos_df))
+        step = max(1, len(neg_df) // keep_neg)
+        neg_sub = neg_df.iloc[::step].iloc[:keep_neg]
+        df_work = (
+            pd.concat([pos_df, neg_sub], ignore_index=True)
+            .sort_values("timestamp_sec", kind="mergesort")
+            .reset_index(drop=True)
+        )
+        subsampled_note = f"time_strided_neg_all_pos_{len(df_work)}_of_{len(df_full)}"
+        logger.info("IBM AML time-stratified subsample: %d rows (%d positives)", len(df_work), len(pos_df))
+    else:
+        df_work = df_full
+    del df_full
+    release_memory()
+
+    feat_df, num_cols, cat_cols = add_ibm_aml_tabular_features(df_work)
+    del df_work
+    release_memory()
+
+    split = chronological_split(
+        feat_df,
+        time_col=str(split_cfg.get("time_col", "timestamp_sec")),
+        train_frac=float(split_cfg.get("train_frac", 0.70)),
+        val_frac=float(split_cfg.get("val_frac", 0.15)),
+    )
+    del feat_df
+    release_memory()
+
+    y_train = split.train["is_laundering"].to_numpy(dtype=np.int64)
+    y_val = split.val["is_laundering"].to_numpy(dtype=np.int64)
+    y_test = split.test["is_laundering"].to_numpy(dtype=np.int64)
+
+    preprocessor = TabularPreprocessor(num_cols, cat_cols, "is_laundering", scale_numeric=True)
+    x_train = preprocessor.fit_transform(split.train)
+    x_val = preprocessor.transform(split.val)
+    x_test = preprocessor.transform(split.test)
+    drift_rows = compute_drift_report(split.train, split.test, num_cols)
+
+    suite = _train_tabular_suite(
+        "ibm_aml", cfg, x_train, y_train, x_val, y_val, x_test, y_test, preprocessor, tracker, models_override
+    )
+
+    # Pattern-level laundering detection breakdown using Patterns.txt tags.
+    pattern_breakdown: list[dict[str, Any]] = []
+    if "pattern_type" in split.test.columns:
+        pats = split.test["pattern_type"].astype(str)
+        preds = (suite["best_test_prob"] >= suite["best_thresh"]).astype(np.int64)
+        for pat in sorted(pats.unique()):
+            if pat == "NORMAL":
+                continue
+            mask = (pats == pat).to_numpy()
+            cnt = int(np.sum(mask))
+            if cnt == 0:
+                continue
+            detected = int(np.sum(preds[mask]))
+            pattern_breakdown.append(
+                {
+                    "pattern_type": pat,
+                    "n_laundering_tx": cnt,
+                    "detected_tx": detected,
+                    "recall": round(detected / cnt, 4),
+                    "mean_score": round(float(np.mean(suite["best_test_prob"][mask])), 4),
+                }
+            )
+
+    # Mini-batch PyG HybridSageGatNet on account graph + Stage 5 calibrated stacked ensemble
+    gnn_cfg = cfg.get("gnn", {})
+    cost_cfg = cfg.get("cost", {})
+    ensemble_res: dict[str, Any] = {}
+    if gnn_cfg.get("enabled", True):
+        logger.info("Building IBM AML account graph for mini-batch GNN...")
+        g = build_ibm_aml_account_graph(split.train, split.val, split.test)
+        gnn_res = train_gnn_minibatch(
+            g["node_features"],  # type: ignore[arg-type]
+            g["edge_index_train"],  # type: ignore[arg-type]
+            g["node_labels"],  # type: ignore[arg-type]
+            g["train_mask"],  # type: ignore[arg-type]
+            g["val_mask"],  # type: ignore[arg-type]
+            g["test_mask"],  # type: ignore[arg-type]
+            hidden_dim=int(gnn_cfg.get("hidden_dim", 64)),
+            epochs=int(gnn_cfg.get("epochs", 8)),
+            batch_size=int(gnn_cfg.get("batch_size", 2048)),
+            lr=float(gnn_cfg.get("lr", 0.002)),
+            num_neighbors=tuple(gnn_cfg.get("num_neighbors", [12, 8])),  # type: ignore[arg-type]
+            patience=int(gnn_cfg.get("patience", 3)),
+            seed=seed,
+            missed_fraud_cost=float(cost_cfg.get("missed_fraud", 20.0)),
+            false_alert_cost=float(cost_cfg.get("false_alert", 1.0)),
+            checkpoint_path=models_dir / "gnn_sage_gat.pt",
+        )
+        tracker.sample()
+        suite["models"]["gnn_sage_gat"] = {
+            "device": gnn_res["device"],
+            "best_params": {"hidden_dim": gnn_cfg.get("hidden_dim", 64)},
+            "val": gnn_res["val"],
+            "test": gnn_res["test"],
+            "artifact_path": str((models_dir / "gnn_sage_gat.pt").relative_to(ROOT)),
+        }
+
+        # Map account-level GNN scores back to val/test transactions for Stage 5 stacker.
+        all_accts = g["accounts"]
+        n_nodes = len(all_accts)
+        node_scores = np.full(n_nodes, 0.0, dtype=np.float64)
+        node_scores[g["val_mask"]] = gnn_res["val_probs"]  # type: ignore[index]
+        node_scores[g["test_mask"]] = gnn_res["test_probs"]  # type: ignore[index]
+
+        def _tx_gnn_scores(df_part: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
+            f_idx = np.maximum(0, all_accts.get_indexer(df_part["from_account"].astype(str)))
+            t_idx = np.maximum(0, all_accts.get_indexer(df_part["to_account"].astype(str)))
+            return node_scores[f_idx], node_scores[t_idx]
+
+        vf, vt = _tx_gnn_scores(split.val)
+        tf, tt = _tx_gnn_scores(split.test)
+        ensemble_res = fit_calibrated_stacker(
+            val_scores={"tabular_best": suite["best_val_prob"], "gnn_from": vf, "gnn_to": vt},
+            y_val=y_val,
+            test_scores={"tabular_best": suite["best_test_prob"], "gnn_from": tf, "gnn_to": tt},
+            y_test=y_test,
+            missed_fraud_cost=float(cost_cfg.get("missed_fraud", 20.0)),
+            false_alert_cost=float(cost_cfg.get("false_alert", 1.0)),
+            artifact_path=models_dir / "stacked_ensemble.joblib",
+        )
+        suite["models"]["stacked_ensemble"] = {
+            "device": "cpu",
+            "best_params": {"weights": ensemble_res["weights"]},
+            "val": ensemble_res["val"],
+            "test": ensemble_res["test"],
+            "artifact_path": str((models_dir / "stacked_ensemble.joblib").relative_to(ROOT)),
+        }
+
+    del split
+    mem_stats = tracker.sample()
+    payload = {
+        "dataset": "ibm_aml",
+        "sampling_policy": subsampled_note,
+        "best_model": suite["best_model"],
+        "models": suite["models"],
+        "pattern_breakdown": pattern_breakdown,
+        "stacked_ensemble": ensemble_res,
+        "shap_top_features": suite["shap_top_features"],
+        "drift_top_features": drift_rows[:10],
+        "resources": {
+            "peak_rss_gb": round(mem_stats["peak_rss_gb"], 3),
+            "peak_vram_gb": round(mem_stats["peak_vram_gb"], 3),
+            **hardware_summary(ROOT),
+        },
+    }
+    save_metrics_json(payload, reports_dir / "ibm_aml_metrics.json")
     update_comparison_tables(reports_dir)
     release_memory()
     return payload
@@ -248,16 +579,21 @@ def main(argv: list[str] | None = None) -> int:
     cfg = _load_config(args.config)
     models_override = None if args.model == "all" else [args.model]
 
-    if args.dataset == "baf":
-        res = run_baf_stage(cfg, models_override=models_override)
-        logger.info(
-            "Stage 1 (BAF) finished. Best=%s PeakRAM=%.2fGB PeakVRAM=%.2fGB",
-            res["best_model"],
-            res["resources"]["peak_rss_gb"],
-            res["resources"]["peak_vram_gb"],
-        )
-        return 0
-    raise NotImplementedError(f"Dataset '{args.dataset}' will be enabled in its stage.")
+    runners = {
+        "baf": run_baf_stage,
+        "paysim": run_paysim_stage,
+        "ieee_cis": run_ieee_cis_stage,
+        "ibm_aml": run_ibm_aml_stage,
+    }
+    res = runners[args.dataset](cfg, models_override=models_override)
+    logger.info(
+        "Stage (%s) finished. Best=%s PeakRAM=%.2fGB PeakVRAM=%.2fGB",
+        args.dataset,
+        res["best_model"],
+        res["resources"]["peak_rss_gb"],
+        res["resources"]["peak_vram_gb"],
+    )
+    return 0
 
 
 if __name__ == "__main__":

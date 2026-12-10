@@ -1,0 +1,42 @@
+dataset: ibm_aml
+raw_dir: data/raw/ibm_aml
+cache_dir: cache/ibm_aml
+mlflow_dir: mlruns
+models_dir: models/ibm_aml
+reports_dir: reports
+seed: 42
+
+split:
+  time_col: timestamp_sec
+  train_frac: 0.70
+  val_frac: 0.15
+
+cost:
+  missed_fraud: 20.0
+  false_alert: 1.0
+
+# Time-stratified row cap for 16GB RAM / 6GB VRAM laptop execution if needed (0 = full 12M rows)
+max_rows_for_tabular: 2500000
+max_edges_for_gnn: 2500000
+
+models:
+  - logistic_regression
+  - lightgbm
+  - xgboost
+
+gnn:
+  enabled: true
+  hidden_dim: 64
+  epochs: 8
+  batch_size: 2048
+  lr: 0.002
+  num_neighbors: [12, 8]
+  patience: 3
+
+optuna:
+  trials: 3
+  timeout_sec: 90
+
+imbalance_strategy: class_weight
+precision_k: 1000
+shap_sample_rows: 1500
