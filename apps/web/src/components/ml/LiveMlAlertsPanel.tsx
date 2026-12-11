@@ -74,18 +74,18 @@ export function LiveMlAlertsPanel() {
     <Card className="p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <Activity className="h-4 w-4 text-indigo-400" />
+          <Activity className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
           <div>
-            <h2 className="text-sm font-semibold text-zinc-100">
+            <h2 className="text-sm font-semibold text-foreground">
               Live ML Scored Alerts &amp; History
             </h2>
-            <p className="text-xs text-zinc-400">
-              Persisted events from <code className="text-zinc-300">POST /api/v1/ml/score</code>{" "}
+            <p className="text-xs text-muted-foreground">
+              Persisted events from <code className="font-mono text-foreground">POST /api/v1/ml/score</code>{" "}
               above threshold or all scored events.
             </p>
           </div>
         </div>
-        <label className="flex items-center gap-2 text-xs text-zinc-300">
+        <label className="flex items-center gap-2 text-xs text-muted-foreground">
           <input
             type="checkbox"
             checked={flaggedOnly}
@@ -93,7 +93,7 @@ export function LiveMlAlertsPanel() {
               setFlaggedOnly(e.target.checked);
               setPage(0);
             }}
-            className="rounded border-zinc-700 bg-zinc-900"
+            className="h-3.5 w-3.5 rounded border-input bg-card accent-primary"
           />
           Flagged above threshold only
         </label>
@@ -108,7 +108,7 @@ export function LiveMlAlertsPanel() {
             setDataset(e.target.value);
             setPage(0);
           }}
-          className="h-9 rounded-md border border-zinc-800 bg-zinc-950 px-3 text-xs text-zinc-200"
+          className="h-9 rounded-md border border-input bg-card px-3 text-xs text-foreground shadow-xs"
         >
           {DATASET_OPTIONS.map((o) => (
             <option key={o.value} value={o.value}>
@@ -124,7 +124,7 @@ export function LiveMlAlertsPanel() {
             setRiskBand(e.target.value);
             setPage(0);
           }}
-          className="h-9 rounded-md border border-zinc-800 bg-zinc-950 px-3 text-xs text-zinc-200"
+          className="h-9 rounded-md border border-input bg-card px-3 text-xs text-foreground shadow-xs"
         >
           {BAND_OPTIONS.map((o) => (
             <option key={o.value} value={o.value}>
@@ -155,7 +155,7 @@ export function LiveMlAlertsPanel() {
             setSortBy(sb);
             setSortDir(sd);
           }}
-          className="h-9 rounded-md border border-zinc-800 bg-zinc-950 px-3 text-xs text-zinc-200"
+          className="h-9 rounded-md border border-input bg-card px-3 text-xs text-foreground shadow-xs"
         >
           <option value="created_at:desc">Newest first</option>
           <option value="created_at:asc">Oldest first</option>
@@ -183,9 +183,9 @@ export function LiveMlAlertsPanel() {
       </div>
 
       {isLoading ? (
-        <p className="py-6 text-center text-xs text-zinc-400">Loading scored ML alerts...</p>
+        <p className="py-6 text-center text-xs text-muted-foreground">Loading scored ML alerts...</p>
       ) : isError ? (
-        <p className="py-6 text-center text-xs text-rose-400">
+        <p className="py-6 text-center text-xs text-danger" role="alert">
           Failed to load live ML alerts from the backend.
         </p>
       ) : items.length === 0 ? (
@@ -199,32 +199,32 @@ export function LiveMlAlertsPanel() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-zinc-800 text-zinc-400">
+                <tr className="border-b border-border text-2xs font-medium text-muted-foreground">
                   <th className="py-2 pr-4">Timestamp</th>
                   <th className="py-2 pr-4">Dataset</th>
                   <th className="py-2 pr-4">Model</th>
                   <th className="py-2 pr-4">Score</th>
                   <th className="py-2 pr-4">Band</th>
-                  <th className="py-2 pr-4">Top Reason</th>
+                  <th className="py-2 pr-4">Top reason</th>
                   <th className="py-2 pr-4">Case</th>
                   <th className="py-2 text-right">Details</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-900">
+              <tbody className="divide-y divide-border/60">
                 {items.map((item) => (
-                  <tr key={item.id} className="hover:bg-zinc-900/40">
-                    <td className="py-2.5 pr-4 font-mono text-zinc-400">
+                  <tr key={item.id} className="hover:bg-muted/40">
+                    <td className="py-2.5 pr-4 font-mono text-muted-foreground">
                       {item.created_at ? new Date(item.created_at).toLocaleString() : "—"}
                     </td>
-                    <td className="py-2.5 pr-4 font-mono text-zinc-200">{item.dataset}</td>
-                    <td className="py-2.5 pr-4 text-zinc-300">{item.model_name}</td>
-                    <td className="py-2.5 pr-4 font-mono tabular-nums text-zinc-100">
+                    <td className="py-2.5 pr-4 font-mono text-foreground">{item.dataset}</td>
+                    <td className="py-2.5 pr-4 text-foreground">{item.model_name}</td>
+                    <td className="py-2.5 pr-4 font-mono tabular text-foreground">
                       {(item.score * 100).toFixed(1)}%
                     </td>
                     <td className="py-2.5 pr-4">
                       <RiskBadge level={item.risk_band} />
                     </td>
-                    <td className="py-2.5 pr-4 font-mono text-zinc-400">
+                    <td className="py-2.5 pr-4 font-mono text-muted-foreground">
                       {item.top_reasons?.[0]?.feature ?? "—"}
                     </td>
                     <td className="py-2.5 pr-4">
@@ -252,7 +252,7 @@ export function LiveMlAlertsPanel() {
             </table>
           </div>
 
-          <div className="mt-4 flex items-center justify-between text-xs text-zinc-400">
+          <div className="mt-4 flex items-center justify-between text-xs text-muted-foreground">
             <span>
               Page {page + 1} of {totalPages} ({total} total)
             </span>
@@ -289,13 +289,13 @@ export function LiveMlAlertsPanel() {
       >
         {selected && (
           <div className="space-y-4 text-xs">
-            <div className="flex items-center justify-between rounded-md border border-zinc-800 bg-zinc-900/50 p-3">
+            <div className="flex items-center justify-between rounded-md border border-border/60 bg-muted/20 p-3">
               <div>
-                <p className="font-mono text-zinc-300">{selected.dataset}</p>
-                <p className="text-[11px] text-zinc-500">{selected.model_version}</p>
+                <p className="font-mono text-foreground">{selected.dataset}</p>
+                <p className="text-2xs text-muted-foreground">{selected.model_version}</p>
               </div>
               <div className="text-right">
-                <p className="text-base font-semibold tabular-nums text-zinc-100">
+                <p className="text-base font-semibold tabular text-foreground">
                   {(selected.score * 100).toFixed(1)}%
                 </p>
                 <RiskBadge level={selected.risk_band} />
@@ -303,21 +303,21 @@ export function LiveMlAlertsPanel() {
             </div>
 
             <div>
-              <p className="mb-2 font-medium uppercase tracking-wider text-zinc-400">
-                SHAP Feature Attributions
+              <p className="mb-2 text-xs font-medium text-muted-foreground">
+                SHAP feature attributions
               </p>
               <div className="space-y-2">
                 {selected.top_reasons.map((r) => (
                   <div
                     key={r.feature}
-                    className="flex items-center justify-between rounded border border-zinc-800 bg-zinc-950 px-3 py-2"
+                    className="flex items-center justify-between rounded border border-border/60 bg-muted/20 px-3 py-2"
                   >
-                    <span className="font-mono text-zinc-200">
+                    <span className="font-mono text-foreground">
                       {r.feature} = {String(r.value)}
                     </span>
                     <span
                       className={`font-mono ${
-                        r.shap_impact >= 0 ? "text-rose-400" : "text-emerald-400"
+                        r.shap_impact >= 0 ? "text-risk-critical" : "text-risk-low"
                       }`}
                     >
                       {r.shap_impact >= 0 ? "+" : ""}

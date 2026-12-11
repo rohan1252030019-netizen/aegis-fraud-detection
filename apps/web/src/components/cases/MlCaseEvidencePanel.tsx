@@ -97,12 +97,12 @@ export function MlCaseEvidencePanel({ caseItem, onCaseUpdated }: MlCaseEvidenceP
       <Card className="space-y-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="outline" className="font-mono uppercase">
-              {source === "ml_score" ? "ML Score" : source === "ml_cluster" ? "Mule Cluster" : "Ingestion"}
+            <Badge variant="outline" className="font-mono">
+              {source === "ml_score" ? "ML score" : source === "ml_cluster" ? "Mule cluster" : "Ingestion"}
             </Badge>
             {caseItem.severity && <RiskBadge level={caseItem.severity} />}
             {evidence?.is_replay !== undefined && (
-              <Badge variant="outline" className="text-[11px]">
+              <Badge variant="outline" className="text-2xs">
                 {evidence.is_replay ? "Replay / Demo Data" : "Realtime Payload"}
               </Badge>
             )}
@@ -120,15 +120,15 @@ export function MlCaseEvidencePanel({ caseItem, onCaseUpdated }: MlCaseEvidenceP
         {evidence?.synthetic_notice && (
           <div
             role="note"
-            className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-950/25 p-3 text-xs text-amber-200"
+            className="flex items-start gap-2 rounded-md border border-warning/25 bg-warning/[0.06] p-3 text-xs text-foreground"
           >
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
             <span>{String(evidence.synthetic_notice)}</span>
           </div>
         )}
 
         {evidence?.kind === "ml_score" && (
-          <div className="space-y-4 rounded-lg border border-border/60 bg-muted/20 p-4">
+          <div className="space-y-4 rounded-md border border-border/60 bg-muted/20 p-4">
             <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
               <div>
                 <p className="text-muted-foreground">Score</p>
@@ -161,12 +161,12 @@ export function MlCaseEvidencePanel({ caseItem, onCaseUpdated }: MlCaseEvidenceP
                   const pct = Math.round((Math.abs(Number(r.shap_impact || 0)) / absSum) * 100);
                   return (
                     <div key={r.feature} className="space-y-1 text-xs" title={`raw shap_impact: ${r.shap_impact}`}>
-                      <div className="flex justify-between font-mono">
+                      <div className="flex justify-between font-mono text-foreground">
                         <span>{r.feature}</span>
-                        <span>{pct}%</span>
+                        <span className="text-muted-foreground">{pct}%</span>
                       </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
-                        <div className="h-full rounded-full bg-indigo-500" style={{ width: `${Math.max(4, pct)}%` }} />
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                        <div className="h-full rounded-full bg-info/80" style={{ width: `${Math.max(4, pct)}%` }} />
                       </div>
                     </div>
                   );
@@ -177,7 +177,7 @@ export function MlCaseEvidencePanel({ caseItem, onCaseUpdated }: MlCaseEvidenceP
         )}
 
         {evidence?.kind === "ml_cluster" && (
-          <div className="space-y-2 rounded-lg border border-border/60 bg-muted/20 p-4 text-xs">
+          <div className="space-y-2 rounded-md border border-border/60 bg-muted/20 p-4 text-xs">
             <div className="flex flex-wrap gap-4">
               <span>
                 Cluster: <strong className="font-mono">{String(evidence.cluster_id)}</strong>
@@ -205,12 +205,12 @@ export function MlCaseEvidencePanel({ caseItem, onCaseUpdated }: MlCaseEvidenceP
         <h4 className="text-sm font-semibold text-foreground">Case Controls &amp; Notes</h4>
 
         {actionError && (
-          <div className="rounded border border-destructive/40 bg-destructive/10 p-2.5 text-xs text-destructive">
+          <div className="rounded border border-danger/25 bg-danger/[0.06] p-2.5 text-xs text-foreground" role="alert">
             {actionError}
           </div>
         )}
         {actionMsg && (
-          <div className="rounded border border-emerald-500/40 bg-emerald-500/10 p-2.5 text-xs text-emerald-300">
+          <div className="rounded border border-success/25 bg-success/[0.06] p-2.5 text-xs text-foreground" role="status">
             {actionMsg}
           </div>
         )}
@@ -224,7 +224,7 @@ export function MlCaseEvidencePanel({ caseItem, onCaseUpdated }: MlCaseEvidenceP
               id="case-status-select"
               value={statusVal}
               onChange={(e) => setStatusVal(e.target.value)}
-              className="h-9 w-full rounded-md border border-border bg-background px-2.5 text-xs text-foreground"
+              className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-xs text-foreground shadow-xs"
             >
               {STATUS_OPTIONS.map((s) => (
                 <option key={s} value={s}>
@@ -270,7 +270,7 @@ export function MlCaseEvidencePanel({ caseItem, onCaseUpdated }: MlCaseEvidenceP
             {notes.map((n, idx) => (
               <li key={`${n.created_at}-${idx}`} className="rounded border border-border/50 bg-muted/20 p-2.5 text-xs">
                 <p className="text-foreground">{n.text}</p>
-                <p className="mt-1 font-mono text-[10px] text-muted-foreground">
+                <p className="mt-1 font-mono text-2xs text-muted-foreground">
                   {n.author} · {new Date(n.created_at).toLocaleString()}
                 </p>
               </li>
@@ -283,7 +283,7 @@ export function MlCaseEvidencePanel({ caseItem, onCaseUpdated }: MlCaseEvidenceP
       <Card className="space-y-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-violet-400" aria-hidden="true" />
+            <Sparkles className="h-4 w-4 text-info" aria-hidden="true" />
             <h4 className="text-sm font-semibold text-foreground">Investigation Briefing &amp; Claim Verification</h4>
           </div>
           <Button
@@ -305,12 +305,12 @@ export function MlCaseEvidencePanel({ caseItem, onCaseUpdated }: MlCaseEvidenceP
         ) : (
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <Badge variant="outline" className="font-mono text-[11px]">
+              <Badge variant="outline" className="font-mono text-2xs">
                 Provider: {briefing.provider}
               </Badge>
               <Badge
-                variant={briefing.verification.is_grounded ? "default" : "destructive"}
-                className="gap-1 text-[11px]"
+                variant={briefing.verification.is_grounded ? "success" : "destructive"}
+                className="gap-1 text-2xs"
               >
                 <ShieldCheck className="h-3 w-3" aria-hidden="true" />
                 {briefing.verification.overall_status} ({briefing.verification.verified_count} verified,{" "}
@@ -318,7 +318,7 @@ export function MlCaseEvidencePanel({ caseItem, onCaseUpdated }: MlCaseEvidenceP
               </Badge>
             </div>
 
-            <pre className="whitespace-pre-wrap rounded-lg border border-border/60 bg-muted/20 p-3.5 font-sans text-xs leading-relaxed text-foreground">
+            <pre className="whitespace-pre-wrap rounded-md border border-border/60 bg-muted/20 p-3.5 font-sans text-xs leading-relaxed text-foreground">
               {briefing.briefing}
             </pre>
 
@@ -332,9 +332,9 @@ export function MlCaseEvidencePanel({ caseItem, onCaseUpdated }: MlCaseEvidenceP
                       className="flex items-start gap-2 rounded border border-border/40 bg-muted/10 px-2.5 py-1.5 text-xs"
                     >
                       {c.status === "VERIFIED" ? (
-                        <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
+                        <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-success" aria-hidden="true" />
                       ) : (
-                        <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-400" aria-hidden="true" />
+                        <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-danger" aria-hidden="true" />
                       )}
                       <div>
                         <span className="font-mono font-medium">{c.claim}</span>

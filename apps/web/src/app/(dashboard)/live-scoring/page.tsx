@@ -253,15 +253,15 @@ export default function LiveScoringPage() {
       {mlOffline && (
         <div
           role="alert"
-          className="flex items-start gap-3 rounded-lg border border-rose-500/40 bg-rose-950/40 px-4 py-3 text-sm text-rose-200"
+          className="flex items-start gap-3 rounded-md border border-danger/25 bg-danger/[0.06] px-4 py-3 text-sm text-foreground"
         >
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-danger" aria-hidden="true" />
           <div>
-            <p className="font-medium text-rose-100">ML service offline</p>
-            <p className="text-xs text-rose-200/80">
+            <p className="font-medium text-foreground">ML service offline</p>
+            <p className="text-xs leading-5 text-muted-foreground">
               The standalone ML scoring service on port 8080 is unreachable. Start it with{" "}
-              <code className="rounded bg-rose-900/50 px-1 py-0.5">scripts/dev.ps1</code> or{" "}
-              <code className="rounded bg-rose-900/50 px-1 py-0.5">
+              <code className="rounded bg-danger/10 px-1 py-0.5 font-mono text-danger">scripts/dev.ps1</code> or{" "}
+              <code className="rounded bg-danger/10 px-1 py-0.5 font-mono text-danger">
                 uvicorn src.api.app:app --port 8080
               </code>
               .
@@ -270,8 +270,8 @@ export default function LiveScoringPage() {
         </div>
       )}
 
-      <div className="rounded-lg border border-amber-500/30 bg-amber-950/20 px-4 py-2.5 text-xs text-amber-200/90">
-        <strong>Research Prototype Notice:</strong> Models are trained on public/synthetic datasets
+      <div className="rounded-md border border-warning/25 bg-warning/[0.06] px-4 py-2.5 text-xs leading-5 text-foreground">
+        <strong className="font-medium text-warning">Research prototype notice:</strong> Models are trained on public/synthetic datasets
         (BAF, IEEE-CIS, PaySim, IBM AML Small) and are not validated for production use on live
         customer rails.
       </div>
@@ -281,8 +281,8 @@ export default function LiveScoringPage() {
         <Card className="p-5 lg:col-span-7">
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="mb-2 block text-xs font-medium uppercase tracking-wider text-zinc-400">
-                1. Select Scoring Scenario
+              <label className="mb-2 block text-xs font-medium text-muted-foreground">
+                1. Select scoring scenario
               </label>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {SCENARIO_PRESETS.map((preset) => {
@@ -292,17 +292,17 @@ export default function LiveScoringPage() {
                       key={preset.dataset}
                       type="button"
                       onClick={() => handleSelectScenario(preset.dataset)}
-                      className={`rounded-lg border p-3 text-left transition ${
+                      className={`rounded-md border p-3 text-left transition-colors ${
                         active
-                          ? "border-indigo-500 bg-indigo-950/40 text-zinc-100"
-                          : "border-zinc-800 bg-zinc-900/50 text-zinc-300 hover:border-zinc-700"
+                          ? "border-ring/60 bg-accent text-foreground shadow-xs"
+                          : "border-border bg-card text-foreground hover:bg-muted/40"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-sm font-medium">{preset.label}</span>
                         <Badge variant="outline">{preset.dataset}</Badge>
                       </div>
-                      <p className="mt-1 text-xs text-zinc-400">{preset.subtitle}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">{preset.subtitle}</p>
                     </button>
                   );
                 })}
@@ -311,17 +311,17 @@ export default function LiveScoringPage() {
 
             <div>
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-medium uppercase tracking-wider text-zinc-400">
-                  2. Scoring Mode &amp; Input
+                <span className="text-xs font-medium text-muted-foreground">
+                  2. Scoring mode &amp; input
                 </span>
-                <div className="inline-flex rounded-md border border-zinc-800 bg-zinc-950 p-0.5 text-xs">
+                <div className="inline-flex rounded-md border border-border bg-muted p-0.5 text-xs">
                   <button
                     type="button"
                     onClick={() => setScoringMode("replay")}
-                    className={`rounded px-2.5 py-1 transition ${
+                    className={`rounded px-2.5 py-1 transition-colors ${
                       scoringMode === "replay"
-                        ? "bg-indigo-600 text-white"
-                        : "text-zinc-400 hover:text-zinc-200"
+                        ? "bg-card text-foreground shadow-xs"
+                        : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
                     Replay (Test Split)
@@ -329,10 +329,10 @@ export default function LiveScoringPage() {
                   <button
                     type="button"
                     onClick={() => setScoringMode("realtime")}
-                    className={`rounded px-2.5 py-1 transition ${
+                    className={`rounded px-2.5 py-1 transition-colors ${
                       scoringMode === "realtime"
-                        ? "bg-indigo-600 text-white"
-                        : "text-zinc-400 hover:text-zinc-200"
+                        ? "bg-card text-foreground shadow-xs"
+                        : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
                     Single-Record (Realtime)
@@ -341,10 +341,10 @@ export default function LiveScoringPage() {
               </div>
 
               {scoringMode === "replay" ? (
-                <div className="space-y-3 rounded-lg border border-zinc-800 bg-zinc-950/70 p-4">
+                <div className="space-y-3 rounded-md border border-border/60 bg-muted/20 p-4">
                   <label
                     htmlFor="replay-tx-select"
-                    className="block text-xs font-medium text-zinc-300"
+                    className="block text-xs font-medium text-foreground"
                   >
                     Select Test-Split Transaction (includes precomputed prior_* &amp; graph_* features)
                   </label>
@@ -352,7 +352,7 @@ export default function LiveScoringPage() {
                     id="replay-tx-select"
                     value={effectiveTxId}
                     onChange={(e) => setSelectedTxId(e.target.value)}
-                    className="h-9 w-full rounded-md border border-zinc-800 bg-zinc-900 px-3 font-mono text-xs text-zinc-100"
+                    className="h-9 w-full rounded-md border border-input bg-card px-3 font-mono text-xs text-foreground shadow-xs"
                   >
                     {(replaySamplesQuery.data?.samples ?? []).map((s) => (
                       <option key={s.transaction_id} value={s.transaction_id}>
@@ -364,7 +364,7 @@ export default function LiveScoringPage() {
                       <option value={effectiveTxId}>TX {effectiveTxId}</option>
                     )}
                   </select>
-                  <p className="text-[11px] text-zinc-400">
+                  <p className="text-2xs leading-5 text-muted-foreground">
                     Replay mode looks up the exact cached test-split feature vector so scores match
                     the offline evaluation pipeline.
                   </p>
@@ -374,9 +374,9 @@ export default function LiveScoringPage() {
                   <div className="mb-2 flex items-center justify-between">
                     <label
                       htmlFor="ml-record-json"
-                      className="text-xs font-medium text-zinc-400"
+                      className="text-xs font-medium text-muted-foreground"
                     >
-                      Event Record Payload (JSON)
+                      Event record payload (JSON)
                     </label>
                     <Button
                       type="button"
@@ -397,17 +397,17 @@ export default function LiveScoringPage() {
                     value={jsonText}
                     onChange={(e) => setJsonText(e.target.value)}
                     spellCheck={false}
-                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 p-3 font-mono text-xs text-zinc-100 focus:border-indigo-500 focus:outline-none"
+                    className="w-full rounded-md border border-input bg-card p-3 font-mono text-xs text-foreground shadow-xs focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/15"
                   />
                 </>
               )}
               {parseError && (
-                <p className="mt-1.5 text-xs text-rose-400" role="alert">
+                <p className="mt-1.5 text-xs text-danger" role="alert">
                   JSON error: {parseError}
                 </p>
               )}
               {scoreMutation.isError && (
-                <p className="mt-1.5 text-xs text-rose-400" role="alert">
+                <p className="mt-1.5 text-xs text-danger" role="alert">
                   {(scoreMutation.error as { response?: { data?: { detail?: string } } })?.response
                     ?.data?.detail ?? "Scoring request failed. Verify the ML service is running."}
                 </p>
@@ -415,8 +415,8 @@ export default function LiveScoringPage() {
             </div>
 
             <div className="flex items-center justify-between pt-1">
-              <span className="text-xs text-zinc-500">
-                Mode: <code className="text-zinc-300">{scoringMode}</code>
+              <span className="text-xs text-muted-foreground">
+                Mode: <code className="font-mono text-foreground">{scoringMode}</code>
               </span>
               <Button type="submit" disabled={scoreMutation.isPending}>
                 <Send className="mr-2 h-4 w-4" />
@@ -429,7 +429,7 @@ export default function LiveScoringPage() {
         {/* Right: Result + SHAP reasons */}
         <Card className="p-5 lg:col-span-5">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-zinc-100">Scoring Result &amp; Reasons</h2>
+            <h2 className="text-sm font-semibold text-foreground">Scoring Result &amp; Reasons</h2>
             <div className="flex items-center gap-2">
               {lastResult && (
                 <CreateCaseAction
@@ -452,29 +452,29 @@ export default function LiveScoringPage() {
             />
           ) : (
             <div className="space-y-5">
-              <div className="grid grid-cols-2 gap-3 rounded-lg border border-zinc-800 bg-zinc-950/60 p-4">
-                <div>
-                  <p className="text-xs text-zinc-400">Fraud / Mule Score</p>
-                  <p className="mt-1 text-2xl font-semibold tabular-nums text-zinc-100">
+              <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border shadow-xs">
+                <div className="bg-card p-4">
+                  <p className="text-xs text-muted-foreground">Fraud / mule score</p>
+                  <p className="mt-1 text-2xl font-semibold tabular text-foreground">
                     {(lastResult.score * 100).toFixed(1)}%
                   </p>
-                  <p className="text-[11px] text-zinc-500">
+                  <p className="text-2xs leading-5 text-muted-foreground">
                     Raw: {lastResult.score.toFixed(4)} · Threshold: {lastResult.threshold.toFixed(2)}
                   </p>
                 </div>
-                <div className="flex flex-col items-end justify-center">
+                <div className="flex flex-col items-end justify-center bg-card p-4">
                   {lastResult.flagged ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/40 bg-rose-500/15 px-3 py-1 text-xs font-medium text-rose-300">
-                      <ShieldAlert className="h-3.5 w-3.5" />
+                    <span className="inline-flex h-6 items-center gap-1.5 rounded border border-risk-critical/30 bg-risk-critical/10 px-2 text-xs font-medium text-risk-critical">
+                      <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
                       Flagged Alert
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 text-xs font-medium text-emerald-300">
-                      <CheckCircle2 className="h-3.5 w-3.5" />
+                    <span className="inline-flex h-6 items-center gap-1.5 rounded border border-success/30 bg-success/10 px-2 text-xs font-medium text-success">
+                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                       Below Threshold
                     </span>
                   )}
-                  <span className="mt-2 text-[11px] text-zinc-500">
+                  <span className="mt-2 text-right text-2xs leading-5 text-muted-foreground">
                     {lastResult.model_name} · {lastResult.latency_ms.toFixed(1)} ms ·{" "}
                     {Math.round((lastResult.feature_completeness ?? 1) * 100)}% features
                   </span>
@@ -484,9 +484,9 @@ export default function LiveScoringPage() {
               {((lastResult.feature_completeness ?? 1) < 1 || lastResult.warning) && (
                 <div
                   role="alert"
-                  className="rounded-md border border-amber-500/40 bg-amber-950/30 px-3 py-2 text-xs text-amber-200"
+                  className="rounded-md border border-warning/25 bg-warning/[0.06] px-3 py-2 text-xs leading-5 text-foreground"
                 >
-                  <strong>Partial Feature Completeness ({Math.round((lastResult.feature_completeness ?? 0) * 100)}%):</strong>{" "}
+                  <strong className="font-medium text-warning">Partial Feature Completeness ({Math.round((lastResult.feature_completeness ?? 0) * 100)}%):</strong>{" "}
                   {lastResult.warning ??
                     "Some history/graph features were defaulted in single-record mode."}
                 </div>
@@ -495,9 +495,9 @@ export default function LiveScoringPage() {
               {(lastResult.dataset === "paysim" || lastResult.dataset === "ibm_aml") && (
                 <div
                   role="note"
-                  className="rounded-md border border-amber-500/40 bg-amber-950/30 px-3 py-2 text-xs text-amber-200"
+                  className="rounded-md border border-warning/25 bg-warning/[0.06] px-3 py-2 text-xs leading-5 text-foreground"
                 >
-                  <strong>Synthetic Benchmark Warning:</strong>{" "}
+                  <strong className="font-medium text-warning">Synthetic Benchmark Warning:</strong>{" "}
                   {lastResult.dataset === "paysim"
                     ? "PaySim is a synthetic mobile-wallet simulation; scores are inflated by simulator artifact (full_drain_flag) and must not be read as real-world accuracy."
                     : "IBM AML is a synthetic laundering benchmark and does not reflect live banking rail distributions."}
@@ -505,7 +505,7 @@ export default function LiveScoringPage() {
               )}
 
               <div>
-                <h3 className="mb-2.5 text-xs font-medium uppercase tracking-wider text-zinc-400">
+                <h3 className="mb-2.5 text-xs font-medium text-muted-foreground">
                   Top Feature Attributions (Relative % of Top-K |SHAP|)
                 </h3>
                 <div className="space-y-2.5">
@@ -519,24 +519,24 @@ export default function LiveScoringPage() {
                     return (
                       <div key={reason.feature} className="space-y-1" title={rawTooltip}>
                         <div className="flex items-center justify-between text-xs">
-                          <span className="font-mono text-zinc-200">
+                          <span className="font-mono text-foreground">
                             {reason.feature}{" "}
-                            <span className="text-zinc-500">= {String(reason.value)}</span>
+                            <span className="text-muted-foreground">= {String(reason.value)}</span>
                           </span>
                           <span
                             title={rawTooltip}
-                            className={`font-mono tabular-nums ${
-                              positive ? "text-rose-400" : "text-emerald-400"
+                            className={`font-mono tabular ${
+                              positive ? "text-risk-critical" : "text-risk-low"
                             }`}
                           >
                             {positive ? "+" : "-"}
                             {pct.toFixed(1)}%
                           </span>
                         </div>
-                        <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-900">
+                        <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
                           <div
                             className={`h-full rounded-full ${
-                              positive ? "bg-rose-500" : "bg-emerald-500"
+                              positive ? "bg-risk-critical" : "bg-risk-low"
                             }`}
                             style={{ width: `${Math.max(4, Math.round(pct))}%` }}
                           />
@@ -555,46 +555,46 @@ export default function LiveScoringPage() {
       <Card className="p-5">
         <div className="mb-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Activity className="h-4 w-4 text-indigo-400" />
-            <h2 className="text-sm font-semibold text-zinc-100">Recent Live Scored Events</h2>
+            <Activity className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            <h2 className="text-sm font-semibold text-foreground">Recent live scored events</h2>
           </div>
-          <span className="text-xs text-zinc-500">
-            Persisted in PostgreSQL/SQLite (`ml_scored_events`)
+          <span className="text-xs text-muted-foreground">
+            Persisted in PostgreSQL/SQLite (<code className="font-mono">ml_scored_events</code>)
           </span>
         </div>
 
         {alertsQuery.isLoading ? (
-          <p className="text-xs text-zinc-400">Loading recent live scores...</p>
+          <p className="text-xs text-muted-foreground">Loading recent live scores...</p>
         ) : !alertsQuery.data?.items?.length ? (
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-muted-foreground">
             No live ML events scored yet in this organization.
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-zinc-800 text-zinc-400">
+                <tr className="border-b border-border text-2xs font-medium text-muted-foreground">
                   <th className="py-2 pr-4">Dataset</th>
                   <th className="py-2 pr-4">Model</th>
                   <th className="py-2 pr-4">Score</th>
-                  <th className="py-2 pr-4">Risk Band</th>
+                  <th className="py-2 pr-4">Risk band</th>
                   <th className="py-2 pr-4">Latency</th>
-                  <th className="py-2">Top Driver</th>
+                  <th className="py-2">Top driver</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-900">
+              <tbody className="divide-y divide-border/60">
                 {alertsQuery.data.items.map((ev) => (
-                  <tr key={ev.id} className="text-zinc-200">
+                  <tr key={ev.id} className="text-foreground hover:bg-muted/40">
                     <td className="py-2 pr-4 font-mono">{ev.dataset}</td>
-                    <td className="py-2 pr-4 text-zinc-400">{ev.model_name}</td>
-                    <td className="py-2 pr-4 tabular-nums">{(ev.score * 100).toFixed(1)}%</td>
+                    <td className="py-2 pr-4 text-muted-foreground">{ev.model_name}</td>
+                    <td className="py-2 pr-4 tabular">{(ev.score * 100).toFixed(1)}%</td>
                     <td className="py-2 pr-4">
                       <RiskBadge level={ev.risk_band} />
                     </td>
-                    <td className="py-2 pr-4 tabular-nums text-zinc-400">
+                    <td className="py-2 pr-4 tabular text-muted-foreground">
                       {ev.latency_ms.toFixed(1)} ms
                     </td>
-                    <td className="py-2 font-mono text-zinc-400">
+                    <td className="py-2 font-mono text-muted-foreground">
                       {ev.top_reasons?.[0]?.feature ?? "—"}
                     </td>
                   </tr>

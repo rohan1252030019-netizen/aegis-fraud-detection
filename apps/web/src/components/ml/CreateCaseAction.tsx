@@ -27,7 +27,7 @@ export function CreateCaseAction({
     return (
       <Link
         href={`/cases?case_id=${encodeURIComponent(caseId)}`}
-        className="inline-flex items-center gap-1 rounded-md border border-indigo-500/40 bg-indigo-950/40 px-2.5 py-1 text-xs font-medium text-indigo-200 hover:bg-indigo-900/50"
+        className="inline-flex items-center gap-1 rounded-md border border-link/30 bg-link/[0.06] px-2.5 py-1 text-xs font-medium text-link transition-colors hover:bg-link/10"
       >
         <ExternalLink className="h-3 w-3" aria-hidden="true" />
         Open {caseNumber ? caseNumber : `case #${caseId.slice(0, 8)}`}

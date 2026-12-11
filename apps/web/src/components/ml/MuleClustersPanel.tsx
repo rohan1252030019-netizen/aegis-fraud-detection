@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useCreateCaseFromCluster, useMlClusters } from "@/hooks/api";
 import { CreateCaseAction } from "@/components/ml/CreateCaseAction";
+import { riskMeta } from "@/lib/risk";
 import type { MlClusterGroup, MlClusterNode } from "@/types/api";
 import { AlertTriangle, Share2 } from "lucide-react";
 
@@ -18,16 +19,9 @@ interface SimLink extends d3.SimulationLinkDatum<SimNode> {
 }
 
 function nodeColor(band: string): string {
-  switch (band.toUpperCase()) {
-    case "CRITICAL":
-      return "#f43f5e";
-    case "HIGH":
-      return "#f97316";
-    case "MEDIUM":
-      return "#eab308";
-    default:
-      return "#38bdf8";
-  }
+  const meta = riskMeta(band);
+  const tier = meta.tier === "ABSTAIN_HUMAN_REVIEW" ? "abstain" : meta.tier.toLowerCase();
+  return `hsl(var(--risk-${tier}))`;
 }
 
 export function MuleClustersPanel() {
@@ -85,8 +79,8 @@ export function MuleClustersPanel() {
     const g = svg.append("g");
     const linkSel = g
       .append("g")
-      .attr("stroke", "#3f3f46")
-      .attr("stroke-opacity", 0.75)
+      .style("stroke", "hsl(var(--muted-foreground))")
+      .attr("stroke-opacity", 0.5)
       .selectAll("line")
       .data(links)
       .join("line")
@@ -98,8 +92,8 @@ export function MuleClustersPanel() {
       .data(nodes)
       .join("circle")
       .attr("r", (d) => (d.kind === "device" ? 7 : 10))
-      .attr("fill", (d) => nodeColor(d.risk_band))
-      .attr("stroke", "#09090b")
+      .style("fill", (d) => nodeColor(d.risk_band))
+      .style("stroke", "hsl(var(--card))")
       .attr("stroke-width", 1.5)
       .style("cursor", "pointer")
       .on("click", (_, d) => {
@@ -127,12 +121,12 @@ export function MuleClustersPanel() {
     <Card className="p-5">
       <div className="mb-4 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Share2 className="h-4 w-4 text-indigo-400" />
+          <Share2 className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
           <div>
-            <h2 className="text-sm font-semibold text-zinc-100">
-              Flagged Mule &amp; Shared-Attribute Clusters
+            <h2 className="text-sm font-semibold text-foreground">
+              Flagged mule &amp; shared-attribute clusters
             </h2>
-            <p className="text-xs text-zinc-400">
+            <p className="text-xs text-muted-foreground">
               Cached laundering rings (IBM AML) and shared-device/card fraud clusters (IEEE-CIS).
             </p>
           </div>
@@ -141,13 +135,13 @@ export function MuleClustersPanel() {
       </div>
 
       {isLoading ? (
-        <p className="py-8 text-center text-xs text-zinc-400">Loading flagged clusters...</p>
+        <p className="py-8 text-center text-xs text-muted-foreground">Loading flagged clusters...</p>
       ) : isError ? (
         <div
           role="alert"
-          className="flex items-center gap-2 rounded-lg border border-rose-500/40 bg-rose-950/30 p-3 text-xs text-rose-200"
+          className="flex items-center gap-2 rounded-md border border-danger/25 bg-danger/[0.06] p-3 text-xs text-foreground"
         >
-          <AlertTriangle className="h-4 w-4 shrink-0 text-rose-400" />
+          <AlertTriangle className="h-4 w-4 shrink-0 text-danger" aria-hidden="true" />
           <span>
             ML service offline: cannot load flagged clusters from <code>GET /api/v1/ml/clusters</code>.
           </span>
@@ -171,19 +165,19 @@ export function MuleClustersPanel() {
                     setSelectedClusterId(cluster.cluster_id);
                     setSelectedNode(null);
                   }}
-                  className={`w-full rounded-lg border p-3 text-left transition ${
+                  className={`w-full rounded-md border p-3 text-left transition-colors ${
                     active
-                      ? "border-indigo-500 bg-indigo-950/35"
-                      : "border-zinc-800 bg-zinc-900/40 hover:border-zinc-700"
+                      ? "border-ring/60 bg-accent text-foreground shadow-xs"
+                      : "border-border bg-card hover:bg-muted/40"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs font-medium text-zinc-100">
+                    <span className="font-mono text-xs font-medium text-foreground">
                       {cluster.pattern_type}
                     </span>
                     <RiskBadge level={cluster.risk_band} />
                   </div>
-                  <p className="mt-1 text-[11px] text-zinc-400">
+                  <p className="mt-1 text-2xs text-muted-foreground">
                     {cluster.dataset} · {cluster.nodes.length} nodes · {cluster.edges.length} edges
                   </p>
                 </button>
@@ -192,10 +186,10 @@ export function MuleClustersPanel() {
           </div>
 
           <div className="space-y-3 lg:col-span-8">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-800 bg-zinc-900/40 px-3 py-2 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/60 bg-muted/20 px-3 py-2 text-xs">
               <div>
-                <span className="font-mono font-medium text-zinc-100">{activeCluster.cluster_id}</span>
-                <span className="ml-2 text-zinc-400">
+                <span className="font-mono font-medium text-foreground">{activeCluster.cluster_id}</span>
+                <span className="ml-2 text-muted-foreground">
                   {activeCluster.pattern_type} · {activeCluster.total_laundering_tx} laundering tx
                 </span>
               </div>
@@ -209,7 +203,7 @@ export function MuleClustersPanel() {
               />
             </div>
 
-            <div className="rounded-lg border border-zinc-800 bg-zinc-950 p-2">
+            <div className="rounded-md border border-border/60 bg-card p-2">
               <svg
                 ref={svgRef}
                 viewBox="0 0 640 340"
@@ -220,20 +214,20 @@ export function MuleClustersPanel() {
             </div>
 
             {selectedNode ? (
-              <div className="flex items-center justify-between rounded-md border border-zinc-800 bg-zinc-900/50 px-3 py-2 text-xs">
+              <div className="flex items-center justify-between rounded-md border border-border/60 bg-muted/20 px-3 py-2 text-xs">
                 <div>
-                  <span className="font-mono font-medium text-zinc-100">{selectedNode.id}</span>
-                  <span className="ml-2 text-zinc-400">({selectedNode.kind})</span>
+                  <span className="font-mono font-medium text-foreground">{selectedNode.id}</span>
+                  <span className="ml-2 text-muted-foreground">({selectedNode.kind})</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="font-mono text-zinc-300">
+                  <span className="font-mono text-muted-foreground">
                     Risk {(selectedNode.risk_score * 100).toFixed(0)}%
                   </span>
                   <RiskBadge level={selectedNode.risk_band} />
                 </div>
               </div>
             ) : (
-              <p className="text-[11px] text-zinc-500">
+              <p className="text-2xs text-muted-foreground">
                 Click any node in the graph to inspect its entity ID, type, and risk score.
               </p>
             )}

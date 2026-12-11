@@ -286,7 +286,7 @@ export default function ModelIntelligencePage() {
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <CardTitle className="flex items-center gap-2 text-base">
-                                            {model.model_name}
+                      {model.model_name}
                     </CardTitle>
                     <CardDescription className="mt-1 font-mono">
                       {model.key} · v{model.version}
