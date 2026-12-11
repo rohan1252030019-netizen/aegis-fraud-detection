@@ -121,6 +121,13 @@ $env:PW_PATH = "$env:TEMP\pw-capture\node_modules\playwright"
 node scripts/capture_screenshots.mjs
 ```
 
+### Known Limitations
+
+- **Public/Synthetic Training Data:** The v2.1 `src/` ML models (`baf`, `ieee_cis`, `paysim`, `ibm_aml`) are trained on public/synthetic benchmarks (not live customer or UPI/NEFT bank rails). Legacy evaluation numbers in `docs/EVALUATION.md` apply to the original `ml/` synthetic generator only and are separate from `REPORT.md` / `MODEL_CARD.md`.
+- **Single-Record & Batch History:** `POST /api/v1/ml/score` in `realtime` mode defaults history/graph features on `ieee_cis`, `ibm_aml`, and `paysim` (`feature_completeness < 1.0`); use `mode="replay"` or `POST /api/v1/ml/score-batch` with sufficient entity history.
+- **Two Python Environments on Windows:** `src/` (`src/api`) requires Python 3.12 (`.venv/`) for PyTorch/PyG/LightGBM/XGBoost; `apps/api` and `ml/` run on system Python 3.13 with `apps/api` on `PYTHONPATH`.
+- **Optional Local Services:** When Ollama is not installed/running, the 12-stage investigation pipeline uses deterministic narrative fallback. Live PostgreSQL 16 + Celery/Redis workers require Docker (`docker compose up`) or local Postgres/Redis instances.
+
 ---
 
 ## 🏛️ System Architecture
