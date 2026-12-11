@@ -71,6 +71,13 @@ def _setup_test_app(tmp_path: Path):
         async with session_maker() as session:
             yield session
 
+    async def _noop_init_db():
+        return None
+
+    main_mod._orig_init_db = getattr(main_mod, "_orig_init_db", main_mod.init_db)
+    main_mod._orig_session_local = getattr(main_mod, "_orig_session_local", main_mod.AsyncSessionLocal)
+    main_mod.init_db = _noop_init_db
+    main_mod.AsyncSessionLocal = session_maker
     main_mod.app.dependency_overrides[get_db] = _override_get_db
     return engine, token, org_id
 
