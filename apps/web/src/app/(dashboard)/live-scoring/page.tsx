@@ -183,12 +183,13 @@ export default function LiveScoringPage() {
     );
   };
 
-  const maxAbsImpact = useMemo(() => {
+  const totalAbsImpact = useMemo(() => {
     if (!lastResult?.top_reasons?.length) return 1;
-    return Math.max(
-      0.01,
-      ...lastResult.top_reasons.map((r) => Math.abs(Number(r.shap_impact) || 0)),
+    const sum = lastResult.top_reasons.reduce(
+      (acc, r) => acc + Math.abs(Number(r.shap_impact) || 0),
+      0,
     );
+    return Math.max(1e-6, sum);
   }, [lastResult]);
 
   return (
@@ -354,31 +355,45 @@ export default function LiveScoringPage() {
                 </div>
               </div>
 
+              {(lastResult.dataset === "paysim" || lastResult.dataset === "ibm_aml") && (
+                <div
+                  role="note"
+                  className="rounded-md border border-amber-500/40 bg-amber-950/30 px-3 py-2 text-xs text-amber-200"
+                >
+                  <strong>Synthetic Benchmark Warning:</strong>{" "}
+                  {lastResult.dataset === "paysim"
+                    ? "PaySim is a synthetic mobile-wallet simulation; scores are inflated by simulator artifact (full_drain_flag) and must not be read as real-world accuracy."
+                    : "IBM AML is a synthetic laundering benchmark and does not reflect live banking rail distributions."}
+                </div>
+              )}
+
               <div>
                 <h3 className="mb-2.5 text-xs font-medium uppercase tracking-wider text-zinc-400">
-                  Top Feature Attributions (SHAP)
+                  Top Feature Attributions (Relative % of Top-K |SHAP|)
                 </h3>
                 <div className="space-y-2.5">
                   {lastResult.top_reasons.map((reason) => {
                     const pct = Math.min(
                       100,
-                      Math.round((Math.abs(reason.shap_impact) / maxAbsImpact) * 100),
+                      (Math.abs(reason.shap_impact) / totalAbsImpact) * 100,
                     );
                     const positive = reason.shap_impact >= 0;
+                    const rawTooltip = `Raw SHAP: ${positive ? "+" : ""}${reason.shap_impact.toFixed(5)} | Value: ${String(reason.value)}`;
                     return (
-                      <div key={reason.feature} className="space-y-1">
+                      <div key={reason.feature} className="space-y-1" title={rawTooltip}>
                         <div className="flex items-center justify-between text-xs">
                           <span className="font-mono text-zinc-200">
                             {reason.feature}{" "}
                             <span className="text-zinc-500">= {String(reason.value)}</span>
                           </span>
                           <span
+                            title={rawTooltip}
                             className={`font-mono tabular-nums ${
                               positive ? "text-rose-400" : "text-emerald-400"
                             }`}
                           >
-                            {positive ? "+" : ""}
-                            {reason.shap_impact.toFixed(4)}
+                            {positive ? "+" : "-"}
+                            {pct.toFixed(1)}%
                           </span>
                         </div>
                         <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-900">
@@ -386,7 +401,7 @@ export default function LiveScoringPage() {
                             className={`h-full rounded-full ${
                               positive ? "bg-rose-500" : "bg-emerald-500"
                             }`}
-                            style={{ width: `${Math.max(6, pct)}%` }}
+                            style={{ width: `${Math.max(4, Math.round(pct))}%` }}
                           />
                         </div>
                       </div>

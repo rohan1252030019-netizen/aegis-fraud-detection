@@ -74,7 +74,27 @@ import { CrossDatasetBenchmarksPanel } from "@/components/ml/CrossDatasetBenchma
 import { LiveMlAlertsPanel } from "@/components/ml/LiveMlAlertsPanel";
 
 describe("Live ML Scoring & Dashboards", () => {
-  it("switches scenario presets and submits a scoring request", () => {
+  it("switches scenario presets, submits a scoring request, and normalizes SHAP bars", () => {
+    mutateMock.mockImplementation((_payload, opts) => {
+      opts?.onSuccess?.({
+        event_id: "evt-ui-1",
+        score: 0.95,
+        risk_band: "CRITICAL",
+        threshold: 0.05,
+        flagged: true,
+        model_name: "lightgbm",
+        model_version: "paysim/lightgbm:v2.1.0",
+        dataset: "paysim",
+        mode: "realtime",
+        latency_ms: 12.0,
+        created_at: "2026-12-11T00:00:00Z",
+        top_reasons: [
+          { feature: "full_drain_flag", value: 1, shap_impact: 3.0 },
+          { feature: "oldbalanceDest", value: 0, shap_impact: -1.0 },
+        ],
+      });
+    });
+
     render(<LiveScoringPage />);
     expect(screen.getByText(/Live ML Scoring/i)).toBeTruthy();
 
@@ -83,6 +103,13 @@ describe("Live ML Scoring & Dashboards", () => {
 
     expect(mutateMock).toHaveBeenCalledTimes(1);
     expect(mutateMock.mock.calls[0][0].dataset).toBe("paysim");
+    // Relative percentages: 3.0 / 4.0 = +75.0%, -1.0 / 4.0 = -25.0%
+    expect(screen.getByText("+75.0%")).toBeTruthy();
+    expect(screen.getByText("-25.0%")).toBeTruthy();
+    // Raw SHAP value kept in tooltip
+    expect(screen.getAllByTitle(/Raw SHAP: \+3\.00000/).length).toBeGreaterThanOrEqual(1);
+    // Synthetic benchmark warning shown next to PaySim result
+    expect(screen.getByText(/Synthetic Benchmark Warning:/i)).toBeTruthy();
   });
 
   it("renders cross-dataset benchmark table, BAF disparity, and limitation banner", () => {
