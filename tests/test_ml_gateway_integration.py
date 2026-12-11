@@ -362,3 +362,36 @@ def test_ml_gateway_real_src_api_integration(tmp_path: Path):
             proc.wait(timeout=5)
         except subprocess.TimeoutExpired:
             proc.kill()
+
+
+def test_dev_seed_user_only_created_when_env_is_dev(tmp_path: Path, monkeypatch):
+    """Ensure investigator@aegis.local is ONLY seeded when ENV=dev."""
+    from app.services.dev_seed import DEV_SEED_EMAIL, seed_dev_user_if_enabled
+    from sqlalchemy import select
+
+    db_file = tmp_path / "seed_test.db"
+    engine = build_async_engine(f"sqlite+aiosqlite:///{db_file.as_posix()}")
+    session_maker = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+
+    async def _run():
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+
+        monkeypatch.setenv("ENV", "production")
+        async with session_maker() as db:
+            assert await seed_dev_user_if_enabled(db) is False
+            found = (await db.execute(select(User).where(User.email == DEV_SEED_EMAIL))).scalar_one_or_none()
+            assert found is None
+
+        monkeypatch.setenv("ENV", "dev")
+        async with session_maker() as db:
+            assert await seed_dev_user_if_enabled(db) is True
+            found = (await db.execute(select(User).where(User.email == DEV_SEED_EMAIL))).scalar_one_or_none()
+            assert found is not None
+            # Idempotent on second call
+            assert await seed_dev_user_if_enabled(db) is False
+
+    try:
+        asyncio.run(_run())
+    finally:
+        asyncio.run(engine.dispose())

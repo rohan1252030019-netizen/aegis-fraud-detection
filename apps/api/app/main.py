@@ -3,12 +3,11 @@ AEGIS - FastAPI Main Application
 """
 from __future__ import annotations
 
-from contextlib import asynccontextmanager
 import asyncio
 import logging
 import time
 import uuid
-
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, Response
@@ -16,7 +15,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 
-import app.models  # noqa: F401 - registers SQLAlchemy metadata
+import app.models
 from app.api.v1 import api_router
 from app.core.config import settings, validate_runtime_settings
 from app.core.ja3 import extract_trusted_ja3_hash
@@ -48,6 +47,13 @@ async def lifespan(app: FastAPI):
     app.state.startup_ready = False
     await init_db()
     try:
+        from app.services.dev_seed import seed_dev_user_if_enabled
+
+        async with AsyncSessionLocal() as session:
+            await seed_dev_user_if_enabled(session)
+    except Exception:
+        logger.exception("Dev user seeding check failed")
+    try:
         from app.services.investigation_manager import investigation_manager
 
         recovery = await investigation_manager.recover_interrupted_jobs()
@@ -58,7 +64,7 @@ async def lifespan(app: FastAPI):
                 recovery["interrupted"],
                 recovery["job_ids"],
             )
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.exception("Investigation job recovery failed")
         app.state.recovered_jobs = {"interrupted": 0, "job_ids": [], "error": True}
     app.state.startup_ready = True
@@ -69,7 +75,7 @@ async def lifespan(app: FastAPI):
             from app.services.xrpl_ingestor import xrpl_ingestor
 
             await xrpl_ingestor.stop()
-        except Exception:  # noqa: BLE001
+        except Exception:
             logger.exception("Failed stopping XRPL ingestor during shutdown")
 
 
@@ -105,7 +111,7 @@ def create_app() -> FastAPI:
 
         try:
             response = await call_next(request)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             logger.exception(
                 "Unhandled API error on %s %s: %s",
                 request.method,
@@ -175,7 +181,7 @@ def create_app() -> FastAPI:
                         description="Authorization policy denied access with HTTP 403.",
                     )
                     await db.commit()
-            except Exception:  # noqa: BLE001
+            except Exception:
                 logger.debug("Failed to record 403 audit event", exc_info=True)
         return JSONResponse(
             status_code=exc.status_code,

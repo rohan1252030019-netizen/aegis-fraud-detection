@@ -63,6 +63,7 @@ npm run dev -- --port 3000
 - `ML_SERVICE_URL=http://127.0.0.1:8080`
 - `ML_SERVICE_TIMEOUT_SECONDS=10.0`
 - `ML_SCORE_RATE_LIMIT_PER_MINUTE=60`
+- `ENV=dev` *(dev-only: seeds local test user `investigator@aegis.local` / `AegisLocal#2026` on startup; never created unless `ENV=dev`)*
 
 ### Single-Record `/api/v1/ml/score` Feature Parity Limitation
 
