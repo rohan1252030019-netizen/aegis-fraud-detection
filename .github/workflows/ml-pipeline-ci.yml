@@ -6,7 +6,7 @@ on:
     paths:
       - "src/**"
       - "configs/**"
-      - "tests/test_stage*.py"
+      - "tests/test_stage[0-5]_*.py"
       - "tests/test_training_serving_parity.py"
       - "tests/test_batch_scoring.py"
       - "tests/test_data_download_and_verify.py"
@@ -26,6 +26,6 @@ jobs:
           pip install --index-url https://download.pytorch.org/whl/cpu torch
           pip install torch-geometric lightgbm xgboost catboost optuna mlflow shap pandera pyarrow scikit-learn pandas numpy networkx fastapi httpx pydantic pyyaml matplotlib psutil pytest ruff joblib
       - name: Lint src and ML tests
-        run: ruff check --ignore S110 src tests/test_stage*.py tests/test_training_serving_parity.py tests/test_batch_scoring.py tests/test_data_download_and_verify.py
+        run: ruff check --ignore S110 src tests/test_stage[0-5]_*.py tests/test_training_serving_parity.py tests/test_batch_scoring.py tests/test_data_download_and_verify.py
       - name: Run synthetic unit and API smoke tests
-        run: pytest tests/test_stage*.py tests/test_training_serving_parity.py tests/test_batch_scoring.py tests/test_data_download_and_verify.py -v --tb=short
+        run: pytest tests/test_stage[0-5]_*.py tests/test_training_serving_parity.py tests/test_batch_scoring.py tests/test_data_download_and_verify.py -v --tb=short
