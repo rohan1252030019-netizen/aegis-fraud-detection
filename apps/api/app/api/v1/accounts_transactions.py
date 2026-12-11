@@ -223,6 +223,7 @@ async def get_sample_csv(auth: CurrentAuth):
 
 @router.post("/upload/validate")
 async def pre_validate_dataset(
+    request: Request,
     auth: WriteAuth,
     file: UploadFile = File(...),
 ):
@@ -230,6 +231,11 @@ async def pre_validate_dataset(
     Lightweight, streaming schema inspector. Validates file size (250MB limit) and
     detects dataset schema format, missing canonical fields, and column mappings
     without loading entire dataset into memory or mutating the database.
+
+    The web client uploads only the leading sample and declares the real file
+    size in ``X-AEGIS-File-Size`` so validating a large file never requires
+    pushing the whole file through the API twice. Callers that omit the header
+    keep the original behaviour: the body is streamed to measure its size.
     """
     filename = file.filename if file.filename is not None else "upload.csv"
     ok_name, ext, name_error = validate_upload_filename(filename)
@@ -243,8 +249,38 @@ async def pre_validate_dataset(
             "max_file_size_bytes": MAX_FILE_SIZE_BYTES,
         }
 
-    # Stream first chunk (up to 1MB) for inspection while tracking file size
+    declared_total: Optional[int] = None
+    raw_declared = request.headers.get("x-aegis-file-size")
+    if raw_declared:
+        try:
+            parsed_total = int(raw_declared.strip())
+        except (TypeError, ValueError):
+            parsed_total = 0
+        if parsed_total > 0:
+            declared_total = parsed_total
+
+    if declared_total is not None and declared_total > MAX_FILE_SIZE_BYTES:
+        return {
+            "valid": False,
+            "file_size_bytes": declared_total,
+            "max_file_size_bytes": MAX_FILE_SIZE_BYTES,
+            "detected_format": "UNKNOWN",
+            "detected_columns": [],
+            "missing_required_columns": list(CANONICAL_REQUIRED_COLUMNS),
+            "errors": [
+                f"File exceeds the 250 MB AEGIS ingestion limit. "
+                f"Declared size: {declared_total / (1024 * 1024):.2f} MB, "
+                f"Maximum allowed: 250.00 MB."
+            ],
+            "warnings": [],
+        }
+
+    # Stream the leading chunk (up to the inspection sample) for schema detection.
+    # When the caller declares the full size we stop reading once the sample is
+    # complete; JSON needs the whole document to stay parseable.
     chunk_size = 1024 * 1024  # 1MB
+    sample_limit = settings.UPLOAD_VALIDATE_SAMPLE_BYTES
+    stop_after = sample_limit if (declared_total is not None and ext == "csv") else None
     first_chunk = bytearray()
     total_bytes = 0
 
@@ -253,10 +289,12 @@ async def pre_validate_dataset(
         if not chunk:
             break
         total_bytes += len(chunk)
-        if len(first_chunk) < chunk_size:
-            remaining = chunk_size - len(first_chunk)
+        if len(first_chunk) < sample_limit:
+            remaining = sample_limit - len(first_chunk)
             first_chunk.extend(chunk[:remaining])
-        if total_bytes > MAX_FILE_SIZE_BYTES:
+        if stop_after is not None and total_bytes >= stop_after:
+            break
+        if declared_total is None and total_bytes > MAX_FILE_SIZE_BYTES:
             # File too large, abort immediately!
             return {
                 "valid": False,
@@ -275,7 +313,7 @@ async def pre_validate_dataset(
     if total_bytes == 0:
         return {
             "valid": False,
-            "file_size_bytes": 0,
+            "file_size_bytes": declared_total or 0,
             "max_file_size_bytes": MAX_FILE_SIZE_BYTES,
             "detected_format": "EMPTY_FILE",
             "detected_columns": [],
@@ -283,6 +321,8 @@ async def pre_validate_dataset(
             "errors": ["Uploaded file is completely empty (0 bytes)."],
             "warnings": [],
         }
+
+    effective_total = max(total_bytes, declared_total or 0)
 
     try:
         if ext == "csv":
@@ -297,7 +337,7 @@ async def pre_validate_dataset(
     except Exception as parse_err:
         return {
             "valid": False,
-            "file_size_bytes": total_bytes,
+            "file_size_bytes": effective_total,
             "max_file_size_bytes": MAX_FILE_SIZE_BYTES,
             "detected_format": "CORRUPTED_OR_MALFORMED",
             "detected_columns": [],
@@ -309,10 +349,10 @@ async def pre_validate_dataset(
     inspection = DatasetSchemaAdapter.inspect_schema(
         columns=list(sample_df.columns),
         sample_df=sample_df,
-        file_size_bytes=total_bytes,
+        file_size_bytes=effective_total,
     )
     res_dict = inspection.to_dict()
-    res_dict["file_size_bytes"] = total_bytes
+    res_dict["file_size_bytes"] = effective_total
     return res_dict
 
 

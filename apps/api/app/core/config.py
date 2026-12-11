@@ -56,6 +56,11 @@ class Settings(BaseSettings):
     INGEST_ASYNC_THRESHOLD_BYTES: int = 2_000_000
     INGESTION_ANALYSIS_MAX_ACCOUNTS: int = 10
     INGESTION_JOB_DIR: str = "ingestion_jobs"
+    # /upload/validate only needs the header plus enough rows to inspect. The web
+    # client uploads at most this many bytes and declares the real size in the
+    # X-AEGIS-File-Size header, so validating a 250 MB file does not require a
+    # 250 MB round trip.
+    UPLOAD_VALIDATE_SAMPLE_BYTES: int = 1_048_576
     INVESTIGATION_MAX_TX_ROWS: int = 25000
     WHATIF_MAX_TX_ROWS: int = 15000
 

@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useState, useRef } from "react";
 import { api, getErrorMessage, isDemoMode } from "@/lib/api";
@@ -22,6 +22,9 @@ import {
 
 const MAX_FILE_SIZE_BYTES = 250 * 1024 * 1024; // 250 MB
 const MAX_FILE_SIZE_MB = 250;
+// Schema inspection only needs the header and a few thousand rows. Keep this in
+// sync with UPLOAD_VALIDATE_SAMPLE_BYTES in apps/api/app/core/config.py.
+const VALIDATE_SAMPLE_BYTES = 1024 * 1024;
 
 interface PipelineExecutionMetrics {
   transactions_processed: number;
@@ -299,9 +302,10 @@ export default function DataImportPage() {
     // 2. Pre-Validation: live API first. The client-side parser is an explicit
     // demo/offline pre-check, never a silent stand-in for backend validation.
     setValidating(true);
+    const isJsonFile = selectedFile.name.toLowerCase().endsWith(".json");
     const previewFile =
-      selectedFile.size > 1024 * 1024
-        ? new File([selectedFile.slice(0, 1024 * 1024)], selectedFile.name, {
+      !isJsonFile && selectedFile.size > VALIDATE_SAMPLE_BYTES
+        ? new File([selectedFile.slice(0, VALIDATE_SAMPLE_BYTES)], selectedFile.name, {
             type: selectedFile.type || "text/csv",
           })
         : selectedFile;
@@ -310,7 +314,12 @@ export default function DataImportPage() {
 
     try {
       const res = await api.post("/upload/validate", formData, {
-        headers: { "Content-Type": "multipart/form-data" },
+        headers: {
+          "Content-Type": "multipart/form-data",
+          // The body is only the inspection sample; the API needs the real
+          // byte count to enforce the upload ceiling and report the size.
+          "X-AEGIS-File-Size": String(selectedFile.size),
+        },
         timeout: 120000,
       });
       if (res.data) {
@@ -410,11 +419,29 @@ export default function DataImportPage() {
     // The backend reports real stage/progress. This client wait is only a
     // safety net; it never fabricates completion.
     const deadline = Date.now() + 60 * 60 * 1000;
+    let consecutivePollErrors = 0;
     while (Date.now() < deadline) {
       await new Promise((resolve) => setTimeout(resolve, 1500));
-      const res = await api.get(`/upload/jobs/${encodeURIComponent(jobId)}`, {
-        timeout: 30000,
-      });
+      let res;
+      try {
+        res = await api.get(`/upload/jobs/${encodeURIComponent(jobId)}`, {
+          timeout: 30000,
+        });
+        consecutivePollErrors = 0;
+      } catch (err: unknown) {
+        const status = (err as { response?: { status?: number } })?.response?.status;
+        // Retry transient network/timeout/5xx hiccups during heavy 100 MB ingestion
+        if (!status || status >= 500) {
+          consecutivePollErrors += 1;
+          if (consecutivePollErrors <= 5) {
+            setStageText(
+              `Waiting for API response (retry ${consecutivePollErrors}/5)...`
+            );
+            continue;
+          }
+        }
+        throw err;
+      }
       const job = res.data || {};
       if (typeof job.progress === "number") {
         setProgress(job.progress);
@@ -456,6 +483,11 @@ export default function DataImportPage() {
         }
         throw new Error(
           job.error || detail?.message || "Background ingestion failed."
+        );
+      }
+      if (job.recovered && job.live === false) {
+        throw new Error(
+          `Ingestion job ${job.job_id} was interrupted because the API restarted while it was ${job.status}. Please re-run the upload.`
         );
       }
     }
