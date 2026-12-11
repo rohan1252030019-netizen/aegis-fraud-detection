@@ -98,6 +98,8 @@ class _FakeMLClient(MLServiceClient):
         mode: str = "realtime",
         top_k: int = 5,
         explain: bool = True,
+        transaction_id: str | int | None = None,
+        entity_key: str | None = None,
     ) -> dict[str, Any]:
         self.calls.append(("transaction", dataset))
         if self.offline:
@@ -110,6 +112,8 @@ class _FakeMLClient(MLServiceClient):
             "threshold": 0.50,
             "flagged": True,
             "risk_band": "CRITICAL",
+            "feature_completeness": 1.0,
+            "warning": None,
             "top_reasons": (
                 [
                     {"feature": "amount", "value": record.get("amount", 100.0), "shap_impact": 0.42},
@@ -125,6 +129,9 @@ class _FakeMLClient(MLServiceClient):
         record: dict[str, Any],
         top_k: int = 5,
         explain: bool = True,
+        mode: str = "realtime",
+        transaction_id: str | int | None = None,
+        entity_key: str | None = None,
     ) -> dict[str, Any]:
         self.calls.append(("onboarding", "baf"))
         if self.offline:
@@ -137,6 +144,8 @@ class _FakeMLClient(MLServiceClient):
             "threshold": 0.40,
             "flagged": True,
             "risk_band": "HIGH",
+            "feature_completeness": 1.0,
+            "warning": None,
             "top_reasons": (
                 [
                     {"feature": "income", "value": record.get("income", 0.2), "shap_impact": 0.31},
