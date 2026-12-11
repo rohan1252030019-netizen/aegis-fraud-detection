@@ -97,24 +97,29 @@ class MLServiceClient:
         mode: str = "realtime",
         top_k: int = 5,
         explain: bool = True,
+        transaction_id: str | int | None = None,
+        entity_key: str | None = None,
     ) -> dict[str, Any]:
         """Score a transaction or event against the specified dataset model."""
-        if not isinstance(record, dict) or not record:
+        is_replay = mode == "replay" or transaction_id is not None or entity_key is not None
+        if not is_replay and (not isinstance(record, dict) or not record):
             raise MLServiceValidationError("record must be a non-empty JSON object.")
         logger.info(
             "Dispatching ML score request dataset=%s mode=%s feature_count=%d explain=%s",
             dataset,
             mode,
-            len(record),
+            len(record or {}),
             explain,
         )
         return await self._request(
             "POST",
             "/score",
             json={
-                "record": record,
+                "record": record or {},
                 "dataset": dataset,
                 "mode": mode,
+                "transaction_id": transaction_id,
+                "entity_key": entity_key,
                 "top_k": top_k,
                 "explain": explain,
             },
@@ -125,14 +130,27 @@ class MLServiceClient:
         record: dict[str, Any],
         top_k: int = 5,
         explain: bool = True,
+        mode: str = "realtime",
+        transaction_id: str | int | None = None,
+        entity_key: str | None = None,
     ) -> dict[str, Any]:
         """Score an account onboarding application using the BAF model."""
         return await self.score_transaction(
             record=record,
             dataset="baf",
-            mode="realtime",
+            mode=mode,
             top_k=top_k,
             explain=explain,
+            transaction_id=transaction_id,
+            entity_key=entity_key,
+        )
+
+    async def fetch_replay_samples(self, dataset: str, limit: int = 8) -> dict[str, Any]:
+        """Fetch sample test-split transactions for replay mode."""
+        return await self._request(
+            "GET",
+            "/replay-samples",
+            params={"dataset": dataset, "limit": limit},
         )
 
     async def fetch_clusters(self, limit: int = 6) -> dict[str, Any]:

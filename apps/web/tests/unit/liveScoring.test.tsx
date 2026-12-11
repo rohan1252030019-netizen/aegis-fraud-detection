@@ -61,6 +61,16 @@ vi.mock("@/hooks/api", () => ({
       ],
     },
   }),
+  useMlReplaySamples: (dataset: string) => ({
+    isLoading: false,
+    data: {
+      dataset,
+      samples: [
+        { transaction_id: "3000001", dataset, ground_truth_label: 1, amount: 489.5 },
+        { transaction_id: "3000002", dataset, ground_truth_label: 0, amount: 25.0 },
+      ],
+    },
+  }),
   useScoreMlEvent: () => ({
     mutate: mutateMock,
     isPending: false,
@@ -82,6 +92,8 @@ describe("Live ML Scoring & Dashboards", () => {
         risk_band: "CRITICAL",
         threshold: 0.05,
         flagged: true,
+        feature_completeness: 0.0,
+        warning: "Single-record mode defaulted 10/10 history/graph features to 0 or training medians.",
         model_name: "lightgbm",
         model_version: "paysim/lightgbm:v2.1.0",
         dataset: "paysim",
@@ -110,6 +122,12 @@ describe("Live ML Scoring & Dashboards", () => {
     expect(screen.getAllByTitle(/Raw SHAP: \+3\.00000/).length).toBeGreaterThanOrEqual(1);
     // Synthetic benchmark warning shown next to PaySim result
     expect(screen.getByText(/Synthetic Benchmark Warning:/i)).toBeTruthy();
+    // Completeness warning shown when feature_completeness < 1.0
+    expect(screen.getByText(/Partial Feature Completeness \(0%\)/i)).toBeTruthy();
+
+    // Selecting IEEE-CIS defaults to Replay mode
+    fireEvent.click(screen.getByText(/Card Payment \(IEEE-CIS\)/i));
+    expect(screen.getByLabelText(/Select Test-Split Transaction/i)).toBeTruthy();
   });
 
   it("renders cross-dataset benchmark table, BAF disparity, and limitation banner", () => {

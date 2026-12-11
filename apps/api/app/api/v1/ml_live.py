@@ -74,10 +74,12 @@ class MlScoreRequest(BaseModel):
     """Payload for POST /api/v1/ml/score."""
 
     dataset: Literal["baf", "ieee_cis", "paysim", "ibm_aml"]
-    mode: Literal["realtime", "post_hoc_audit"] = "realtime"
+    mode: Literal["realtime", "replay", "post_hoc_audit"] = "realtime"
     top_k: int = Field(default=5, ge=1, le=20)
     explain: bool = Field(default=True)
-    record: dict[str, Any] = Field(..., min_length=1, max_length=500)
+    transaction_id: str | int | None = None
+    entity_key: str | None = None
+    record: dict[str, Any] = Field(default_factory=dict, max_length=500)
 
 
 class TopReasonOut(BaseModel):
@@ -92,6 +94,8 @@ class MlScoreResponse(BaseModel):
     risk_band: str
     threshold: float
     flagged: bool
+    feature_completeness: float = 1.0
+    warning: str | None = None
     top_reasons: list[TopReasonOut]
     model_name: str
     model_version: str
@@ -112,6 +116,17 @@ async def score_live_event(
     org_id = str(require_org(auth))
     _enforce_score_rate_limit(org_id)
 
+    is_replay = (
+        payload.mode == "replay"
+        or payload.transaction_id is not None
+        or payload.entity_key is not None
+    )
+    if not is_replay and not payload.record:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="record must be non-empty in realtime mode.",
+        )
+
     t0 = time.perf_counter()
     try:
         if payload.dataset == "baf":
@@ -119,6 +134,9 @@ async def score_live_event(
                 record=payload.record,
                 top_k=payload.top_k,
                 explain=payload.explain,
+                mode=payload.mode,
+                transaction_id=payload.transaction_id,
+                entity_key=payload.entity_key,
             )
         else:
             result = await ml_client.score_transaction(
@@ -127,6 +145,8 @@ async def score_live_event(
                 mode=payload.mode,
                 top_k=payload.top_k,
                 explain=payload.explain,
+                transaction_id=payload.transaction_id,
+                entity_key=payload.entity_key,
             )
     except MLServiceValidationError as exc:
         raise HTTPException(
@@ -190,6 +210,8 @@ async def score_live_event(
         risk_band=risk_band,
         threshold=threshold,
         flagged=flagged,
+        feature_completeness=float(result.get("feature_completeness", 1.0)),
+        warning=result.get("warning"),
         top_reasons=[TopReasonOut(**r) for r in top_reasons],
         model_name=model_name,
         model_version=model_version,
@@ -198,6 +220,26 @@ async def score_live_event(
         latency_ms=latency_ms,
         created_at=event.created_at.isoformat(),
     )
+
+
+@router.get("/replay-samples")
+async def get_replay_samples(
+    auth: CurrentAuth,
+    ml_client: Annotated[MLServiceClient, Depends(get_ml_client)],
+    dataset: Literal["baf", "ieee_cis", "paysim", "ibm_aml"] = Query(...),
+    limit: int = Query(default=8, ge=1, le=50),
+) -> dict[str, Any]:
+    """Fetch sample test-split transactions for replay mode."""
+    require_org(auth)
+    try:
+        return await ml_client.fetch_replay_samples(dataset=dataset, limit=limit)
+    except MLServiceValidationError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except MLServiceUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="ML service is offline; cannot load replay samples.",
+        ) from exc
 
 
 def _read_model_comparison_csv() -> list[dict[str, Any]]:

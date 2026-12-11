@@ -16,6 +16,7 @@ import type {
   MlClustersResponse,
   MlDataset,
   MlModelsResponse,
+  MlReplaySamplesResponse,
   MlScoreResponse,
   ModelRegistryHealth,
   OverviewMetrics,
@@ -287,15 +288,32 @@ export function useMlClusters(limit = 6, enabled = true) {
   });
 }
 
+export function useMlReplaySamples(dataset: MlDataset, enabled = true) {
+  const { orgId } = useAuth();
+  return useQuery({
+    queryKey: ["ml-replay-samples", orgId, dataset],
+    queryFn: async () =>
+      (
+        await api.get<MlReplaySamplesResponse>("/ml/replay-samples", {
+          params: { dataset, limit: 8 },
+        })
+      ).data,
+    enabled,
+  });
+}
+
 export function useScoreMlEvent() {
   const { orgId } = useAuth();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (payload: {
       dataset: MlDataset;
-      mode?: "realtime" | "post_hoc_audit";
+      mode?: "realtime" | "replay" | "post_hoc_audit";
       top_k?: number;
-      record: Record<string, unknown>;
+      explain?: boolean;
+      transaction_id?: string | number;
+      entity_key?: string;
+      record?: Record<string, unknown>;
     }) => (await api.post<MlScoreResponse>("/ml/score", payload)).data,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["ml-alerts", orgId] });

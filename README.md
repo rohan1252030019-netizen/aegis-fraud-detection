@@ -65,11 +65,11 @@ npm run dev -- --port 3000
 - `ML_SCORE_RATE_LIMIT_PER_MINUTE=60`
 - `ENV=dev` *(dev-only: seeds local test user `investigator@aegis.local` / `AegisLocal#2026` on startup; never created unless `ENV=dev`)*
 
-### Single-Record `/api/v1/ml/score` Feature Parity Limitation
+### Replay Mode & Single-Record Feature Completeness
 
-`POST /api/v1/ml/score` scores a single JSON record statelessly (without a live entity feature store):
-- **`baf`**: Exact training-serving parity (`max_abs_diff = 0.000000` on 20 test rows) because all BAF features are row-level.
-- **`paysim` / `ieee_cis` / `ibm_aml`**: History-dependent (`*_prior_*`, `*_hours_since_last_tx`, rolling velocity) and graph features (`graph_*`) default to single-row `0` or training medians unless precomputed fields are passed in `record`. See [`MODEL_CARD.md`](MODEL_CARD.md) for measured parity deltas.
+`POST /api/v1/ml/score` supports two scoring modes:
+- **`mode="replay"` (with `transaction_id`):** Looks up the precomputed point-in-time test-split feature row (including `*_prior_*`, rolling velocity, and `graph_*` features) from `cache/<dataset>/replay_test.parquet`. Across 200 stratified test rows per dataset (`baf`, `ieee_cis`, `paysim`, `ibm_aml`), replay mode achieves `max_abs_diff = 0.000000` (`feature_completeness = 1.00`). Sample IDs can be fetched via `GET /api/v1/ml/replay-samples?dataset=ieee_cis`.
+- **`mode="realtime"` (single raw `record`):** Stateless 1-row scoring. Exact parity holds for `baf` (`feature_completeness = 1.00`). For `ieee_cis`, `ibm_aml`, and `paysim`, history/graph features default to `0` or training medians unless supplied in `record`, and the response sets `feature_completeness < 1.0` with a `warning`. See [`MODEL_CARD.md`](MODEL_CARD.md).
 
 ### Console Views & Screenshot Placeholders
 

@@ -12,6 +12,7 @@ from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from src.api.predict import ROOT, FraudPredictor, find_default_artifact
+from src.api.replay import ReplayFeatureStore
 
 PREFERRED_BY_DATASET: dict[str, tuple[str, ...]] = {
     "baf": ("xgboost.joblib", "lightgbm.joblib", "logistic_regression.joblib"),
@@ -22,12 +23,23 @@ PREFERRED_BY_DATASET: dict[str, tuple[str, ...]] = {
 
 
 class ScoreRequest(BaseModel):
-    record: dict[str, Any] = Field(..., description="Raw transaction or account application fields.")
+    record: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Raw transaction or account application fields (optional in replay mode).",
+    )
     dataset: str | None = Field(
         default=None,
         description="Target scenario dataset: baf | ieee_cis | paysim | ibm_aml.",
     )
-    mode: str = Field(default="realtime", description="Scoring mode (PaySim defaults to realtime).")
+    mode: str = Field(default="realtime", description="Scoring mode: realtime | replay | post_hoc_audit.")
+    transaction_id: str | int | None = Field(
+        default=None,
+        description="Test-split transaction ID for replay mode lookup.",
+    )
+    entity_key: str | None = Field(
+        default=None,
+        description="Optional entity key (card1, nameOrig, from_account) for replay lookup.",
+    )
     top_k: int = Field(default=5, ge=1, le=20)
     explain: bool = Field(
         default=True,
@@ -49,6 +61,8 @@ class ScoreResponse(BaseModel):
     threshold: float
     flagged: bool
     risk_band: str
+    feature_completeness: float = 1.0
+    warning: str | None = None
     top_reasons: list[ReasonItem]
 
 
@@ -156,6 +170,7 @@ def create_inference_app(
         "predictors": {},
         "default_dataset": None,
         "cache_root": cache_root or (ROOT / "cache"),
+        "replay_store": ReplayFeatureStore(cache_root=cache_root or (ROOT / "cache")),
     }
 
     @asynccontextmanager
@@ -184,6 +199,11 @@ def create_inference_app(
                             break
                 if state["default_dataset"] is None:
                     state["default_dataset"] = next(iter(state["predictors"]))
+        for pred in state["predictors"].values():
+            try:
+                pred.score({"_warmup": 1}, top_k=1, explain=False)
+            except (RuntimeError, ValueError, KeyError, TypeError):
+                continue
         yield
 
     app = FastAPI(
@@ -217,9 +237,41 @@ def create_inference_app(
                 detail=f"Dataset '{target_ds}' is not loaded. Available: {sorted(predictors.keys())}",
             )
         pred = predictors[target_ds]
-        result = pred.score(req.record, top_k=req.top_k, explain=req.explain)
+        is_replay = req.mode == "replay" or req.transaction_id is not None or req.entity_key is not None
+        if is_replay:
+            replay_store: ReplayFeatureStore = state["replay_store"]
+            row = replay_store.lookup_row(
+                target_ds,
+                transaction_id=req.transaction_id,
+                entity_key=req.entity_key,
+            )
+            if row is None:
+                raise HTTPException(
+                    status_code=404,
+                    detail=f"Replay transaction not found for dataset '{target_ds}'.",
+                )
+            result = pred.score(row, top_k=req.top_k, explain=req.explain, precomputed=True)
+        else:
+            if not req.record:
+                raise HTTPException(
+                    status_code=422,
+                    detail="record must be non-empty in realtime mode.",
+                )
+            result = pred.score(req.record, top_k=req.top_k, explain=req.explain, precomputed=False)
         result["model_version"] = f"{pred.dataset}/{pred.model_name}:v2.1.0"
         return result
+
+    @app.get("/replay-samples")
+    async def replay_samples(
+        dataset: str = Query(..., description="Dataset: baf | ieee_cis | paysim | ibm_aml"),
+        limit: int = Query(default=8, ge=1, le=50),
+    ) -> dict[str, Any]:
+        replay_store: ReplayFeatureStore = state["replay_store"]
+        try:
+            samples = replay_store.list_samples(dataset, limit=limit)
+        except (ValueError, FileNotFoundError) as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return {"dataset": dataset, "samples": samples}
 
     @app.get("/clusters")
     async def clusters(limit: int = Query(default=6, ge=1, le=20)) -> dict[str, Any]:

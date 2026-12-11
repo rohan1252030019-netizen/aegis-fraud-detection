@@ -371,6 +371,8 @@ export interface MlScoreResponse {
   risk_band: string;
   threshold: number;
   flagged: boolean;
+  feature_completeness: number;
+  warning?: string | null;
   top_reasons: MlTopReason[];
   model_name: string;
   model_version: string;
@@ -378,6 +380,18 @@ export interface MlScoreResponse {
   mode: string;
   latency_ms: number;
   created_at: string;
+}
+
+export interface MlReplaySample {
+  transaction_id: string;
+  dataset: MlDataset;
+  ground_truth_label: number;
+  amount: number | null;
+}
+
+export interface MlReplaySamplesResponse {
+  dataset: MlDataset;
+  samples: MlReplaySample[];
 }
 
 export interface MlScoredAlertItem {
