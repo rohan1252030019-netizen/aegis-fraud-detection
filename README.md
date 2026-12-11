@@ -82,7 +82,13 @@ Upload a CSV file (max **50 MB**, max **500,000 rows**, processed in 50k-row chu
 | `paysim` | `step`, `type`, `amount`, `nameOrig`, `oldbalanceOrg`, `nameDest`, `oldbalanceDest` | `isFraud` |
 | `ibm_aml` | `timestamp_sec` (or `Timestamp`), `from_account`, `to_account`, `amount_paid`, `amount_received` | `is_laundering` / `Is Laundering` |
 
-Sample 200-row test-split CSVs are provided under `data/sample/` (`baf_sample.csv`, `ieee_cis_sample.csv`, `paysim_sample.csv`, `ibm_aml_sample.csv`). Note: history-dependent velocity/prior features require enough rows per entity inside the uploaded CSV; files with sparse history or high PSI drift (`>= 0.25`) trigger explicit reliability warnings.
+Sample 200-row raw-schema test-split CSVs (containing zero precomputed history/graph columns) are provided under `data/sample/` (`baf_sample.csv`, `ieee_cis_sample.csv`, `paysim_sample.csv`, `ibm_aml_sample.csv`).
+
+**Parity & History Caveat:** Batch scoring reproduces offline scores **only** when the uploaded file contains enough historical context (or for row-level `baf`); otherwise scores are approximate and `feature_completeness` will be below `1.0`. On a contiguous 20,000-row test-split slice (without the preceding 85% train/val history):
+- `baf`: `max_abs_diff = 0.000001`, `mean_abs_diff = 0.000000`, `mean_completeness = 1.0000`
+- `ieee_cis`: `max_abs_diff = 0.790540`, `mean_abs_diff = 0.015957` (differs on `card_prior_*`, `device_prior_*`, and `graph_*` trained-graph degrees)
+- `paysim`: `max_abs_diff = 1.000000`, `mean_abs_diff = 0.000300`, `mean_completeness = 0.5046` (differs on `orig_prior_*`, `dest_prior_*`, `rapid_passthrough_flag`)
+- `ibm_aml`: `max_abs_diff = 0.913038`, `mean_abs_diff = 0.026538`, `mean_completeness = 0.7561` (differs on `from_prior_*`, `to_prior_*`, `from_hours_since_last_tx`)
 
 ### Console Views & Screenshot Placeholders
 
