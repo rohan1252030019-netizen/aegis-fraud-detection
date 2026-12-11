@@ -67,6 +67,11 @@ class PipelineContext:
     verification_index_ms: float = 0.0
     v2_graph_context: Any = None
     graph_v2_build_ms: float = 0.0
+    # Optional batch-scoped feature snapshot used by the V2 champion. Rebuilding
+    # the causal graph per account was the dominant cost on large batches.
+    prepared_feature_df: Any = None
+    feature_graph_stats: Any = None
+    feature_context_ms: float = 0.0
 
 
 class AegisPipelineOrchestrator:
@@ -200,11 +205,28 @@ class AegisPipelineOrchestrator:
             pass
         return False
 
-    def build_context(self, df: pd.DataFrame) -> PipelineContext:
-        """Preprocess, build the graph and build the ledger index once."""
+    def build_context(
+        self,
+        df: pd.DataFrame,
+        *,
+        clean_df: pd.DataFrame | None = None,
+        quality_report: PreprocessingReport | None = None,
+        include_feature_context: bool = False,
+    ) -> PipelineContext:
+        """Preprocess, build the graph and build the ledger index once.
+
+        Callers that already ran the quality pipeline (the upload route does)
+        can pass the result so a large batch is not validated twice.
+        ``include_feature_context`` additionally builds the causal feature
+        graph once for the batch; bulk ingestion uses it so the V2 champion
+        does not rebuild that graph for every account.
+        """
         t0 = time.monotonic()
-        clean_df, quality_report = self.preprocessor.process(df)
-        preprocessing_ms = round((time.monotonic() - t0) * 1000, 2)
+        if clean_df is None or quality_report is None:
+            clean_df, quality_report = self.preprocessor.process(df)
+            preprocessing_ms = round((time.monotonic() - t0) * 1000, 2)
+        else:
+            preprocessing_ms = 0.0
 
         p0_cfg = self._build_p0_config()
         t0 = time.monotonic()
@@ -231,6 +253,21 @@ class AegisPipelineOrchestrator:
                 )
             )
         ) if not clean_df.empty else 0
+
+        prepared_feature_df = None
+        feature_graph_stats = None
+        feature_context_ms = 0.0
+        if include_feature_context and not clean_df.empty:
+            from ml.features.extractor_v2 import (
+                _build_causal_graph_stats,
+                _prepare_causal_frame,
+            )
+
+            t0 = time.monotonic()
+            prepared_feature_df = _prepare_causal_frame(clean_df)
+            feature_graph_stats = _build_causal_graph_stats(prepared_feature_df)
+            feature_context_ms = round((time.monotonic() - t0) * 1000, 2)
+
         return PipelineContext(
             clean_df=clean_df,
             quality_report=quality_report,
@@ -242,6 +279,9 @@ class AegisPipelineOrchestrator:
             verification_index_ms=verification_index_ms,
             v2_graph_context=v2_graph_context,
             graph_v2_build_ms=graph_v2_build_ms,
+            prepared_feature_df=prepared_feature_df,
+            feature_graph_stats=feature_graph_stats,
+            feature_context_ms=feature_context_ms,
         )
 
     def run_account_investigation(
@@ -644,7 +684,18 @@ class AegisPipelineOrchestrator:
         validate_stage_order([stage["stage"] for stage in trace])
 
         # Intelligence Engine V2 (Supervised Champion + GraphV2 + Missing-Evidence-Aware Fusion)
-        champ_pred = self.champion_detector.predict_account(account_id, clean_df)
+        prepared_feature_df = (
+            context.prepared_feature_df if context is not None else None
+        )
+        feature_graph_stats = (
+            context.feature_graph_stats if context is not None else None
+        )
+        champ_pred = self.champion_detector.predict_account(
+            account_id,
+            clean_df,
+            prepared_df=prepared_feature_df,
+            graph_stats=feature_graph_stats,
+        )
         g2_res = self.graph_v2.analyze_account(
             account_id,
             clean_df,
@@ -776,6 +827,8 @@ class AegisPipelineOrchestrator:
                 clean_df,
                 include_v2_1=True,
                 p0_config=p0_cfg,
+                prepared_df=prepared_feature_df,
+                graph_stats=feature_graph_stats,
             )
             scale_inv_note = (
                 f" [Scale-Invariant OOD Triage: passthrough_24h={v2_feats.get('passthrough_ratio_24h', 0.0):.2f}, "
