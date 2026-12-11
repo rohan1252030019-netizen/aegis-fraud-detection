@@ -37,7 +37,6 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-import numpy as np
 import pandas as pd
 
 from ml.evaluation.generator_v3_1 import _choose_count, _lognormal, _OpaqueBuilder
