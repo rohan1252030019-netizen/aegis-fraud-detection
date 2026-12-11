@@ -8,12 +8,13 @@ so re-uploading the same file does not double-count totals.
 """
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime, timezone
 from decimal import Decimal
-from typing import Any, Iterable, Iterator
+from typing import Any, Callable, Iterable, Iterator
 
 import pandas as pd
-from sqlalchemy import select
+from sqlalchemy import insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.transaction import Account, Transaction
@@ -102,6 +103,7 @@ async def persist_transactions(
     *,
     batch_size: int = 1000,
     max_rows: int = 0,
+    progress_callback: Callable[[int, int], None] | None = None,
 ) -> dict[str, Any]:
     """Persist every eligible row in bounded chunks.
 
@@ -110,11 +112,18 @@ async def persist_transactions(
     truncated, so a caller can never mistake a partial write for a full one.
 
     The returned ``activity`` map contains aggregates for inserted rows only.
+
+    Rows are written with SQLAlchemy Core ``insert()`` executemany batches
+    instead of one ORM object per row. On a 100 MB / 663k-row CSV the ORM path
+    held the whole batch in the identity map and spent most of its time in
+    per-row ``pandas.to_datetime`` calls; parsing timestamps once per batch
+    removes that quadratic constant factor.
     """
     requested = int(len(frame))
     if max_rows and max_rows > 0:
         frame = frame.head(max_rows)
     truncated = requested - int(len(frame))
+    eligible = int(len(frame))
 
     inserted = 0
     skipped_existing = 0
@@ -139,7 +148,17 @@ async def persist_transactions(
                 .all()
             )
 
-        for record in batch.to_dict("records"):
+        records = batch.to_dict("records")
+        # Vectorised once per batch instead of once per row.
+        if "timestamp" in batch.columns:
+            parsed_timestamps = pd.to_datetime(
+                batch["timestamp"], errors="coerce", utc=True
+            ).tolist()
+        else:
+            parsed_timestamps = [None] * len(records)
+
+        payload: list[dict[str, Any]] = []
+        for index, record in enumerate(records):
             tx_id = str(record["transaction_id"])
             if tx_id in seen:
                 skipped_duplicate_in_file += 1
@@ -149,10 +168,10 @@ async def persist_transactions(
                 skipped_existing += 1
                 continue
 
-            parsed = pd.to_datetime(record.get("timestamp"), errors="coerce", utc=True)
+            parsed = parsed_timestamps[index]
             timestamp = (
                 parsed.to_pydatetime()
-                if not pd.isna(parsed)
+                if parsed is not None and not pd.isna(parsed)
                 else datetime.now(timezone.utc)
             )
             amount = Decimal(str(record["amount"]))
@@ -184,28 +203,36 @@ async def persist_transactions(
                                 continue
                         meta_json[opt_col] = s_val
             ja3_val = meta_json.get("ja3_hash")
-            db.add(
-                Transaction(
-                    org_id=org_id,
-                    transaction_id=tx_id,
-                    sender_account_id=sender,
-                    receiver_account_id=receiver,
-                    amount=amount,
-                    currency=str(record.get("currency", "INR")),
-                    transaction_type=str(record.get("transaction_type", "TRANSFER")),
-                    timestamp=timestamp,
-                    ja3_hash=str(ja3_val) if ja3_val else None,
-                    metadata_json=meta_json or None,
-                )
+            payload.append(
+                {
+                    "org_id": org_id,
+                    "transaction_id": tx_id,
+                    "sender_account_id": sender,
+                    "receiver_account_id": receiver,
+                    "amount": amount,
+                    "currency": str(record.get("currency", "INR")),
+                    "transaction_type": str(record.get("transaction_type", "TRANSFER")),
+                    "timestamp": timestamp,
+                    "ja3_hash": str(ja3_val) if ja3_val else None,
+                    "metadata_json": meta_json or None,
+                }
             )
             _accumulate(activity, sender, amount, timestamp, "sent")
             _accumulate(activity, receiver, amount, timestamp, "received")
             inserted += 1
+
+        for insert_chunk in chunked(payload, SQLITE_IN_CHUNK):
+            await db.execute(insert(Transaction), insert_chunk)
         await db.flush()
+        # Yield so upload progress polling and health checks stay responsive
+        # while a multi-hundred-thousand-row batch is being written.
+        await asyncio.sleep(0)
+        if progress_callback is not None:
+            progress_callback(inserted + skipped_existing + skipped_duplicate_in_file, eligible)
 
     return {
         "requested": requested,
-        "eligible": int(len(frame)),
+        "eligible": eligible,
         "inserted": inserted,
         "skipped_existing": skipped_existing,
         "skipped_duplicate_in_file": skipped_duplicate_in_file,

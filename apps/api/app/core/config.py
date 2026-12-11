@@ -49,6 +49,18 @@ class Settings(BaseSettings):
     MAX_INGEST_ROWS: int = 0
     ANALYSIS_BATCH_SIZE: int = 100
     MAX_ANALYZED_ACCOUNTS: int = 0
+    # Bulk uploads above this size run as a durable background job instead of a
+    # single request. The effective analysis cap is the smallest non-zero value
+    # of MAX_ANALYZED_ACCOUNTS and INGESTION_ANALYSIS_MAX_ACCOUNTS (0 means the
+    # other limit, or "all accounts" when both are 0).
+    INGEST_ASYNC_THRESHOLD_BYTES: int = 2_000_000
+    INGESTION_ANALYSIS_MAX_ACCOUNTS: int = 10
+    INGESTION_JOB_DIR: str = "ingestion_jobs"
+    # /upload/validate only needs the header plus enough rows to inspect. The web
+    # client uploads at most this many bytes and declares the real size in the
+    # X-AEGIS-File-Size header, so validating a 250 MB file does not require a
+    # 250 MB round trip.
+    UPLOAD_VALIDATE_SAMPLE_BYTES: int = 1_048_576
     INVESTIGATION_MAX_TX_ROWS: int = 25000
     WHATIF_MAX_TX_ROWS: int = 15000
 

@@ -1,17 +1,17 @@
 """AEGIS - Accounts and Transactions API"""
 from __future__ import annotations
 
-from datetime import datetime, timezone
+import asyncio
 import json
-from typing import Optional
-import uuid
+from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 import pandas as pd
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.dependencies import (
     CurrentAuth,
     WriteAuth,
@@ -27,6 +27,63 @@ from ml.preprocessing.schema_adapter import (
 )
 
 router = APIRouter()
+
+
+async def _queue_background_ingestion(
+    *,
+    file_bytes: bytearray,
+    filename: str,
+    ext: str,
+    total_bytes: int,
+    auth: Any,
+    org_id: Any,
+    db: AsyncSession,
+) -> JSONResponse:
+    """Persist an uploaded file and hand it to the bounded background runner."""
+    from app.models.audit import IngestionJob
+    from app.services.ingestion_jobs import ingestion_job_manager, job_dir
+
+    job = IngestionJob(
+        org_id=org_id,
+        filename=filename,
+        file_type=ext.upper(),
+        file_size_bytes=total_bytes,
+        status="QUEUED",
+        total_records=0,
+        valid_records=0,
+        quality_score=None,
+    )
+    db.add(job)
+    await db.flush()
+
+    source_path = job_dir() / f"{job.id}.{ext}"
+    await asyncio.to_thread(source_path.write_bytes, file_bytes)
+    await db.commit()
+
+    snapshot = ingestion_job_manager.register(
+        job_id=str(job.id),
+        org_id=org_id,
+        filename=filename,
+        file_size_bytes=total_bytes,
+        source_path=str(source_path),
+        extension=ext,
+        actor_id=str(auth.user.id),
+        actor_email=auth.user.email,
+    )
+    return JSONResponse(
+        status_code=202,
+        content={
+            "status": "QUEUED",
+            "job_id": str(job.id),
+            "filename": filename,
+            "file_size_bytes": total_bytes,
+            "progress": snapshot["progress"] if snapshot else 0,
+            "message": (
+                "Dataset accepted. Large uploads are ingested and analyzed in the "
+                "background; poll this job for real progress and results."
+            ),
+        },
+    )
 
 
 @router.get("/accounts")
@@ -166,6 +223,7 @@ async def get_sample_csv(auth: CurrentAuth):
 
 @router.post("/upload/validate")
 async def pre_validate_dataset(
+    request: Request,
     auth: WriteAuth,
     file: UploadFile = File(...),
 ):
@@ -173,6 +231,11 @@ async def pre_validate_dataset(
     Lightweight, streaming schema inspector. Validates file size (250MB limit) and
     detects dataset schema format, missing canonical fields, and column mappings
     without loading entire dataset into memory or mutating the database.
+
+    The web client uploads only the leading sample and declares the real file
+    size in ``X-AEGIS-File-Size`` so validating a large file never requires
+    pushing the whole file through the API twice. Callers that omit the header
+    keep the original behaviour: the body is streamed to measure its size.
     """
     filename = file.filename if file.filename is not None else "upload.csv"
     ok_name, ext, name_error = validate_upload_filename(filename)
@@ -186,8 +249,38 @@ async def pre_validate_dataset(
             "max_file_size_bytes": MAX_FILE_SIZE_BYTES,
         }
 
-    # Stream first chunk (up to 1MB) for inspection while tracking file size
+    declared_total: Optional[int] = None
+    raw_declared = request.headers.get("x-aegis-file-size")
+    if raw_declared:
+        try:
+            parsed_total = int(raw_declared.strip())
+        except (TypeError, ValueError):
+            parsed_total = 0
+        if parsed_total > 0:
+            declared_total = parsed_total
+
+    if declared_total is not None and declared_total > MAX_FILE_SIZE_BYTES:
+        return {
+            "valid": False,
+            "file_size_bytes": declared_total,
+            "max_file_size_bytes": MAX_FILE_SIZE_BYTES,
+            "detected_format": "UNKNOWN",
+            "detected_columns": [],
+            "missing_required_columns": list(CANONICAL_REQUIRED_COLUMNS),
+            "errors": [
+                f"File exceeds the 250 MB AEGIS ingestion limit. "
+                f"Declared size: {declared_total / (1024 * 1024):.2f} MB, "
+                f"Maximum allowed: 250.00 MB."
+            ],
+            "warnings": [],
+        }
+
+    # Stream the leading chunk (up to the inspection sample) for schema detection.
+    # When the caller declares the full size we stop reading once the sample is
+    # complete; JSON needs the whole document to stay parseable.
     chunk_size = 1024 * 1024  # 1MB
+    sample_limit = settings.UPLOAD_VALIDATE_SAMPLE_BYTES
+    stop_after = sample_limit if (declared_total is not None and ext == "csv") else None
     first_chunk = bytearray()
     total_bytes = 0
 
@@ -196,10 +289,12 @@ async def pre_validate_dataset(
         if not chunk:
             break
         total_bytes += len(chunk)
-        if len(first_chunk) < chunk_size:
-            remaining = chunk_size - len(first_chunk)
+        if len(first_chunk) < sample_limit:
+            remaining = sample_limit - len(first_chunk)
             first_chunk.extend(chunk[:remaining])
-        if total_bytes > MAX_FILE_SIZE_BYTES:
+        if stop_after is not None and total_bytes >= stop_after:
+            break
+        if declared_total is None and total_bytes > MAX_FILE_SIZE_BYTES:
             # File too large, abort immediately!
             return {
                 "valid": False,
@@ -218,7 +313,7 @@ async def pre_validate_dataset(
     if total_bytes == 0:
         return {
             "valid": False,
-            "file_size_bytes": 0,
+            "file_size_bytes": declared_total or 0,
             "max_file_size_bytes": MAX_FILE_SIZE_BYTES,
             "detected_format": "EMPTY_FILE",
             "detected_columns": [],
@@ -226,6 +321,8 @@ async def pre_validate_dataset(
             "errors": ["Uploaded file is completely empty (0 bytes)."],
             "warnings": [],
         }
+
+    effective_total = max(total_bytes, declared_total or 0)
 
     try:
         if ext == "csv":
@@ -240,7 +337,7 @@ async def pre_validate_dataset(
     except Exception as parse_err:
         return {
             "valid": False,
-            "file_size_bytes": total_bytes,
+            "file_size_bytes": effective_total,
             "max_file_size_bytes": MAX_FILE_SIZE_BYTES,
             "detected_format": "CORRUPTED_OR_MALFORMED",
             "detected_columns": [],
@@ -252,10 +349,10 @@ async def pre_validate_dataset(
     inspection = DatasetSchemaAdapter.inspect_schema(
         columns=list(sample_df.columns),
         sample_df=sample_df,
-        file_size_bytes=total_bytes,
+        file_size_bytes=effective_total,
     )
     res_dict = inspection.to_dict()
-    res_dict["file_size_bytes"] = total_bytes
+    res_dict["file_size_bytes"] = effective_total
     return res_dict
 
 
@@ -277,11 +374,9 @@ async def upload_transactions(
             },
         )
 
-    # 1. Enforce 250 MB Maximum Size Limit with Streamed Chunk Reading
-    from ml.preprocessing.pipeline import DataQualityPipeline
-    from app.services.pipeline_orchestrator import pipeline_orchestrator
-    from app.models.audit import Case, Alert, IngestionJob
+    org_id = require_org(auth)
 
+    # 1. Enforce 250 MB Maximum Size Limit with Streamed Chunk Reading
     chunk_size = 1024 * 1024  # 1MB chunks
     file_bytes = bytearray()
     total_bytes = 0
@@ -310,6 +405,21 @@ async def upload_transactions(
             detail={"message": "Uploaded file is empty.", "error_code": "EMPTY_FILE"},
         )
 
+    # Large batches are parsed, persisted and analyzed in the background. The
+    # client gets a job id immediately instead of holding a request open for
+    # tens of minutes (which used to abort at the 5-minute UI timeout while the
+    # progress bar sat frozen at 90%).
+    if total_bytes > max(0, int(settings.INGEST_ASYNC_THRESHOLD_BYTES)):
+        return await _queue_background_ingestion(
+            file_bytes=file_bytes,
+            filename=filename,
+            ext=ext,
+            total_bytes=total_bytes,
+            auth=auth,
+            org_id=org_id,
+            db=db,
+        )
+
     # 2. Parse file into DataFrame
     try:
         if ext == "csv":
@@ -326,231 +436,57 @@ async def upload_transactions(
             detail={"message": f"Failed to parse {ext.upper()} file: {str(e)}", "error_code": "PARSE_ERROR"},
         )
 
-    # 3. Process through DataQualityPipeline (with DatasetSchemaAdapter & 250MB guard)
+    # 3. Attach any trusted-proxy JA3 signal, then validate, persist and analyze
+    # through the shared pipeline. Small batches keep the synchronous response;
+    # large batches were already handed to the background runner above.
     proxy_ja3 = getattr(getattr(request, "state", None), "ja3_hash", None)
     if proxy_ja3 and "ja3_hash" not in df.columns:
         df["ja3_hash"] = proxy_ja3
-    preprocessor = DataQualityPipeline()
-    clean_df, report = preprocessor.process(df, file_size_bytes=total_bytes)
 
-    if clean_df.empty or not report.schema_findings.get("valid", False):
-        raise HTTPException(
-            status_code=400,
-            detail={
-                "message": f"Dataset validation failed: {report.summary}",
-                "error_code": "SCHEMA_VALIDATION_FAILED",
-                "validation": report.schema_findings,
-                "rejection_reasons": report.rejection_reasons,
-                "rejection_reason_counts": report.rejection_reason_counts,
-                "sample_errors": report.sample_errors,
-                "records_processed": report.records_received,
-                "records_valid": report.records_valid,
-                "records_rejected": report.records_rejected,
-                "quality_score": report.quality_score,
-                "quality_grade": report.quality_grade,
-                "filename": filename,
-                "file_size_bytes": total_bytes,
-            },
-        )
+    from app.models.audit import IngestionJob
+    from app.services.ingestion_pipeline import (
+        IngestionDatasetError,
+        run_ingestion_pipeline,
+    )
 
-    # Resolve org_id. A tenant-less account cannot ingest data.
-    org_id = require_org(auth)
-
-    # Record Ingestion Job
     job = IngestionJob(
         org_id=org_id,
         filename=filename,
         file_type=ext.upper(),
         file_size_bytes=total_bytes,
         status="RUNNING",
-        total_records=report.records_received,
-        valid_records=report.records_valid,
-        quality_score=report.quality_score,
+        total_records=0,
+        valid_records=0,
+        quality_score=None,
     )
     db.add(job)
     await db.flush()
 
-    from app.core.config import settings
-    from app.services.ingestion import (
-        apply_investigation_risk_to_account,
-        persist_transactions,
-        select_analysis_accounts,
-        upsert_accounts,
-    )
-    from app.services.investigation_store import persist_investigation
+    try:
+        result = await run_ingestion_pipeline(
+            db,
+            job=job,
+            org_id=org_id,
+            filename=filename,
+            total_bytes=total_bytes,
+            df=df,
+            actor_id=str(auth.user.id),
+            actor_email=auth.user.email,
+        )
+    except IngestionDatasetError as exc:
+        raise HTTPException(status_code=400, detail=exc.detail) from exc
 
-    # Persist every eligible row in bounded chunks. The metadata below states
-    # exactly what happened; nothing is silently dropped.
-    persist_meta = await persist_transactions(
-        db,
-        org_id,
-        clean_df,
-        batch_size=max(1, settings.INGESTION_BATCH_SIZE),
-        max_rows=settings.MAX_INGEST_ROWS,
-    )
-    account_meta = await upsert_accounts(
-        db,
-        org_id,
-        persist_meta["activity"],
-        batch_size=max(1, settings.INGESTION_BATCH_SIZE),
-    )
     job.status = "COMPLETED"
     await db.commit()
+    return result
 
-    # Analyze accounts. The analysis limit is explicit and reported.
-    accounts_set = set(clean_df["sender_account_id"]).union(
-        set(clean_df["receiver_account_id"])
-    )
-    analysis_accounts, analysis_truncated = select_analysis_accounts(
-        accounts_set, settings.MAX_ANALYZED_ACCOUNTS
-    )
 
-    anomalies_count = 0
-    networks_count = 0
-    alerts_count = 0
-    cases_count = 0
-    analysis_errors: list[dict[str, str]] = []
+@router.get("/upload/jobs/{job_id}")
+async def get_ingestion_job(job_id: str, auth: CurrentAuth):
+    """Return real progress and results for a background ingestion job."""
+    from app.services.ingestion_jobs import ingestion_job_manager
 
-    batch_ctx = (
-        pipeline_orchestrator.build_context(clean_df)
-        if analysis_accounts
-        else None
-    )
-
-    for acc_id in analysis_accounts:
-        try:
-            inv = pipeline_orchestrator.run_account_investigation(
-                acc_id,
-                clean_df,
-                context=batch_ctx,
-            )
-            profile = inv.get("risk_profile", {})
-            score = profile.get("composite_score", 0.0)
-            risk_lvl = profile.get("risk_level", "LOW")
-
-            await persist_investigation(db, org_id, inv)
-            await apply_investigation_risk_to_account(db, org_id, acc_id, inv)
-
-            if score >= 40.0:
-                anomalies_count += 1
-            if inv.get("graph_evidence", {}).get("score", 0.0) >= 35.0:
-                networks_count += 1
-            if risk_lvl in ["CRITICAL", "HIGH"]:
-                alerts_count += 1
-                alert = Alert(
-                    org_id=org_id,
-                    alert_type="MULTI_LAYER_MULE_RISK",
-                    severity=risk_lvl,
-                    status="NEW",
-                    title=f"AEGIS Multi-Layer Alert: High Risk Account {acc_id}",
-                    description=f"Composite risk {score}/100. Observed across Temporal and Graph layers.",
-                    entity_type="ACCOUNT",
-                    entity_id=acc_id,
-                    risk_score=score,
-                    risk_level=risk_lvl,
-                )
-                db.add(alert)
-
-                if risk_lvl == "CRITICAL":
-                    cases_count += 1
-                    c = Case(
-                        org_id=org_id,
-                        case_number=(
-                            f"CASE-{datetime.now(timezone.utc).strftime('%Y%m%d')}-"
-                            f"{acc_id[-4:]}-{uuid.uuid4().hex[:6].upper()}"
-                        ),
-                        title=f"Coordinated Laundering Ring Investigation: {acc_id}",
-                        description=f"Critical risk {score}/100 verified across Temporal, Behavioral, and Graph layers.",
-                        status="OPEN",
-                        priority="HIGH",
-                    )
-                    db.add(c)
-        except Exception as exc:
-            analysis_errors.append(
-                {"account_id": acc_id, "error": f"{type(exc).__name__}: {exc}"}
-            )
-
-    await db.commit()
-
-    warnings: list[str] = []
-    if persist_meta["truncated"]:
-        warnings.append(
-            f"{persist_meta['truncated']} rows were not persisted because "
-            f"MAX_INGEST_ROWS={persist_meta['max_rows']}."
-        )
-    if analysis_truncated:
-        warnings.append(
-            f"Only {len(analysis_accounts)} of {len(accounts_set)} accounts were "
-            f"analyzed because MAX_ANALYZED_ACCOUNTS={settings.MAX_ANALYZED_ACCOUNTS}."
-        )
-    if analysis_errors:
-        warnings.append(
-            f"{len(analysis_errors)} account(s) failed analysis; see analysis_errors."
-        )
-
-    from app.services.audit_log import append_event
-
-    await append_event(
-        db,
-        org_id=org_id,
-        actor_id=str(auth.user.id),
-        actor_email=auth.user.email,
-        action="DATA_INGESTION",
-        entity_type="INGESTION_JOB",
-        entity_id=str(job.id),
-        payload={
-            "filename": filename,
-            "file_size_bytes": total_bytes,
-            "transactions_inserted": persist_meta["inserted"],
-            "transactions_truncated": persist_meta["truncated"],
-            "accounts_analyzed": len(analysis_accounts),
-            "accounts_analysis_truncated": analysis_truncated,
-            "analysis_errors": len(analysis_errors),
-            "quality_grade": report.quality_grade,
-        },
-        description=f"Ingested {filename} and ran multi-layer analysis.",
-    )
-    await db.commit()
-
-    return {
-        "status": "success",
-        "filename": filename,
-        "summary": f"Successfully processed \"{filename}\". Ingestion and multi-layer analysis executed.",
-        "metrics": {
-            "transactions_processed": len(clean_df),
-            "transactions_inserted": persist_meta["inserted"],
-            "transactions_skipped_existing": persist_meta["skipped_existing"],
-            "transactions_skipped_duplicate_in_file": persist_meta[
-                "skipped_duplicate_in_file"
-            ],
-            "transactions_truncated": persist_meta["truncated"],
-            "accounts_created": account_meta["created"],
-            "accounts_updated": account_meta["updated"],
-            "accounts_analyzed": len(analysis_accounts),
-            "accounts_analysis_truncated": analysis_truncated,
-            "anomalies_detected": anomalies_count,
-            "suspicious_networks": networks_count,
-            "verified_alerts": alerts_count,
-            "cases_generated": cases_count,
-        },
-        "ingestion": {
-            "requested": persist_meta["requested"],
-            "eligible": persist_meta["eligible"],
-            "inserted": persist_meta["inserted"],
-            "skipped_existing": persist_meta["skipped_existing"],
-            "skipped_duplicate_in_file": persist_meta["skipped_duplicate_in_file"],
-            "truncated": persist_meta["truncated"],
-            "batch_size": persist_meta["batch_size"],
-        },
-        "analysis": {
-            "accounts_selected": len(analysis_accounts),
-            "accounts_total": len(accounts_set),
-            "truncated": analysis_truncated,
-            "errors": analysis_errors,
-        },
-        "warnings": warnings,
-        "data_quality": report.to_dict(),
-        "rejection_reason_counts": report.rejection_reason_counts,
-        "sample_errors": report.sample_errors,
-    }
-
+    payload = await ingestion_job_manager.get(job_id, require_org(auth))
+    if payload is None:
+        raise HTTPException(404, f"Ingestion job {job_id} not found")
+    return payload
