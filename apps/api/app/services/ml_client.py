@@ -33,6 +33,26 @@ class MLServiceClient:
             timeout_seconds if timeout_seconds is not None else settings.ML_SERVICE_TIMEOUT_SECONDS
         )
         self.max_retries = max_retries
+        self._client: httpx.AsyncClient | None = None
+        self._client_loop: asyncio.AbstractEventLoop | None = None
+
+    def _get_client(self) -> httpx.AsyncClient:
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            loop = None
+        if (
+            self._client is None
+            or self._client.is_closed
+            or (loop is not None and self._client_loop is not loop)
+        ):
+            self._client = httpx.AsyncClient(
+                base_url=self.base_url,
+                timeout=self.timeout_seconds,
+                limits=httpx.Limits(max_connections=50, max_keepalive_connections=20),
+            )
+            self._client_loop = loop
+        return self._client
 
     async def _request(
         self,
@@ -45,11 +65,8 @@ class MLServiceClient:
         last_exc: Exception | None = None
         for attempt in range(self.max_retries + 1):
             try:
-                async with httpx.AsyncClient(
-                    base_url=self.base_url,
-                    timeout=self.timeout_seconds,
-                ) as client:
-                    response = await client.request(method, path, json=json, params=params)
+                client = self._get_client()
+                response = await client.request(method, path, json=json, params=params)
                 if response.status_code in {400, 404, 422}:
                     detail = "Invalid ML scoring request."
                     try:

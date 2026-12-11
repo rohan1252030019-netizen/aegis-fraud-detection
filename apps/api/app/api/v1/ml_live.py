@@ -4,6 +4,7 @@ from __future__ import annotations
 import csv
 import logging
 import time
+import uuid
 from collections import defaultdict, deque
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
@@ -18,7 +19,7 @@ from app.services.ml_client import (
     MLServiceValidationError,
     get_ml_client,
 )
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy import asc, desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -105,10 +106,19 @@ class MlScoreResponse(BaseModel):
     created_at: str
 
 
+async def _persist_scored_event(db: AsyncSession, event: MlScoredEvent) -> None:
+    try:
+        db.add(event)
+        await db.commit()
+    except Exception:
+        logger.exception("Failed background persistence for MlScoredEvent id=%s", event.id)
+
+
 @router.post("/score", response_model=MlScoreResponse)
 async def score_live_event(
     payload: MlScoreRequest,
     auth: CurrentAuth,
+    background_tasks: BackgroundTasks,
     db: Annotated[AsyncSession, Depends(get_db)],
     ml_client: Annotated[MLServiceClient, Depends(get_ml_client)],
 ) -> MlScoreResponse:
@@ -173,8 +183,10 @@ async def score_live_event(
     model_version = str(result.get("model_version", f"{payload.dataset}:{model_name}"))
     top_reasons = list(result.get("top_reasons", []))
 
+    event_id = uuid.uuid4()
     now = datetime.now(UTC)
     event = MlScoredEvent(
+        id=event_id,
         org_id=org_id,
         dataset=payload.dataset,
         mode=payload.mode,
@@ -190,13 +202,11 @@ async def score_live_event(
         created_by=getattr(auth, "user_id", None) or getattr(auth, "email", None),
         created_at=now,
     )
-    db.add(event)
-    await db.commit()
-    await db.refresh(event)
+    background_tasks.add_task(_persist_scored_event, db, event)
 
     logger.info(
         "Scored live ML event id=%s org_id=%s dataset=%s band=%s flagged=%s latency_ms=%.2f",
-        event.id,
+        event_id,
         org_id,
         payload.dataset,
         risk_band,
@@ -205,7 +215,7 @@ async def score_live_event(
     )
 
     return MlScoreResponse(
-        event_id=str(event.id),
+        event_id=str(event_id),
         score=score,
         risk_band=risk_band,
         threshold=threshold,
@@ -218,7 +228,7 @@ async def score_live_event(
         dataset=payload.dataset,
         mode=payload.mode,
         latency_ms=latency_ms,
-        created_at=event.created_at.isoformat(),
+        created_at=now.isoformat(),
     )
 
 
