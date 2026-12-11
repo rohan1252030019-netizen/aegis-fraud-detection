@@ -14,6 +14,7 @@ sys.path.insert(0, str(ROOT / "apps" / "api"))
 
 from app.api.v1 import cases as cases_api  # noqa: E402
 from app.api.v1 import system_health  # noqa: E402
+from app.services import ingestion_jobs, ingestion_pipeline  # noqa: E402
 from app.services.pipeline_orchestrator import pipeline_orchestrator  # noqa: E402
 from ml.behavioral.detector import BEHAVIORAL_FEATURES  # noqa: E402
 from ml.threat_memory.store import (  # noqa: E402
@@ -220,9 +221,6 @@ def test_no_runtime_llm_monkeypatch_remains():
     assert offenders == []
 
 
-def test_upload_and_cases_import_one_orchestrator_module():
-    upload_text = (ROOT / "apps" / "api" / "app" / "api" / "v1" / "accounts_transactions.py").read_text(
-        encoding="utf-8"
-    )
-    assert "from app.services.pipeline_orchestrator import pipeline_orchestrator" in upload_text
-    assert "AegisPipelineOrchestrator()" not in upload_text
+def test_upload_and_cases_share_one_orchestrator():
+    assert ingestion_jobs.run_ingestion_pipeline is ingestion_pipeline.run_ingestion_pipeline
+    assert ingestion_pipeline.pipeline_orchestrator is cases_api.orchestrator

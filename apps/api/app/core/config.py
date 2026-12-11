@@ -54,6 +54,8 @@ class Settings(BaseSettings):
     # of MAX_ANALYZED_ACCOUNTS and INGESTION_ANALYSIS_MAX_ACCOUNTS (0 means the
     # other limit, or "all accounts" when both are 0).
     INGEST_ASYNC_THRESHOLD_BYTES: int = 2_000_000
+    INGESTION_CSV_CHUNK_ROWS: int = 10_000
+    INGESTION_DETECTION_CONTEXT_ROWS: int = 10_000
     INGESTION_ANALYSIS_MAX_ACCOUNTS: int = 10
     INGESTION_JOB_DIR: str = "ingestion_jobs"
     # /upload/validate only needs the header plus enough rows to inspect. The web

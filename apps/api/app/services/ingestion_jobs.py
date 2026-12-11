@@ -74,6 +74,7 @@ class IngestionJobManager:
         extension: str,
         actor_id: str | None,
         actor_email: str | None,
+        proxy_ja3: str | None = None,
     ) -> dict[str, Any]:
         state = {
             "job_id": job_id,
@@ -84,6 +85,7 @@ class IngestionJobManager:
             "extension": extension,
             "actor_id": actor_id,
             "actor_email": actor_email,
+            "proxy_ja3": proxy_ja3,
             "status": "QUEUED",
             "stage": "QUEUED",
             "stage_label": "Queued behind another ingestion job...",
@@ -110,6 +112,7 @@ class IngestionJobManager:
         payload.pop("source_path", None)
         payload.pop("actor_id", None)
         payload.pop("actor_email", None)
+        payload.pop("proxy_ja3", None)
         payload.pop("extension", None)
         payload.pop("org_id", None)
         payload["live"] = state["status"] not in TERMINAL_STATUSES
@@ -258,11 +261,9 @@ class IngestionJobManager:
                     await db.commit()
 
                     self._set(job_id, stage_label="Parsing uploaded dataset...", progress=3)
-                    if state["extension"] == "csv":
-                        from ml.preprocessing.csv_parser import robust_read_csv
-
-                        df = await asyncio.to_thread(robust_read_csv, str(source))
-                    else:
+                    csv_path = str(source) if state["extension"] == "csv" else None
+                    df = None
+                    if csv_path is None:
                         raw = await asyncio.to_thread(source.read_bytes)
                         data = json.loads(raw.decode("utf-8"))
                         if isinstance(data, dict) and "transactions" in data:
@@ -270,6 +271,8 @@ class IngestionJobManager:
                         import pandas as pd
 
                         df = pd.DataFrame(data)
+                        if state.get("proxy_ja3") and "ja3_hash" not in df.columns:
+                            df["ja3_hash"] = state["proxy_ja3"]
 
                     result = await run_ingestion_pipeline(
                         db,
@@ -278,6 +281,8 @@ class IngestionJobManager:
                         filename=state["filename"],
                         total_bytes=state["file_size_bytes"],
                         df=df,
+                        csv_path=csv_path,
+                        proxy_ja3=state.get("proxy_ja3"),
                         progress=self._progress_callback(job_id),
                         actor_id=state.get("actor_id"),
                         actor_email=state.get("actor_email"),

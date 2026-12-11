@@ -269,6 +269,8 @@ npm run dev
 python -m pytest -q --tb=short --ignore=tests/test_postgresql_integration.py --ignore=tests/test_stage0_utils.py --ignore=tests/test_stage1_baf.py --ignore=tests/test_stage2_paysim.py --ignore=tests/test_stage3_ieee_cis.py --ignore=tests/test_stage4_ibm_aml.py --ignore=tests/test_stage5_api.py --ignore=tests/test_training_serving_parity.py --ignore=tests/test_batch_scoring.py --ignore=tests/test_data_download_and_verify.py
 ```
 
+Large CSV imports run as background jobs. The gateway validates and writes transactions in chunks, screens account activity across the file, and builds a bounded detection context around the shortlisted accounts. The result reports how many accounts received detailed analysis and warns when the context was limited. `INGESTION_CSV_CHUNK_ROWS` and `INGESTION_DETECTION_CONTEXT_ROWS` default to 10,000 rows each.
+
 ### Frontend checks (console)
 
 ```bash

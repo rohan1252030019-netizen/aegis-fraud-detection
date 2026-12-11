@@ -9,12 +9,12 @@ reported rather than fabricated.
 from __future__ import annotations
 
 import asyncio
-import io
 import sys
 import time
 import uuid
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -30,13 +30,14 @@ from app.core.security import create_access_token, get_password_hash  # noqa: E4
 from app.db.base import Base  # noqa: E402
 from app.db.database import build_async_engine, get_db  # noqa: E402
 from app.models.enums import UserRole  # noqa: E402
-from app.models.audit import IngestionJob  # noqa: E402
+from app.models.audit import IngestionJob, Investigation  # noqa: E402
 from app.models.transaction import Transaction  # noqa: E402
 from app.models.user import Organization, User  # noqa: E402
 
 
+@pytest.mark.parametrize("wide_csv", [False, pytest.param(True, marks=pytest.mark.perf)])
 def test_large_upload_returns_job_and_completes_with_real_progress(
-    tmp_path: Path, monkeypatch
+    tmp_path: Path, monkeypatch, wide_csv: bool
 ):
     db_file = tmp_path / f"bg_{uuid.uuid4().hex[:8]}.db"
     eng = build_async_engine(f"sqlite+aiosqlite:///{db_file.as_posix()}")
@@ -63,6 +64,8 @@ def test_large_upload_returns_job_and_completes_with_real_progress(
     # Force every non-empty upload through the background path and cap analysis.
     monkeypatch.setattr(settings, "INGEST_ASYNC_THRESHOLD_BYTES", 0)
     monkeypatch.setattr(settings, "INGESTION_ANALYSIS_MAX_ACCOUNTS", 1)
+    monkeypatch.setattr(settings, "INGESTION_CSV_CHUNK_ROWS", 10_000 if wide_csv else 2)
+    monkeypatch.setattr(settings, "INGESTION_DETECTION_CONTEXT_ROWS", 100)
     monkeypatch.setattr(settings, "UPLOAD_DIR", str(tmp_path))
     monkeypatch.setattr(settings, "INGESTION_JOB_DIR", "jobs")
 
@@ -92,19 +95,32 @@ def test_large_upload_returns_job_and_completes_with_real_progress(
         )
         headers = {"Authorization": f"Bearer {token}"}
 
-        csv_bytes = (
-            "transaction_id,sender_account_id,receiver_account_id,amount,currency,timestamp\n"
-            "BG_TX_1,ACC_A,ACC_B,5000.00,INR,2026-01-01T00:00:00Z\n"
-            "BG_TX_2,ACC_B,ACC_C,4900.00,INR,2026-01-01T00:05:00Z\n"
-            "BG_TX_3,ACC_C,ACC_A,4800.00,INR,2026-01-01T00:10:00Z\n"
-            "BG_TX_4,ACC_A,ACC_D,4700.00,INR,2026-01-01T00:15:00Z\n"
-        ).encode("utf-8")
+        row_count = 4_200 if wide_csv else 4
+        csv_path = tmp_path / "large_batch.csv"
+        with csv_path.open("w", encoding="utf-8") as csv_file:
+            csv_file.write("transaction_id,sender_account_id,receiver_account_id,amount,currency,timestamp,notes\n")
+            edges = [("ACC_A", "ACC_B"), ("ACC_B", "ACC_C"), ("ACC_C", "ACC_A"), ("ACC_A", "ACC_D")]
+            notes = "x" * 50_000 if wide_csv else ""
+            for index in range(row_count):
+                sender, receiver = edges[index % len(edges)]
+                if wide_csv:
+                    if index < 4_000:
+                        sender, receiver = "ACC_C", "ACC_D"
+                    elif index % 2 == 0:
+                        sender, receiver = "ACC_A", "ZZ_MULE"
+                    else:
+                        sender, receiver = "ZZ_MULE", "ACC_B"
+                csv_file.write(f"BG_TX_{index},{sender},{receiver},5000.00,INR,2026-01-01T00:00:00Z,{notes}\n")
+            if not wide_csv:
+                csv_file.write("BG_TX_0,ACC_A,ACC_B,5000.00,INR,2026-01-01T00:00:00Z,\n")
+        if wide_csv:
+            assert csv_path.stat().st_size >= 200 * 1024 * 1024
 
-        with client:
+        with client, csv_path.open("rb") as source:
             response = client.post(
                 "/api/v1/upload",
                 headers=headers,
-                files={"file": ("large_batch.csv", io.BytesIO(csv_bytes), "text/csv")},
+                files={"file": (csv_path.name, source, "text/csv")},
             )
             assert response.status_code == 202, response.text
             body = response.json()
@@ -126,12 +142,18 @@ def test_large_upload_returns_job_and_completes_with_real_progress(
             assert final["status"] == "COMPLETED", final
             assert final["progress"] == 100
             assert final["live"] is False
-            assert final["metrics"]["transactions_inserted"] == 4
+            assert final["metrics"]["transactions_inserted"] == row_count
+            assert final["metrics"]["transactions_processed"] == row_count
             assert final["metrics"]["accounts_analyzed"] == 1
-            assert final["analysis"]["accounts_total"] == 4
+            accounts_total = 5 if wide_csv else 4
+            assert final["analysis"]["accounts_total"] == accounts_total
             assert final["analysis"]["truncated"] is True
-            assert any("Only 1 of 4 accounts" in warning for warning in final["warnings"])
-            assert final["data_quality"]["records_received"] == 4
+            assert any(f"Only 1 of {accounts_total} accounts" in warning for warning in final["warnings"])
+            assert final["analysis"]["context_rows"] == min(row_count, 100)
+            assert final["analysis"]["context_sampled"] is wide_csv
+            assert not final["analysis"]["errors"]
+            assert final["data_quality"]["records_received"] == row_count + int(not wide_csv)
+            assert final["data_quality"]["duplicates_detected"] == int(not wide_csv)
             assert "RUNNING" in statuses or "QUEUED" in statuses
 
             missing = client.get(
@@ -149,7 +171,13 @@ def test_large_upload_returns_job_and_completes_with_real_progress(
                     )
                 ).scalar_one()
 
-        assert asyncio.run(_count()) == 4
+        assert asyncio.run(_count()) == row_count
+        if wide_csv:
+            async def _investigated_account():
+                async with factory() as db:
+                    return await db.scalar(select(Investigation.account_id).where(Investigation.org_id == org_id))
+
+            assert asyncio.run(_investigated_account()) == "ZZ_MULE"
     finally:
         asyncio.run(eng.dispose())
 

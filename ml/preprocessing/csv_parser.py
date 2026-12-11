@@ -11,6 +11,7 @@ from __future__ import annotations
 import csv
 import io
 import re
+from collections.abc import Iterator
 from typing import Any, Optional
 import pandas as pd
 
@@ -126,14 +127,28 @@ def robust_read_csv(
     if isinstance(source, (bytes, bytearray)):
         stream: io.IOBase = io.BytesIO(source)
     elif isinstance(source, str) and not source.startswith(("http://", "https://")) and "\n" not in source:
-        stream = open(source, "rb")
+        with open(source, "rb") as stream:
+            return _read_csv(stream, nrows=nrows, dtype=dtype)
     elif isinstance(source, str):
         stream = io.BytesIO(source.encode("utf-8"))
     else:
         stream = source
 
-    if hasattr(stream, "seek"):
-        stream.seek(0)
+    return _read_csv(stream, nrows=nrows, dtype=dtype)
+
+
+def iter_csv_chunks(path: str, chunksize: int) -> Iterator[pd.DataFrame]:
+    with open(path, "rb") as stream:
+        reader = _read_csv(stream, chunksize=chunksize, dtype=str)
+        if isinstance(reader, pd.DataFrame):
+            yield reader
+        else:
+            with reader:
+                yield from reader
+
+
+def _read_csv(stream: io.IOBase, **options: Any):
+    stream.seek(0)
 
     # Use TextIOWrapper to inspect first lines
     text_stream = io.TextIOWrapper(stream, encoding="utf-8", errors="replace")
@@ -141,6 +156,7 @@ def robust_read_csv(
     try:
         header_row = next(reader)
     except StopIteration:
+        text_stream.detach()
         return pd.DataFrame()
 
     sample_rows = []
@@ -157,13 +173,18 @@ def robust_read_csv(
     if hasattr(stream, "seek"):
         stream.seek(0)
 
+    if options.get("chunksize") and sample_rows:
+        # Wide rows need smaller chunks even when the row limit is unchanged.
+        sample_width = max(sum(len(cell.encode("utf-8")) + 1 for cell in row) for row in sample_rows)
+        options["chunksize"] = min(options["chunksize"], max(1, (8 * 1024 * 1024) // sample_width))
+
     if not sample_rows:
-        return pd.read_csv(stream, nrows=nrows, index_col=False, dtype=dtype)
+        return pd.read_csv(stream, index_col=False, **options)
 
     header_tokens = [col.strip() for col in header_row]
     valid_samples = [r for r in sample_rows if r and len(r) > 0]
     if not valid_samples:
-        return pd.read_csv(stream, nrows=nrows, index_col=False, dtype=dtype)
+        return pd.read_csv(stream, index_col=False, **options)
 
     header_len = len(header_tokens)
     row_lens = [len(r) for r in valid_samples]
@@ -171,7 +192,7 @@ def robust_read_csv(
 
     if header_len == dominant_row_len:
         # Standard 1:1 matching
-        return pd.read_csv(stream, nrows=nrows, index_col=False, dtype=dtype)
+        return pd.read_csv(stream, index_col=False, **options)
 
     # Mismatched lengths: compute aligned headers
     resolved_headers = align_csv_headers(header_tokens, valid_samples)
@@ -179,9 +200,8 @@ def robust_read_csv(
         stream,
         skiprows=1,
         names=resolved_headers,
-        nrows=nrows,
         index_col=False,
-        dtype=dtype,
+        **options,
     )
     return df
 

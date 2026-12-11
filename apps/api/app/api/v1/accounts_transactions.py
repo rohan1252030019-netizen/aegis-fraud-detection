@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import shutil
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
@@ -31,13 +32,14 @@ router = APIRouter()
 
 async def _queue_background_ingestion(
     *,
-    file_bytes: bytearray,
+    file: UploadFile,
     filename: str,
     ext: str,
     total_bytes: int,
     auth: Any,
     org_id: Any,
     db: AsyncSession,
+    proxy_ja3: str | None,
 ) -> JSONResponse:
     """Persist an uploaded file and hand it to the bounded background runner."""
     from app.models.audit import IngestionJob
@@ -57,8 +59,17 @@ async def _queue_background_ingestion(
     await db.flush()
 
     source_path = job_dir() / f"{job.id}.{ext}"
-    await asyncio.to_thread(source_path.write_bytes, file_bytes)
-    await db.commit()
+    def copy_upload() -> None:
+        with source_path.open("wb") as destination:
+            shutil.copyfileobj(file.file, destination, length=1024 * 1024)
+
+    try:
+        await file.seek(0)
+        await asyncio.to_thread(copy_upload)
+        await db.commit()
+    except Exception:
+        source_path.unlink(missing_ok=True)
+        raise
 
     snapshot = ingestion_job_manager.register(
         job_id=str(job.id),
@@ -69,6 +80,7 @@ async def _queue_background_ingestion(
         extension=ext,
         actor_id=str(auth.user.id),
         actor_email=auth.user.email,
+        proxy_ja3=proxy_ja3,
     )
     return JSONResponse(
         status_code=202,
@@ -376,28 +388,20 @@ async def upload_transactions(
 
     org_id = require_org(auth)
 
-    # 1. Enforce 250 MB Maximum Size Limit with Streamed Chunk Reading
-    chunk_size = 1024 * 1024  # 1MB chunks
-    file_bytes = bytearray()
-    total_bytes = 0
-
-    while True:
-        chunk = await file.read(chunk_size)
-        if not chunk:
-            break
-        total_bytes += len(chunk)
-        if total_bytes > MAX_FILE_SIZE_BYTES:
-            size_mb = total_bytes / (1024 * 1024)
-            raise HTTPException(
-                status_code=413,
-                detail={
-                    "message": f"File exceeds the 250 MB AEGIS ingestion limit. Uploaded: {size_mb:.2f} MB, Maximum allowed: 250.00 MB.",
-                    "error_code": "FILE_TOO_LARGE",
-                    "file_size_bytes": total_bytes,
-                    "max_file_size_bytes": MAX_FILE_SIZE_BYTES,
-                },
-            )
-        file_bytes.extend(chunk)
+    # Starlette counts the actual bytes written to the multipart spool.
+    total_bytes = file.size
+    if total_bytes is None:
+        total_bytes = await asyncio.to_thread(file.file.seek, 0, 2)
+    if total_bytes > MAX_FILE_SIZE_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail={
+                "message": "File exceeds the 250 MB AEGIS ingestion limit.",
+                "error_code": "FILE_TOO_LARGE",
+                "file_size_bytes": total_bytes,
+                "max_file_size_bytes": MAX_FILE_SIZE_BYTES,
+            },
+        )
 
     if total_bytes == 0:
         raise HTTPException(
@@ -409,22 +413,26 @@ async def upload_transactions(
     # client gets a job id immediately instead of holding a request open for
     # tens of minutes (which used to abort at the 5-minute UI timeout while the
     # progress bar sat frozen at 90%).
+    proxy_ja3 = getattr(getattr(request, "state", None), "ja3_hash", None)
     if total_bytes > max(0, int(settings.INGEST_ASYNC_THRESHOLD_BYTES)):
         return await _queue_background_ingestion(
-            file_bytes=file_bytes,
+            file=file,
             filename=filename,
             ext=ext,
             total_bytes=total_bytes,
             auth=auth,
             org_id=org_id,
             db=db,
+            proxy_ja3=proxy_ja3,
         )
 
     # 2. Parse file into DataFrame
     try:
+        await file.seek(0)
+        file_bytes = await file.read()
         if ext == "csv":
             from ml.preprocessing.csv_parser import robust_read_csv
-            df = robust_read_csv(file_bytes)
+            df = await asyncio.to_thread(robust_read_csv, file_bytes)
         else:
             data = json.loads(file_bytes.decode("utf-8"))
             if isinstance(data, dict) and "transactions" in data:
@@ -439,7 +447,6 @@ async def upload_transactions(
     # 3. Attach any trusted-proxy JA3 signal, then validate, persist and analyze
     # through the shared pipeline. Small batches keep the synchronous response;
     # large batches were already handed to the background runner above.
-    proxy_ja3 = getattr(getattr(request, "state", None), "ja3_hash", None)
     if proxy_ja3 and "ja3_hash" not in df.columns:
         df["ja3_hash"] = proxy_ja3
 
