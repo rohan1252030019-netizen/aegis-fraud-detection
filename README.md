@@ -64,6 +64,12 @@ npm run dev -- --port 3000
 - `ML_SERVICE_TIMEOUT_SECONDS=10.0`
 - `ML_SCORE_RATE_LIMIT_PER_MINUTE=60`
 
+### Single-Record `/api/v1/ml/score` Feature Parity Limitation
+
+`POST /api/v1/ml/score` scores a single JSON record statelessly (without a live entity feature store):
+- **`baf`**: Exact training-serving parity (`max_abs_diff = 0.000000` on 20 test rows) because all BAF features are row-level.
+- **`paysim` / `ieee_cis` / `ibm_aml`**: History-dependent (`*_prior_*`, `*_hours_since_last_tx`, rolling velocity) and graph features (`graph_*`) default to single-row `0` or training medians unless precomputed fields are passed in `record`. See [`MODEL_CARD.md`](MODEL_CARD.md) for measured parity deltas.
+
 ### Console Views & Screenshot Placeholders
 
 - **Live ML Scoring (`/live-scoring`)**: Scenario presets (`baf`, `ieee_cis`, `paysim` realtime, `ibm_aml`), score/risk-band card, ranked SHAP feature drivers, and offline banner. *(Screenshot placeholder: `docs/assets/screenshot-live-scoring.png`)*

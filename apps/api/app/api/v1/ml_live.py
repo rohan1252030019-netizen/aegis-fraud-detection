@@ -76,7 +76,7 @@ class MlScoreRequest(BaseModel):
     dataset: Literal["baf", "ieee_cis", "paysim", "ibm_aml"]
     mode: Literal["realtime", "post_hoc_audit"] = "realtime"
     top_k: int = Field(default=5, ge=1, le=20)
-    record: dict[str, Any] = Field(..., min_length=1, max_length=200)
+    record: dict[str, Any] = Field(..., min_length=1, max_length=500)
 
 
 class TopReasonOut(BaseModel):
