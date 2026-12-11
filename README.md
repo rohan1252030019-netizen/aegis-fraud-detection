@@ -90,12 +90,35 @@ Sample 200-row raw-schema test-split CSVs (containing zero precomputed history/g
 - `paysim`: `max_abs_diff = 1.000000`, `mean_abs_diff = 0.000300`, `mean_completeness = 0.5046` (differs on `orig_prior_*`, `dest_prior_*`, `rapid_passthrough_flag`)
 - `ibm_aml`: `max_abs_diff = 0.913038`, `mean_abs_diff = 0.026538`, `mean_completeness = 0.7561` (differs on `from_prior_*`, `to_prior_*`, `from_hours_since_last_tx`)
 
-### Console Views & Screenshot Placeholders
+### Console Views & Screenshots
 
-- **Live ML Scoring (`/live-scoring`)**: Scenario presets (`baf`, `ieee_cis`, `paysim` realtime, `ibm_aml`), score/risk-band card, ranked SHAP feature drivers, and offline banner. *(Screenshot placeholder: `docs/assets/screenshot-live-scoring.png`)*
-- **Security Alerts (`/alerts`)**: Persisted ML scored alerts table with dataset/band/date filters, sorting, pagination, and SHAP inspection modal. *(Screenshot placeholder: `docs/assets/screenshot-ml-alerts.png`)*
-- **Graph Network (`/graph`)**: D3 force-directed visualization of flagged mule/shared-attribute clusters from `/api/v1/ml/clusters`. *(Screenshot placeholder: `docs/assets/screenshot-mule-clusters.png`)*
-- **Model Intelligence (`/models`)**: Cross-dataset benchmark table (`reports/model_comparison.csv`), BAF age-group FPR disparity (`5.16%` vs `1.46%`), and PaySim `full_drain_flag` limitation banner. *(Screenshot placeholder: `docs/assets/screenshot-model-benchmarks.png`)*
+- **Live ML Scoring (`/live-scoring`)**: Scenario presets (`baf`, `ieee_cis`, `paysim`, `ibm_aml`), replay mode (`mode="replay"`), score/risk-band card, ranked relative SHAP feature drivers, and completeness/offline banners.
+- **Batch CSV Scoring (`/batch-scoring`)**: Drag-and-drop CSV upload, client-side schema check & column-mapping editor, score histogram, PSI/KS drift check, and downloadable scored CSV.
+- **Security Alerts (`/alerts`)**: Persisted ML scored alerts table with dataset/band/date filters, sorting, pagination, and SHAP inspection modal.
+- **Graph Network (`/graph`)**: D3 force-directed visualization of flagged mule/shared-attribute clusters from `/api/v1/ml/clusters`.
+- **Model Intelligence (`/models`)**: Cross-dataset benchmark table (`reports/model_comparison.csv`), BAF age-group FPR disparity (`5.16%` vs `1.46%`), and PaySim `full_drain_flag` limitation banner.
+
+![Live ML Scoring](docs/assets/screenshot-live-scoring.png)
+*Live ML Scoring (`/live-scoring`) in IEEE-CIS replay mode showing risk score, threshold decision, and normalized SHAP attributions.*
+
+![Batch CSV Scoring](docs/assets/screenshot-batch-scoring.png)
+*Batch CSV Scoring (`/batch-scoring`) after uploading `data/sample/baf_sample.csv` with schema check, metrics, histogram, and top flagged rows.*
+
+![Live ML Alerts](docs/assets/screenshot-ml-alerts.png)
+*Security Alerts (`/alerts`) showing persisted Live ML Scored Alerts & History.*
+
+![Mule Clusters](docs/assets/screenshot-mule-clusters.png)
+*Graph Network (`/graph`) displaying Flagged Mule & Shared-Attribute Clusters.*
+
+![Model Benchmarks](docs/assets/screenshot-model-benchmarks.png)
+*Model Intelligence (`/models`) showing benchmark caveats, BAF age-group FPR disparity (`5.16%` vs `1.46%`), and cross-dataset metrics.*
+
+To regenerate these screenshots locally while the dev servers are running:
+
+```powershell
+$env:PW_PATH = "$env:TEMP\pw-capture\node_modules\playwright"
+node scripts/capture_screenshots.mjs
+```
 
 ---
 
