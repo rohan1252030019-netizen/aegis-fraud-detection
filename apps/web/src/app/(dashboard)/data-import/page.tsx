@@ -299,15 +299,25 @@ export default function DataImportPage() {
     // 2. Pre-Validation: live API first. The client-side parser is an explicit
     // demo/offline pre-check, never a silent stand-in for backend validation.
     setValidating(true);
+    const previewFile =
+      selectedFile.size > 1024 * 1024
+        ? new File([selectedFile.slice(0, 1024 * 1024)], selectedFile.name, {
+            type: selectedFile.type || "text/csv",
+          })
+        : selectedFile;
     const formData = new FormData();
-    formData.append("file", selectedFile);
+    formData.append("file", previewFile);
 
     try {
       const res = await api.post("/upload/validate", formData, {
         headers: { "Content-Type": "multipart/form-data" },
+        timeout: 120000,
       });
       if (res.data) {
-        setValidationResult(res.data);
+        setValidationResult({
+          ...res.data,
+          file_size_bytes: selectedFile.size,
+        });
       } else if (isDemoMode()) {
         const clientVal = await validateFileClientSide(selectedFile);
         setValidationResult(clientVal);
