@@ -71,6 +71,19 @@ npm run dev -- --port 3000
 - **`mode="replay"` (with `transaction_id`):** Looks up the precomputed point-in-time test-split feature row (including `*_prior_*`, rolling velocity, and `graph_*` features) from `cache/<dataset>/replay_test.parquet`. Across 200 stratified test rows per dataset (`baf`, `ieee_cis`, `paysim`, `ibm_aml`), replay mode achieves `max_abs_diff = 0.000000` (`feature_completeness = 1.00`). Sample IDs can be fetched via `GET /api/v1/ml/replay-samples?dataset=ieee_cis`.
 - **`mode="realtime"` (single raw `record`):** Stateless 1-row scoring. Exact parity holds for `baf` (`feature_completeness = 1.00`). For `ieee_cis`, `ibm_aml`, and `paysim`, history/graph features default to `0` or training medians unless supplied in `record`, and the response sets `feature_completeness < 1.0` with a `warning`. See [`MODEL_CARD.md`](MODEL_CARD.md).
 
+### Batch CSV Scoring (`POST /api/v1/ml/score-batch` & `/batch-scoring`)
+
+Upload a CSV file (max **50 MB**, max **500,000 rows**, processed in 50k-row chunks) for point-in-time feature computation inside the uploaded file, PSI/KS drift checks, optional evaluation metrics (when ground-truth labels are present), and downloadable scored CSV output:
+
+| Dataset | Required CSV Columns | Optional Label Column |
+| :--- | :--- | :--- |
+| `baf` | `income`, `customer_age`, `credit_risk_score`, `velocity_6h`, `month` | `fraud_bool` |
+| `ieee_cis` | `TransactionDT`, `TransactionAmt` | `isFraud` |
+| `paysim` | `step`, `type`, `amount`, `nameOrig`, `oldbalanceOrg`, `nameDest`, `oldbalanceDest` | `isFraud` |
+| `ibm_aml` | `timestamp_sec` (or `Timestamp`), `from_account`, `to_account`, `amount_paid`, `amount_received` | `is_laundering` / `Is Laundering` |
+
+Sample 200-row test-split CSVs are provided under `data/sample/` (`baf_sample.csv`, `ieee_cis_sample.csv`, `paysim_sample.csv`, `ibm_aml_sample.csv`). Note: history-dependent velocity/prior features require enough rows per entity inside the uploaded CSV; files with sparse history or high PSI drift (`>= 0.25`) trigger explicit reliability warnings.
+
 ### Console Views & Screenshot Placeholders
 
 - **Live ML Scoring (`/live-scoring`)**: Scenario presets (`baf`, `ieee_cis`, `paysim` realtime, `ibm_aml`), score/risk-band card, ranked SHAP feature drivers, and offline banner. *(Screenshot placeholder: `docs/assets/screenshot-live-scoring.png`)*
