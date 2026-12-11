@@ -37,15 +37,8 @@ def test_demo_banner_is_mounted():
 
 def test_dossier_exports_are_blocked_in_demo_mode():
     cases = read("app/(dashboard)/cases/page.tsx")
-    assert "function blockDemoExport()" in cases
-    for function_name in (
-        "downloadMuleReportText",
-        "downloadMuleReportJson",
-        "downloadMuleReportCsv",
-        "downloadMuleReportHtml",
-        "downloadMuleReportMarkdown",
-        "printReportPdf",
-    ):
-        marker = f"function {function_name}() {{\n    if (blockDemoExport()"
-        assert marker in cases, f"{function_name} is not guarded"
-    assert "disabled={demo}" in cases
+    dialog = read("components/cases/DossierExportDialog.tsx")
+    assert "function guardDemoExport()" in cases
+    assert "onBlocked={guardDemoExport}" in cases
+    assert "if (demo)" in dialog
+    assert "onBlocked()" in dialog

@@ -14,7 +14,20 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-SKIP_DIRS = {".git", "node_modules", ".next", "dist", "__pycache__", ".pytest_cache", "tests"}
+SKIP_DIRS = {
+    ".git",
+    ".venv",
+    "venv",
+    "node_modules",
+    ".next",
+    "dist",
+    "__pycache__",
+    ".pytest_cache",
+    "tests",
+    "cache",
+    "data",
+    "mlruns",
+}
 TEXT_SUFFIXES = {".py", ".ts", ".tsx", ".js", ".jsx", ".md", ".json", ".toml", ".yml", ".yaml", ".txt"}
 SKIP_FILES = {"package-lock.json", "CLAIMS_REGISTER.md"}
 # Word boundaries matter: base64 integrity hashes in package-lock.json contain
