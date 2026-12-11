@@ -18,15 +18,15 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "apps" / "api"))
 
-import app.main as main_mod
-from app.api.v1 import ml_live as ml_live_mod
-from app.core.config import settings
-from app.core.security import create_access_token, get_password_hash
-from app.db.base import Base
-from app.db.database import build_async_engine, get_db
-from app.models.enums import UserRole
-from app.models.user import Organization, User
-from app.services.ml_client import (
+import app.main as main_mod  # noqa: E402
+from app.api.v1 import ml_live as ml_live_mod  # noqa: E402
+from app.core.config import settings  # noqa: E402
+from app.core.security import create_access_token, get_password_hash  # noqa: E402
+from app.db.base import Base  # noqa: E402
+from app.db.database import build_async_engine, get_db  # noqa: E402
+from app.models.enums import UserRole  # noqa: E402
+from app.models.user import Organization, User  # noqa: E402
+from app.services.ml_client import (  # noqa: E402
     MLServiceClient,
     MLServiceUnavailableError,
     get_ml_client,
