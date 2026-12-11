@@ -198,6 +198,7 @@ class _FakeMLClient(MLServiceClient):
         dataset: str,
         column_mapping: str | None = None,
     ) -> dict[str, Any]:
+        self.last_column_mapping = column_mapping
         if self.offline:
             raise MLServiceUnavailableError("offline")
         return {
@@ -296,12 +297,13 @@ def test_ml_gateway_score_alerts_models_clusters(tmp_path: Path):
             assert r_schema.json()["dataset"] == "paysim"
 
             r_batch = client.post(
-                "/api/v1/ml/score-batch?dataset=paysim",
+                '/api/v1/ml/score-batch?dataset=paysim&column_mapping={"amt":"amount"}',
                 headers=headers,
-                files={"file": ("batch.csv", b"step,amount\n1,100\n", "text/csv")},
+                files={"file": ("batch.csv", b"step,amt\n1,100\n", "text/csv")},
             )
             assert r_batch.status_code == 200
             assert r_batch.json()["summary"]["flagged_count"] == 1
+            assert fake_client.last_column_mapping == '{"amt":"amount"}'
     finally:
         main_mod.app.dependency_overrides.clear()
         asyncio.run(engine.dispose())

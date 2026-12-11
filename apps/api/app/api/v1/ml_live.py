@@ -490,6 +490,7 @@ async def score_batch_upload(
     file: Annotated[UploadFile, File()],
     dataset: Literal["baf", "ieee_cis", "paysim", "ibm_aml"] = Query(...),
     column_mapping: str | None = Form(default=None),
+    column_mapping_q: str | None = Query(default=None, alias="column_mapping"),
 ) -> dict[str, Any]:
     """Proxy a CSV batch upload to the ML service and persist flagged rows in background."""
     org_id = str(require_org(auth))
@@ -522,7 +523,7 @@ async def score_batch_upload(
             file_bytes=file_bytes,
             filename=file.filename or "batch.csv",
             dataset=dataset,
-            column_mapping=column_mapping,
+            column_mapping=column_mapping or column_mapping_q,
         )
     except MLServiceValidationError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
