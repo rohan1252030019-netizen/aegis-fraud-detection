@@ -579,8 +579,8 @@ export default function DataImportPage() {
     } catch (err: any) {
       if (err.response?.data?.detail) {
         const detail = err.response.data.detail;
-        if (typeof detail === "object") {
-          setError(detail.message || "Dataset validation failed.");
+        if (typeof detail === "object" && !Array.isArray(detail)) {
+          setError(getErrorMessage(err));
           if (detail.validation) {
             setValidationResult(detail.validation);
           }
@@ -596,7 +596,7 @@ export default function DataImportPage() {
             });
           }
         } else {
-          setError(detail);
+          setError(getErrorMessage(err));
         }
       } else {
         setError(getErrorMessage(err));

@@ -15,6 +15,7 @@ import {
   useScoreMlEvent,
 } from "@/hooks/api";
 import { CreateCaseAction } from "@/components/ml/CreateCaseAction";
+import { getErrorMessage } from "@/lib/api";
 import type { MlDataset, MlScoreResponse } from "@/types/api";
 import {
   Activity,
@@ -408,8 +409,7 @@ export default function LiveScoringPage() {
               )}
               {scoreMutation.isError && (
                 <p className="mt-1.5 text-xs text-danger" role="alert">
-                  {(scoreMutation.error as { response?: { data?: { detail?: string } } })?.response
-                    ?.data?.detail ?? "Scoring request failed. Verify the ML service is running."}
+                  {getErrorMessage(scoreMutation.error)}
                 </p>
               )}
             </div>

@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { RiskBadge } from "@/components/ui/RiskBadge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useMlSchema, useScoreBatchCsv } from "@/hooks/api";
+import { getErrorMessage } from "@/lib/api";
 import type { MlBatchScoreResponse, MlDataset } from "@/types/api";
 import {
   AlertTriangle,
@@ -246,18 +247,7 @@ export default function BatchScoringPage() {
 
           {batchMutation.isError && (
             <div role="alert" className="rounded-md border border-danger/25 bg-danger/[0.06] p-3 text-xs leading-5 text-foreground">
-              {(() => {
-                const detail = (
-                  batchMutation.error as {
-                    response?: { data?: { detail?: string | { message?: string; missing_columns?: string[] } } };
-                  }
-                )?.response?.data?.detail;
-                if (typeof detail === "string") return detail;
-                if (detail && typeof detail === "object") {
-                  return `${detail.message ?? "Schema validation failed."} Missing: ${(detail.missing_columns ?? []).join(", ")}`;
-                }
-                return "Batch scoring failed. Verify the ML service is running.";
-              })()}
+              {getErrorMessage(batchMutation.error)}
             </div>
           )}
 

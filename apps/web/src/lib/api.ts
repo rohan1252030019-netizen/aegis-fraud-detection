@@ -368,9 +368,87 @@ api.interceptors.response.use(
   }
 );
 
+/**
+ * Normalise a FastAPI/ML `detail` payload into a single human-readable string.
+ *
+ * `detail` is a string for `HTTPException(detail="...")`, an array of
+ * `{loc, msg, type}` items for request-validation (422) failures, and an object
+ * for the ML batch schema rejection. Rendering the raw value as a React child
+ * throws "Objects are not valid as a React child", so callers always get a
+ * string here.
+ */
+export function formatApiDetail(detail: unknown): string | null {
+  if (detail === null || detail === undefined) return null;
+  if (typeof detail === "string") return detail.trim() || null;
+  if (typeof detail === "number" || typeof detail === "boolean") return String(detail);
+
+  if (Array.isArray(detail)) {
+    const parts = detail
+      .map((item) => formatValidationItem(item))
+      .filter((part): part is string => Boolean(part));
+    return parts.length > 0 ? parts.join("; ") : null;
+  }
+
+  if (typeof detail === "object") {
+    const obj = detail as {
+      message?: unknown;
+      missing_columns?: unknown;
+      unknown_columns?: unknown;
+      expected_schema?: unknown;
+    };
+    const summary = typeof obj.message === "string" ? obj.message.trim() : "";
+    if (summary) {
+      const extras: string[] = [];
+      const missing = asStringList(obj.missing_columns);
+      const unknown = asStringList(obj.unknown_columns);
+      if (missing.length > 0) extras.push(`missing: ${missing.join(", ")}`);
+      if (unknown.length > 0) extras.push(`unknown: ${unknown.join(", ")}`);
+      const expected = asStringList(
+        (obj.expected_schema as { required_columns?: unknown } | undefined)?.required_columns
+      );
+      if (expected.length > 0) extras.push(`expected: ${expected.join(", ")}`);
+      return extras.length > 0 ? `${summary} (${extras.join("; ")})` : summary;
+    }
+    try {
+      const json = JSON.stringify(detail);
+      return json && json !== "{}" ? json : null;
+    } catch {
+      return null;
+    }
+  }
+
+  return null;
+}
+
+function asStringList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is string => typeof item === "string" && item.length > 0);
+}
+
+function formatValidationItem(item: unknown): string | null {
+  if (typeof item === "string") return item.trim() || null;
+  if (item && typeof item === "object") {
+    const { msg, loc } = item as { msg?: unknown; loc?: unknown };
+    const path = Array.isArray(loc)
+      ? loc
+          .filter((part) => !["body", "query", "path"].includes(String(part)))
+          .map((part) => String(part))
+          .join(".")
+      : "";
+    if (typeof msg === "string" && msg.trim()) {
+      return path ? `${path}: ${msg.trim()}` : msg.trim();
+    }
+    return formatApiDetail(item);
+  }
+  return item === null || item === undefined ? null : String(item);
+}
+
 export function getErrorMessage(err: unknown): string {
   if (axios.isAxiosError(err)) {
-    return err.response?.data?.detail || err.message || "An unexpected error occurred";
+    const detail = formatApiDetail(err.response?.data?.detail);
+    if (detail) return detail;
+    return err.message || "An unexpected error occurred";
   }
+  if (err instanceof Error && err.message) return err.message;
   return String(err);
 }
