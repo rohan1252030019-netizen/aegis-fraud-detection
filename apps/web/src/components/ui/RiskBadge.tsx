@@ -29,17 +29,18 @@ export function RiskBadge({ level, className, showDot = true, qualifier }: RiskB
       aria-label={title}
       data-risk-tier={meta.tier as RiskTier}
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium tracking-tight select-none transition-colors",
+        "inline-flex h-5 items-center gap-1.5 rounded border px-1.5 text-2xs font-medium leading-none select-none",
         meta.bg,
         meta.text,
         meta.border,
         className
       )}
     >
-      {showDot && (
+      {showDot ? (
         <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", meta.dot)} aria-hidden="true" />
+      ) : (
+        <Icon className="h-3 w-3 shrink-0" aria-hidden="true" />
       )}
-      <Icon className="h-3 w-3 shrink-0" aria-hidden="true" />
       <span>{meta.label}</span>
     </span>
   );
@@ -53,7 +54,7 @@ export function RiskBadgeCompact({ level, className }: { level: string | null | 
       title={`${meta.label}. ${meta.description}`}
       aria-label={`${meta.label} risk`}
       className={cn(
-        "inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold",
+        "inline-flex h-5 items-center rounded border px-1.5 font-mono text-2xs font-medium leading-none",
         meta.bg,
         meta.text,
         meta.border,

@@ -61,7 +61,7 @@ export function DataTable<T>({
   className,
 }: DataTableProps<T>) {
   return (
-    <div className={cn("overflow-hidden rounded-lg border border-border/70 bg-card/70", className)}>
+    <div className={cn("overflow-hidden rounded-lg border border-border bg-card shadow-xs", className)}>
       <Table>
         <TableHeader>
           <TableRow>
@@ -132,8 +132,8 @@ export function DataTable<T>({
                   }
                   className={cn(
                     "transition-colors",
-                    interactive && "cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
-                    selected ? "bg-accent/60" : interactive && "hover:bg-muted/40",
+                    interactive && "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                    selected ? "bg-accent" : interactive && "hover:bg-muted/60",
                     extra.className
                   )}
                 >

@@ -18,10 +18,10 @@ export function CaseList({ cases, selectedCaseId, disabled, onSelect }: Props) {
   return (
     <Card className="space-y-3 p-4">
       <div className="flex items-center justify-between px-1">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        <h2 className="text-xs font-semibold text-muted-foreground">
           Active AML Cases
         </h2>
-        <span className="rounded-full border border-border/50 bg-muted/50 px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
+        <span className="rounded border border-border/50 bg-muted/50 px-2 py-0.5 font-mono text-2xs text-muted-foreground">
           {cases.length}
         </span>
       </div>
@@ -53,7 +53,7 @@ export function CaseList({ cases, selectedCaseId, disabled, onSelect }: Props) {
                     <span className="font-mono text-xs font-semibold text-primary">
                       {item.case_number}
                     </span>
-                    <span className="rounded-full border border-border/50 bg-muted/60 px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                    <span className="rounded border border-border/50 bg-muted/60 px-2 py-0.5 text-2xs font-medium text-muted-foreground">
                       {item.status || "not reported"}
                     </span>
                   </div>

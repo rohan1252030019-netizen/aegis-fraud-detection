@@ -73,7 +73,7 @@ export default function TransactionsPage() {
             className="rounded p-0.5 text-muted-foreground hover:text-foreground"
           >
             {copiedId === tx.transaction_id ? (
-              <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+              <Check className="h-3 w-3 text-success" aria-hidden="true" />
             ) : (
               <Copy className="h-3 w-3" aria-hidden="true" />
             )}
@@ -117,12 +117,12 @@ export default function TransactionsPage() {
           <span
             className={
               rail === "XRPL"
-                ? "rounded border border-rail-xrpl/30 bg-rail-xrpl/10 px-2 py-0.5 font-mono text-[10px] text-rail-xrpl"
-                : "rounded border border-rail-bank/30 bg-rail-bank/10 px-2 py-0.5 font-mono text-[10px] text-rail-bank"
+                ? "rounded border border-rail-xrpl/30 bg-rail-xrpl/10 px-2 py-0.5 font-mono text-2xs text-rail-xrpl"
+                : "rounded border border-border bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground"
             }
             title={rail === "XRPL" ? "XRPL rail" : "Bank ledger rail"}
           >
-            {rail === "XRPL" ? "XRPL" : "BANK"}
+            {rail === "XRPL" ? "XRPL" : "Bank"}
           </span>
         );
       },
@@ -134,14 +134,13 @@ export default function TransactionsPage() {
       headerClassName: "text-center",
       cell: (tx) =>
         tx.is_flagged ? (
-          <span className="inline-flex items-center gap-1 rounded-full border border-risk-critical/30 bg-risk-critical/10 px-2 py-0.5 font-mono text-[10px] text-risk-critical">
+          <span className="inline-flex items-center gap-1 whitespace-nowrap rounded border border-risk-critical/30 bg-risk-critical/10 px-1.5 py-0.5 text-2xs font-medium text-risk-critical">
             <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-            FLAGGED
+            Flagged
           </span>
         ) : (
-          <span className="inline-flex items-center gap-1 rounded-full border border-border/40 bg-muted/40 px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
-            <Check className="h-3 w-3" aria-hidden="true" />
-            NOT FLAGGED
+          <span className="whitespace-nowrap text-2xs text-muted-foreground">
+            Not flagged
           </span>
         ),
     },
@@ -157,7 +156,7 @@ export default function TransactionsPage() {
       className: "w-44",
       cell: (tx) =>
         tx.tx_hash ? (
-          <div className="flex items-center gap-1 font-mono text-[11px] text-muted-foreground">
+          <div className="flex items-center gap-1 whitespace-nowrap font-mono text-[11px] text-muted-foreground">
             <span title={tx.tx_hash}>{truncateMiddle(tx.tx_hash)}</span>
             <button
               type="button"
@@ -166,23 +165,23 @@ export default function TransactionsPage() {
               className="rounded p-0.5 hover:text-foreground"
             >
               {copiedId === tx.tx_hash ? (
-                <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+                <Check className="h-3 w-3 text-success" aria-hidden="true" />
               ) : (
                 <Copy className="h-3 w-3" aria-hidden="true" />
               )}
             </button>
           </div>
         ) : (
-          <span className="font-mono text-[11px] text-muted-foreground/60">not applicable</span>
+          <span className="whitespace-nowrap text-xs text-muted-foreground">—</span>
         ),
     },
     {
       key: "timestamp",
       header: "Timestamp (local)",
-      className: "w-44 text-right",
+      className: "whitespace-nowrap text-right",
       headerClassName: "text-right",
       cell: (tx) => (
-        <span className="font-mono text-xs text-muted-foreground">
+        <span className="whitespace-nowrap font-mono text-xs text-muted-foreground">
           {tx.timestamp ? new Date(tx.timestamp).toLocaleString() : "not reported"}
         </span>
       ),
@@ -195,7 +194,7 @@ export default function TransactionsPage() {
         title="Transaction Ledger"
         description="Bank-ledger and XRPL transactions with currency-aware amounts and anomaly flags. Amounts are shown in their own currency, never silently converted."
         badge={
-          <span className="rounded-full border border-border/50 bg-muted/50 px-2 py-0.5 font-mono text-xs text-muted-foreground">
+          <span className="inline-flex h-5 items-center rounded border border-border bg-muted px-1.5 text-2xs leading-none text-muted-foreground">
             {total.toLocaleString()} transfers
           </span>
         }
@@ -216,7 +215,7 @@ export default function TransactionsPage() {
       </PageHeader>
 
       {query.isError && (
-        <div className="flex items-start justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/10 p-3.5 text-xs text-destructive">
+        <div className="flex items-start justify-between gap-3 rounded-md border border-destructive/25 bg-destructive/[0.06] p-3.5 text-xs text-foreground">
           <div className="flex items-start gap-2">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span>
@@ -263,7 +262,7 @@ export default function TransactionsPage() {
         </span>
       </p>
 
-      <div className="overflow-hidden rounded-lg border border-border/70 bg-card/70">
+      <div className="overflow-hidden rounded-lg border border-border/70 bg-card">
         <DataTable
           columns={columns}
           rows={rows}

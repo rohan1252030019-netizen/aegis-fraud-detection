@@ -68,14 +68,11 @@ export default function AccountsPage() {
       className: "w-52",
       cell: (account) => (
         <div className="flex items-center gap-2.5">
-          <div className="flex h-7 w-7 items-center justify-center rounded-md border border-border/60 bg-muted/60 font-mono text-[10px] font-semibold text-muted-foreground">
-            {(account.account_id || "??").slice(-3)}
-          </div>
           <span className="flex items-center gap-1.5 font-mono text-xs font-semibold text-foreground">
             {account.account_id || "not reported"}
             {account.is_watchlisted && (
               <span title="Watchlisted" aria-label="Watchlisted">
-                <Star className="h-3 w-3 fill-amber-400 text-amber-400" aria-hidden="true" />
+                <Star className="h-3 w-3 fill-warning text-warning" aria-hidden="true" />
               </span>
             )}
           </span>
@@ -87,9 +84,13 @@ export default function AccountsPage() {
       header: "Classification",
       className: "w-44",
       cell: (account) => (
-        <span className="rounded border border-border/40 bg-muted/60 px-2 py-0.5 text-xs font-medium text-muted-foreground">
-          {account.classification || "not reported"}
-        </span>
+        account.classification ? (
+          <span className="rounded border border-border bg-muted px-1.5 py-0.5 text-2xs font-medium text-foreground">
+            {account.classification}
+          </span>
+        ) : (
+          <span className="text-xs text-muted-foreground">not reported</span>
+        )
       ),
     },
     {
@@ -105,7 +106,8 @@ export default function AccountsPage() {
       cell: (account) => {
         const score = account.composite_risk_score;
         const valid = typeof score === "number" && Number.isFinite(score);
-        const percent = valid ? Math.min(100, Math.max(0, score)) : 0;
+        if (!valid) return <span className="text-xs text-muted-foreground">not reported</span>;
+        const percent = Math.min(100, Math.max(0, score));
         const color =
           percent >= 75
             ? "bg-risk-critical"
@@ -115,14 +117,14 @@ export default function AccountsPage() {
         return (
           <div className="flex items-center gap-2.5">
             <div
-              className="h-1.5 w-20 overflow-hidden rounded-full border border-border/30 bg-muted/70"
+              className="h-1.5 w-20 overflow-hidden rounded border border-border/30 bg-muted/70"
               role="img"
-              aria-label={valid ? `Composite index ${score} of 100` : "Composite index not reported"}
+              aria-label={`Composite index ${score} of 100`}
             >
               <div className={`h-full rounded-full ${color}`} style={{ width: `${percent}%` }} />
             </div>
             <span className="font-mono text-xs font-semibold text-foreground/90">
-              {valid ? score : "—"}
+              {score}
             </span>
           </div>
         );
@@ -145,8 +147,8 @@ export default function AccountsPage() {
       className: "w-40 text-right",
       headerClassName: "text-right",
       cell: (account) => (
-        <span className="inline-flex items-center gap-0.5 font-mono text-xs font-medium text-rose-400">
-          <ArrowUpRight className="h-3 w-3 text-rose-400/80" aria-hidden="true" />
+        <span className="inline-flex items-center gap-0.5 whitespace-nowrap font-mono text-xs text-foreground">
+          <ArrowUpRight className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
           {formatCurrency(account.total_sent, account.currency ?? "INR")}
         </span>
       ),
@@ -157,8 +159,8 @@ export default function AccountsPage() {
       className: "w-40 text-right",
       headerClassName: "text-right",
       cell: (account) => (
-        <span className="inline-flex items-center gap-0.5 font-mono text-xs font-medium text-emerald-400">
-          <ArrowDownLeft className="h-3 w-3 text-emerald-400/80" aria-hidden="true" />
+        <span className="inline-flex items-center gap-0.5 whitespace-nowrap font-mono text-xs text-foreground">
+          <ArrowDownLeft className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
           {formatCurrency(account.total_received, account.currency ?? "INR")}
         </span>
       ),
@@ -174,7 +176,7 @@ export default function AccountsPage() {
           className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
           title="Inspect this account in the network graph"
         >
-          <Share2 className="h-3.5 w-3.5 text-cyan-400" aria-hidden="true" />
+          <Share2 className="h-3.5 w-3.5 text-info" aria-hidden="true" />
           Graph
         </Link>
       ),
@@ -187,7 +189,7 @@ export default function AccountsPage() {
         title="Monitored Accounts"
         description="Composite risk index, mule classification and watchlist state per financial node. Tenant-scoped by your organisation."
         badge={
-          <span className="rounded-full border border-border/50 bg-muted/50 px-2 py-0.5 font-mono text-xs text-muted-foreground">
+          <span className="inline-flex h-5 items-center rounded border border-border bg-muted px-1.5 text-2xs leading-none text-muted-foreground">
             {total.toLocaleString()} accounts
           </span>
         }
@@ -208,7 +210,7 @@ export default function AccountsPage() {
       </PageHeader>
 
       {activeQuery.isError && (
-        <div className="flex items-start justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/10 p-3.5 text-xs text-destructive">
+        <div className="flex items-start justify-between gap-3 rounded-md border border-destructive/25 bg-destructive/[0.06] p-3.5 text-xs text-foreground">
           <div className="flex items-start gap-2">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span>
@@ -259,7 +261,7 @@ export default function AccountsPage() {
         </span>
       </p>
 
-      <div className="overflow-hidden rounded-lg border border-border/70 bg-card/70">
+      <div className="overflow-hidden rounded-lg border border-border/70 bg-card">
         <DataTable
           columns={columns}
           rows={rows}

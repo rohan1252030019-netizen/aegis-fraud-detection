@@ -17,7 +17,7 @@ export default function GlobalError({
 }) {
   return (
     <div className="flex min-h-[60vh] items-center justify-center p-6">
-      <div className="w-full max-w-lg rounded-xl border border-destructive/40 bg-destructive/10 p-6">
+      <div className="w-full max-w-lg rounded-lg border border-destructive/40 bg-destructive/10 p-6">
         <div className="flex items-center gap-2 text-sm font-semibold text-destructive">
           <AlertTriangle className="h-4 w-4" aria-hidden="true" />
           This view failed to render
@@ -26,7 +26,7 @@ export default function GlobalError({
           The console does not substitute synthetic data for a failed request. Inspect the
           message below, then retry.
         </p>
-        <pre className="mt-3 overflow-x-auto rounded bg-background/60 p-3 text-[11px] font-mono text-foreground/90">
+        <pre className="mt-3 overflow-x-auto rounded bg-background p-3 text-[11px] font-mono text-foreground/90">
           {error.digest ? `digest: ${error.digest}\n` : ""}
           {error.message || "Unknown rendering error"}
         </pre>

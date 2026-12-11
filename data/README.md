@@ -140,3 +140,24 @@ commercial claim without explicit permission. **Needs compliance/legal review.**
   this rule, remove it from the index in a separate, reviewed change.
 * Do not place a public dataset next to a synthetic cohort and report one merged
   number. Synthetic and public results are labelled separately.
+
+---
+
+## Synthetic cohort V5 (`data/synthetic/`)
+
+Generated locally, never downloaded. **Synthetic: not evidence of real banking performance.**
+
+```bash
+python scripts/generate_synthetic_v5.py --evaluate
+```
+
+| File | Content |
+| :--- | :--- |
+| `aegis_synth_v5_transactions.csv` | Ingestion-schema transactions (`transaction_id, sender_account_id, receiver_account_id, amount, timestamp, device_id, currency`). Can be uploaded on the Data Ingestion page. |
+| `aegis_synth_v5_labels.csv` | `account_id, is_mule, typology` ground truth. |
+| `aegis_synth_v5_manifest.json` | Seed, counts per typology, SHA-256 of both files. |
+
+V5 extends the V4 cohort with five laundering typologies (`layering_chain`, `scatter_gather`,
+`recruited_mule`, `round_tripping`, `device_farm`) and three legitimate look-alikes
+(`legit_new_customer`, `legit_treasury_sweep`, `legit_household_device`). The benchmark results
+are written to `docs/evaluation/SYNTHETIC_V5.md`.

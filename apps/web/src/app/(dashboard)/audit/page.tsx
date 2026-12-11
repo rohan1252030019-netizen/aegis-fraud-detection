@@ -19,7 +19,6 @@ import {
   AlertTriangle,
   Download,
   Info,
-  KeyRound,
   Link2,
   RefreshCw,
   ShieldAlert,
@@ -127,8 +126,8 @@ export default function AuditPage() {
         <span
           className={
             event.outcome === "SUCCESS"
-              ? "rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] text-emerald-400"
-              : "rounded border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 font-mono text-[10px] text-rose-400"
+              ? "rounded border border-success/30 bg-success/10 px-2 py-0.5 font-mono text-2xs text-success"
+              : "rounded border border-danger/30 bg-danger/10 px-2 py-0.5 font-mono text-2xs text-danger"
           }
         >
           {event.outcome || "not reported"}
@@ -149,10 +148,10 @@ export default function AuditPage() {
     {
       key: "created",
       header: "Timestamp (local)",
-      className: "w-44 text-right",
+      className: "whitespace-nowrap text-right",
       headerClassName: "text-right",
       cell: (event) => (
-        <span className="font-mono text-xs text-muted-foreground">
+        <span className="whitespace-nowrap font-mono text-xs text-muted-foreground">
           {event.created_at ? new Date(event.created_at).toLocaleString() : "not reported"}
         </span>
       ),
@@ -168,7 +167,7 @@ export default function AuditPage() {
         />
         <Card>
           <CardContent className="flex items-start gap-3 p-6 text-sm text-muted-foreground">
-            <ShieldX className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" aria-hidden="true" />
+            <ShieldX className="mt-0.5 h-5 w-5 shrink-0 text-warning" aria-hidden="true" />
             <div>
               <p className="font-medium text-foreground">Audit access is not available for your role</p>
               <p className="mt-1 text-xs">
@@ -191,10 +190,10 @@ export default function AuditPage() {
           <span
             className={
               status.tone === "ok"
-                ? "rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-xs text-emerald-400"
+                ? "rounded border border-success/30 bg-success/10 px-2 py-0.5 font-mono text-xs text-success"
                 : status.tone === "bad"
-                  ? "rounded-full border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 font-mono text-xs text-rose-400"
-                  : "rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono text-xs text-amber-400"
+                  ? "rounded border border-danger/30 bg-danger/10 px-2 py-0.5 font-mono text-xs text-danger"
+                  : "rounded border border-warning/30 bg-warning/10 px-2 py-0.5 font-mono text-xs text-warning"
             }
           >
             {loading ? "CHECKING" : status.label}
@@ -230,65 +229,56 @@ export default function AuditPage() {
       </PageHeader>
 
       {(error || eventsQuery.isError) && (
-        <div className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3.5 text-sm text-destructive">
+        <div className="flex items-start gap-2 rounded-md border border-destructive/25 bg-destructive/[0.06] p-3.5 text-sm text-foreground">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{error || (eventsQuery.error instanceof Error ? eventsQuery.error.message : "Audit chain could not be loaded.")}</span>
         </div>
       )}
       {actionMsg && (
-        <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3.5 text-sm text-emerald-300">
+        <div className="rounded-md border border-success/25 bg-success/[0.06] p-3.5 text-sm text-foreground">
           {actionMsg}
         </div>
       )}
 
-      <div className="grid gap-4 md:grid-cols-4">
-        <Card>
-          <CardContent className="p-4">
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border shadow-xs lg:grid-cols-4">
+        <div className="bg-card px-5 py-4">
             <p className="text-xs text-muted-foreground">Verification</p>
             <div className="mt-1 flex items-center gap-2">
               {status.tone === "ok" ? (
-                <ShieldCheck className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+                <ShieldCheck className="h-4 w-4 text-success" aria-hidden="true" />
               ) : status.tone === "bad" ? (
-                <ShieldAlert className="h-4 w-4 text-rose-400" aria-hidden="true" />
+                <ShieldAlert className="h-4 w-4 text-danger" aria-hidden="true" />
               ) : (
-                <ShieldAlert className="h-4 w-4 text-amber-400" aria-hidden="true" />
+                <ShieldAlert className="h-4 w-4 text-warning" aria-hidden="true" />
               )}
-              <span className="text-lg font-semibold">{loading ? "…" : status.label}</span>
+              <span className="text-[22px] font-semibold leading-8">{loading ? "…" : status.label}</span>
             </div>
             {verify?.reason && <p className="mt-1 text-[11px] text-muted-foreground">{verify.reason}</p>}
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
+          </div>
+        <div className="bg-card px-5 py-4">
             <p className="text-xs text-muted-foreground">Chained events</p>
-            <p className="mt-1 font-mono text-lg font-semibold">
+            <p className="mt-1 tabular text-[22px] font-semibold leading-8">
               {typeof verify?.events === "number" ? verify.events : "not reported"}
             </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
+          </div>
+        <div className="bg-card px-5 py-4">
             <p className="text-xs text-muted-foreground">Ed25519 signed</p>
-            <p className="mt-1 flex items-center gap-1.5 font-mono text-lg font-semibold">
-              <KeyRound className="h-4 w-4 text-cyan-400" aria-hidden="true" />
-              {typeof verify?.signed_events === "number" ? verify.signed_events : "not reported"}
+            <p className="mt-1 flex items-center gap-1.5 tabular text-[22px] font-semibold leading-8">
+                            {typeof verify?.signed_events === "number" ? verify.signed_events : "not reported"}
             </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
+          </div>
+        <div className="bg-card px-5 py-4">
             <p className="text-xs text-muted-foreground">Anchored checkpoints</p>
-            <p className="mt-1 font-mono text-lg font-semibold">
+            <p className="mt-1 tabular text-[22px] font-semibold leading-8">
               {typeof verify?.checkpoints_verified === "number"
                 ? verify.checkpoints_verified
                 : checkpointsQuery.data?.items?.length ?? "not reported"}
             </p>
-          </CardContent>
-        </Card>
+          </div>
       </div>
 
       {verify?.broken_at !== undefined && verify?.broken_at !== null && (
-        <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-3.5 text-sm text-rose-300">
+        <div className="rounded-md border border-danger/25 bg-danger/[0.06] p-3.5 text-sm text-foreground">
           <strong>Chain broken at sequence #{String(verify.broken_at)}.</strong> Do not treat the
           audit trail as intact; escalate before exporting.
         </div>
@@ -326,7 +316,7 @@ export default function AuditPage() {
         </CardContent>
       </Card>
 
-      <div className="overflow-hidden rounded-lg border border-border/70 bg-card/70">
+      <div className="overflow-hidden rounded-lg border border-border/70 bg-card">
         <div className="flex items-center justify-between border-b border-border/60 px-4 py-3">
           <h2 className="text-sm font-semibold">Recent tenant audit events</h2>
           <span className="font-mono text-[11px] text-muted-foreground">

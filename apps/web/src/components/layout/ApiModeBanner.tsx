@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { AlertTriangle, FlaskConical, RefreshCw } from "lucide-react";
+import Link from "next/link";
 import { DEMO_MODE } from "@/lib/api";
 
 /**
@@ -22,11 +23,21 @@ export function ApiModeBanner() {
 
   if (DEMO_MODE) {
     return (
-      <div className="border-b border-amber-500/30 bg-amber-500/10 px-6 py-2 text-xs text-amber-200 flex items-center gap-2">
-        <FlaskConical className="w-4 h-4 shrink-0" />
+      <div
+        role="note"
+        className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-warning/20 bg-warning/[0.06] px-4 py-1.5 text-xs text-foreground md:px-6"
+      >
+        <FlaskConical className="h-3.5 w-3.5 shrink-0 text-warning" aria-hidden="true" />
         <span>
-          <strong>DEMO MODE.</strong> All figures are synthetic. Regulatory dossier exports are disabled.
+          <span className="font-medium">Demo mode.</span>{" "}
+          <span className="text-muted-foreground">
+            All figures are synthetic and dossier exports are disabled. Scores are unvalidated risk
+            indexes, not calibrated fraud probabilities.
+          </span>
         </span>
+        <Link href="/models" className="ml-auto font-medium text-link underline-offset-2 hover:underline">
+          Model governance
+        </Link>
       </div>
     );
   }
@@ -34,16 +45,19 @@ export function ApiModeBanner() {
   if (!error) return null;
 
   return (
-    <div className="border-b border-rose-500/30 bg-rose-500/10 px-6 py-2 text-xs text-rose-200 flex items-center justify-between gap-3">
-      <div className="flex items-center gap-2 min-w-0">
-        <AlertTriangle className="w-4 h-4 shrink-0" />
+    <div
+      role="alert"
+      className="flex items-center justify-between gap-3 border-b border-danger/25 bg-danger/[0.06] px-4 py-1.5 text-xs text-foreground md:px-6"
+    >
+      <div className="flex min-w-0 items-center gap-2">
+        <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-danger" aria-hidden="true" />
         <span className="truncate">{error}</span>
       </div>
       <button
         onClick={() => window.location.reload()}
-        className="flex items-center gap-1.5 px-2.5 py-1 rounded border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 font-semibold shrink-0"
+        className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-input bg-card px-2.5 font-medium shadow-xs hover:bg-muted"
       >
-        <RefreshCw className="w-3.5 h-3.5" />
+        <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
         Retry
       </button>
     </div>

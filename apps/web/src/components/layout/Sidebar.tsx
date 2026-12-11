@@ -64,45 +64,47 @@ export function Sidebar({ onCloseMobile }: SidebarProps) {
   const healthStatus = healthLoaded ? health?.status ?? "NOT_REPORTED" : "CHECKING";
   const degradedCount = health?.degraded_services?.length ?? 0;
 
+  const healthTone =
+    healthStatus === "HEALTHY" ? "ok" : healthStatus === "CHECKING" ? "idle" : "warn";
+
   return (
-    <aside className="fixed left-0 top-0 z-40 flex h-screen w-64 flex-col border-r border-border/70 bg-card/90 backdrop-blur-md">
-      {/* Brand header */}
-      <div className="flex h-16 shrink-0 items-center justify-between border-b border-border/60 px-5">
+    <aside className="fixed left-0 top-0 z-40 flex h-screen w-60 flex-col border-r border-sidebar-border bg-sidebar">
+      {/* Brand */}
+      <div className="flex h-14 shrink-0 items-center justify-between px-4">
         <Link
           href="/dashboard"
           onClick={onCloseMobile}
-          className="group flex items-center gap-2.5"
+          className="flex items-center gap-2.5 rounded-md"
+          aria-label="AEGIS overview"
         >
-          <AegisLogo variant="lockup" className="px-2 py-1" imgClassName="h-6" />
-          <div className="min-w-0">
-            <span className="rounded border border-border/40 bg-muted/80 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-              v{APP_VERSION}
-            </span>
-            <p className="mt-0.5 truncate text-[10px] leading-none text-muted-foreground">
-              AML &amp; Mule
-            </p>
-          </div>
+          <AegisLogo variant="mark" className="h-7 w-7" />
+          <span className="flex flex-col leading-none">
+            <span className="text-[13px] font-semibold tracking-[0.02em] text-foreground">AEGIS</span>
+            <span className="mt-1 text-2xs text-muted-foreground">AML &amp; mule detection</span>
+          </span>
         </Link>
 
-        {onCloseMobile && (
+        {onCloseMobile ? (
           <button
             onClick={onCloseMobile}
             aria-label="Close navigation"
-            className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground md:hidden"
+            className="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground md:hidden"
           >
-            <X className="h-5 w-5" aria-hidden="true" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
+        ) : (
+          <span className="font-mono text-2xs text-muted-foreground">v{APP_VERSION}</span>
         )}
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-4" aria-label="Primary">
+      <nav className="flex-1 space-y-5 overflow-y-auto px-3 pb-4 pt-2" aria-label="Primary">
         {grouped.map((group) => (
-          <div key={group.group} className="space-y-1">
-            <div className="px-3 text-[11px] font-medium uppercase tracking-wider text-muted-foreground/70">
+          <div key={group.group}>
+            <div className="px-2.5 pb-1.5 text-2xs font-medium text-muted-foreground/80">
               {group.group}
             </div>
-            <div className="mt-1 space-y-0.5">
+            <div className="space-y-px">
               {group.items.map((item) => {
                 const Icon = item.icon;
                 const isActive =
@@ -115,30 +117,21 @@ export function Sidebar({ onCloseMobile }: SidebarProps) {
                     onClick={onCloseMobile}
                     aria-current={isActive ? "page" : undefined}
                     className={cn(
-                      "group flex items-center justify-between rounded-md px-3 py-2 text-xs font-medium transition-all duration-150",
+                      "group flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13px] transition-colors duration-100",
                       isActive
-                        ? "bg-accent font-semibold text-accent-foreground"
-                        : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                        ? "bg-card font-medium text-foreground shadow-xs ring-1 ring-border"
+                        : "text-muted-foreground hover:bg-accent hover:text-foreground"
                     )}
                   >
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <Icon
-                        className={cn(
-                          "h-4 w-4 shrink-0 transition-colors",
-                          isActive
-                            ? "text-foreground"
-                            : "text-muted-foreground group-hover:text-foreground"
-                        )}
-                        aria-hidden="true"
-                      />
-                      <span className="truncate">{item.label}</span>
-                    </div>
-
-                    {item.badge && (
-                      <span className="rounded-full border border-primary/20 bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] text-primary">
-                        {item.badge}
-                      </span>
-                    )}
+                    <Icon
+                      className={cn(
+                        "h-4 w-4 shrink-0",
+                        isActive ? "text-foreground" : "text-muted-foreground/80 group-hover:text-foreground"
+                      )}
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">{item.label}</span>
                   </Link>
                 );
               })}
@@ -148,73 +141,53 @@ export function Sidebar({ onCloseMobile }: SidebarProps) {
       </nav>
 
       {/* Honest telemetry: never "Healthy" when unknown. */}
-      <div className="mx-3 mb-2 rounded-lg border border-border/50 bg-muted/20 px-4 py-3">
-        <div className="flex items-center justify-between text-[11px]">
-          <div className="flex items-center gap-1.5 text-muted-foreground">
-            <Activity
-              className={cn(
-                "h-3.5 w-3.5",
-                healthStatus === "HEALTHY" ? "text-emerald-400" : "text-amber-400"
-              )}
-              aria-hidden="true"
-            />
-            <span>Pipeline</span>
-          </div>
+      <Link
+        href="/health"
+        onClick={onCloseMobile}
+        className="mx-3 mb-2 flex items-center justify-between gap-2 rounded-md px-2.5 py-2 text-xs transition-colors hover:bg-accent"
+        title={
+          !healthLoaded
+            ? "Pipeline status not reported yet"
+            : degradedCount > 0
+              ? `${degradedCount} degraded service(s)`
+              : "No degraded services reported"
+        }
+      >
+        <span className="flex items-center gap-2 text-muted-foreground">
+          <Activity className="h-3.5 w-3.5" aria-hidden="true" />
+          Pipeline
+        </span>
+        <span
+          className={cn(
+            "flex items-center gap-1.5 text-2xs font-medium",
+            healthTone === "ok" ? "text-success" : healthTone === "idle" ? "text-muted-foreground" : "text-warning"
+          )}
+        >
           <span
             className={cn(
-              "flex items-center gap-1 font-mono text-[10px] font-medium",
-              healthStatus === "HEALTHY"
-                ? "text-emerald-400"
-                : healthStatus === "CHECKING"
-                  ? "text-muted-foreground"
-                  : "text-amber-400"
+              "h-1.5 w-1.5 rounded-full",
+              healthTone === "ok" ? "bg-success" : healthTone === "idle" ? "bg-muted-foreground/60" : "bg-warning"
             )}
-          >
-            <span
-              className={cn(
-                "h-1.5 w-1.5 rounded-full",
-                healthStatus === "HEALTHY"
-                  ? "bg-emerald-400"
-                  : healthStatus === "CHECKING"
-                    ? "bg-muted-foreground"
-                    : "bg-amber-400"
-              )}
-              aria-hidden="true"
-            />
-            {healthStatus === "CHECKING" ? "CHECKING" : healthStatus}
-          </span>
-        </div>
-        <div className="mt-1.5 flex items-center justify-between font-mono text-[10px] text-muted-foreground/80">
-          <span>
-            {!healthLoaded
-              ? "status not reported yet"
-              : degradedCount > 0
-                ? `${degradedCount} degraded`
-                : "no degraded services reported"}
-          </span>
-          <span>Rules v1</span>
-        </div>
-      </div>
+            aria-hidden="true"
+          />
+          {healthStatus === "NOT_REPORTED" ? "Not reported" : healthStatus === "CHECKING" ? "Checking" : healthStatus.charAt(0) + healthStatus.slice(1).toLowerCase()}
+          {degradedCount > 0 ? ` · ${degradedCount}` : ""}
+        </span>
+      </Link>
 
-      {/* Identity footer */}
-      <div className="shrink-0 border-t border-border/60 p-3">
-        <div className="flex items-center justify-between rounded-md p-2 transition-colors hover:bg-muted/40">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-7 w-7 items-center justify-center rounded-full border border-border bg-muted text-xs font-semibold text-foreground">
-              {initials}
-            </div>
-            <div className="min-w-0">
-              <p className="truncate text-xs font-medium leading-tight text-foreground">
-                {displayName}
-              </p>
-              <p className="truncate font-mono text-[10px] text-muted-foreground">
-                {displayEmail}
-              </p>
-              <p className="truncate text-[10px] text-muted-foreground/80">
-                {roleLabel(auth.role ?? auth.user?.role ?? null)}
-                {auth.orgId ? ` · org ${auth.orgId.slice(0, 8)}` : " · org not reported"}
-              </p>
-            </div>
+      {/* Identity */}
+      <div className="shrink-0 border-t border-sidebar-border p-3">
+        <div className="flex items-center gap-2.5 rounded-md px-1.5 py-1">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-2xs font-semibold text-primary-foreground">
+            {initials}
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[13px] font-medium leading-5 text-foreground">{displayName}</p>
+            <p className="truncate text-2xs text-muted-foreground">
+              {roleLabel(auth.role ?? auth.user?.role ?? null)}
+              {auth.orgId ? ` · org ${auth.orgId.slice(0, 8)}` : " · org not reported"}
+            </p>
+            <p className="sr-only">{displayEmail}</p>
           </div>
           <button
             type="button"
@@ -232,7 +205,7 @@ export function Sidebar({ onCloseMobile }: SidebarProps) {
               router.replace("/login");
               router.refresh();
             }}
-            className="cursor-pointer rounded p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="cursor-pointer rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           >
             <LogOut className="h-4 w-4" aria-hidden="true" />
           </button>

@@ -31,7 +31,7 @@ export function InvestigationStageTrace({ stages }: { stages: StageState[] }) {
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+      <div className="flex items-center justify-between px-1 text-xs font-semibold text-muted-foreground">
         <span>AEGIS multi-layer execution checklist</span>
         <span className="font-mono">
           {completed} / {stages.length} finished
@@ -59,7 +59,7 @@ export function InvestigationStageTrace({ stages }: { stages: StageState[] }) {
             >
               <div className="mt-0.5 flex-shrink-0">
                 {isCompleted ? (
-                  <CheckCircle2 className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+                  <CheckCircle2 className="h-4 w-4 text-success" aria-hidden="true" />
                 ) : isRunning ? (
                   <Loader2 className="h-4 w-4 animate-spin text-primary" aria-hidden="true" />
                 ) : isFailed ? (
@@ -76,7 +76,7 @@ export function InvestigationStageTrace({ stages }: { stages: StageState[] }) {
                   </span>
                   <StatusChip stage={stageItem} index={index} />
                 </div>
-                <div className="mt-1 flex items-center gap-2 text-[10px] text-muted-foreground">
+                <div className="mt-1 flex items-center gap-2 text-2xs text-muted-foreground">
                   <span className="font-mono">[{stageItem.stage}]</span>
                   {stageItem.input_count !== null && stageItem.input_count !== undefined && (
                     <span>
@@ -99,28 +99,28 @@ export function InvestigationStageTrace({ stages }: { stages: StageState[] }) {
 function StatusChip({ stage, index }: { stage: StageState; index: number }) {
   if (stage.status === "COMPLETED") {
     return (
-      <span className="whitespace-nowrap rounded border border-emerald-500/20 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] text-emerald-400">
+      <span className="whitespace-nowrap rounded border border-success/20 bg-success/10 px-1.5 py-0.5 text-2xs font-medium text-success">
         {durationLabel(stage.duration_ms)}
       </span>
     );
   }
   if (stage.status === "RUNNING") {
     return (
-      <span className="whitespace-nowrap font-mono text-[10px] text-primary">running…</span>
+      <span className="whitespace-nowrap text-2xs font-medium text-primary">running…</span>
     );
   }
   if (stage.status === "FAILED") {
     return (
-      <span className="whitespace-nowrap font-mono text-[10px] text-risk-critical">failed</span>
+      <span className="whitespace-nowrap text-2xs font-medium text-risk-critical">failed</span>
     );
   }
   if (stage.status === "CANCELLED") {
     return (
-      <span className="whitespace-nowrap font-mono text-[10px] text-amber-400">cancelled</span>
+      <span className="whitespace-nowrap text-2xs font-medium text-warning">cancelled</span>
     );
   }
   return (
-    <span className="whitespace-nowrap font-mono text-[10px] text-muted-foreground/70">
+    <span className="whitespace-nowrap text-2xs font-medium text-muted-foreground/70">
       queued ({index + 1})
     </span>
   );
@@ -138,7 +138,7 @@ export function PipelineTraceGrid({
     <Card className="space-y-3 p-5">
       <div className="flex items-center justify-between">
         <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-          <Activity className="h-4 w-4 text-cyan-400" aria-hidden="true" />
+          <Activity className="h-4 w-4 text-info" aria-hidden="true" />
           Pipeline execution trace
         </h3>
         <span className="font-mono text-xs text-muted-foreground">
@@ -153,14 +153,14 @@ export function PipelineTraceGrid({
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
           {stages.map((stage: any) => (
             <div key={stage.stage} className="rounded-lg border border-border/60 bg-muted/20 p-2.5">
-              <div className="truncate font-mono text-[10px] text-muted-foreground" title={stage.stage}>
+              <div className="truncate font-mono text-2xs text-muted-foreground" title={stage.stage}>
                 {stage.stage}
               </div>
-              <div className="mt-1 flex items-center justify-between text-xs font-bold">
+              <div className="mt-1 flex items-center justify-between text-xs font-semibold">
                 <span
                   className={
                     stage.status === "COMPLETED"
-                      ? "text-[11px] text-emerald-400"
+                      ? "text-[11px] text-success"
                       : stage.status === "FAILED"
                         ? "text-[11px] text-risk-critical"
                         : "text-[11px] text-muted-foreground"
@@ -168,7 +168,7 @@ export function PipelineTraceGrid({
                 >
                   {stage.status || "not reported"}
                 </span>
-                <span className="font-mono text-[10px] text-muted-foreground">
+                <span className="font-mono text-2xs text-muted-foreground">
                   {durationLabel(stage.duration_ms)}
                 </span>
               </div>

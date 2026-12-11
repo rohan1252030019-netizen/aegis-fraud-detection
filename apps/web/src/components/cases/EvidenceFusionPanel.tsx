@@ -46,12 +46,12 @@ export function EvidenceFusionPanel({ data }: { data: any }) {
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-mono text-xs text-muted-foreground">Target account:</span>
-            <span className="font-mono text-base font-bold text-foreground">
+            <span className="font-mono text-base font-semibold text-foreground">
               {data?.account_id ?? "not reported"}
             </span>
             <RiskBadge level={risk?.risk_level} />
             {abstain && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-300">
+              <span className="inline-flex items-center gap-1 rounded border border-warning/40 bg-warning/10 px-2 py-0.5 font-mono text-2xs font-semibold text-warning">
                 <UserRoundCheck className="h-3 w-3" aria-hidden="true" />
                 ABSTAIN_HUMAN_REVIEW
               </span>
@@ -63,7 +63,7 @@ export function EvidenceFusionPanel({ data }: { data: any }) {
               ? `${Math.round(risk.confidence * 100)}%`
               : "not reported"}
           </p>
-          <p className="mt-1.5 font-mono text-[11px] text-amber-300/90">
+          <p className="mt-1.5 font-mono text-[11px] text-warning">
             {risk?.score_type || v2?.score_type || "UNVALIDATED_RISK_INDEX"} · Calibration:{" "}
             {risk?.calibration_status || v2?.calibration_status || "not reported"}
           </p>
@@ -71,12 +71,12 @@ export function EvidenceFusionPanel({ data }: { data: any }) {
         <div className="text-right sm:border-l sm:border-border/60 sm:pl-6">
           {abstain ? (
             <>
-              <div className="font-mono text-2xl font-extrabold text-amber-300">ABSTAIN</div>
+              <div className="font-mono text-2xl font-semibold text-warning">ABSTAIN</div>
               <span className="text-[11px] text-muted-foreground">No automated decision</span>
             </>
           ) : (
             <>
-              <div className="text-3xl font-extrabold text-foreground">
+              <div className="text-3xl font-semibold text-foreground">
                 {risk?.composite_score ?? "—"}
                 <span className="text-sm font-normal text-muted-foreground">/100</span>
               </div>
@@ -87,19 +87,19 @@ export function EvidenceFusionPanel({ data }: { data: any }) {
       </Card>
 
       {abstain && (
-        <div className="flex items-start gap-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-xs text-amber-200">
-          <UserRoundCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+        <div className="flex items-start gap-2.5 rounded-md border border-warning/25 bg-warning/[0.06] p-4 text-xs text-foreground">
+          <UserRoundCheck className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
           <div>
             <p className="font-semibold">
               The fusion layer abstained from an automated decision.
             </p>
-            <p className="mt-1 text-amber-200/80">
+            <p className="mt-1 text-muted-foreground">
               {v2?.human_review_reason ||
                 risk?.abstention_reason ||
                 "Evidence was insufficient, contradictory or out-of-distribution. A human investigator must review this account."}
             </p>
             {typeof v2?.uncertainty === "number" && (
-              <p className="mt-1 font-mono text-[11px] text-amber-200/70">
+              <p className="mt-1 font-mono text-2xs text-muted-foreground">
                 uncertainty={v2.uncertainty} · disagreement_std={v2?.disagreement_std ?? "not reported"}
               </p>
             )}
@@ -111,10 +111,9 @@ export function EvidenceFusionPanel({ data }: { data: any }) {
       <Card className="space-y-3 p-5">
         <div className="flex items-center justify-between">
           <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-            <Layers className="h-4 w-4 text-violet-400" aria-hidden="true" />
             Evidence fusion
           </h3>
-          <span className="font-mono text-[10px] text-muted-foreground">
+          <span className="font-mono text-2xs text-muted-foreground">
             coverage{" "}
             {typeof risk?.layer_coverage === "number"
               ? `${Math.round(risk.layer_coverage * 100)}%`
@@ -136,15 +135,15 @@ export function EvidenceFusionPanel({ data }: { data: any }) {
                   className="flex items-center justify-between gap-2 border-b border-border/40 py-1.5 text-xs"
                 >
                   <span className="flex items-center gap-2 text-foreground">
-                    <span className="font-mono">{layerLabel(layer)}</span>
+                    <span>{layerLabel(layer)}</span>
                     <span
-                      className={`rounded border px-1.5 py-0.5 text-[10px] ${stateMeta.bg} ${stateMeta.text} ${stateMeta.border}`}
+                      className={`rounded border px-1.5 py-0.5 text-2xs ${stateMeta.bg} ${stateMeta.text} ${stateMeta.border}`}
                       title={stateMeta.description}
                     >
                       {stateMeta.label}
                     </span>
                   </span>
-                  <span className="font-mono text-violet-300">
+                  <span className="tabular text-foreground">
                     {Number.isFinite(value) ? value.toFixed(2) : "not reported"}
                   </span>
                 </div>
@@ -234,7 +233,7 @@ function Field({
       <span className="text-muted-foreground">{label}</span>
       <span
         className={`text-right ${mono ? "font-mono " : ""}${
-          warn ? "text-amber-300" : isEmpty ? "text-muted-foreground/70" : "text-foreground"
+          warn ? "text-warning" : isEmpty ? "text-muted-foreground/70" : "text-foreground"
         }`}
       >
         {isEmpty ? "not reported" : value}
@@ -246,7 +245,7 @@ function Field({
 function LayerChips({ title, layers }: { title: string; layers: string[] }) {
   return (
     <div className="rounded-md border border-border/50 bg-muted/20 p-2.5">
-      <p className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-muted-foreground">
+      <p className="flex items-center gap-1.5 text-2xs text-muted-foreground">
         <ShieldQuestion className="h-3 w-3" aria-hidden="true" />
         {title}
       </p>
@@ -255,14 +254,14 @@ function LayerChips({ title, layers }: { title: string; layers: string[] }) {
           layers.map((layer) => (
             <span
               key={layer}
-              className="rounded border border-risk-unknown/30 bg-risk-unknown/10 px-1.5 py-0.5 font-mono text-[10px] text-risk-unknown"
+              className="rounded border border-risk-unknown/30 bg-risk-unknown/10 px-1.5 py-0.5 font-mono text-2xs text-risk-unknown"
               title={evidenceState("MISSING").description}
             >
               {layerLabel(layer)} · signal missing
             </span>
           ))
         ) : (
-          <span className="font-mono text-[10px] text-muted-foreground">none reported</span>
+          <span className="text-2xs text-muted-foreground">none reported</span>
         )}
       </div>
     </div>

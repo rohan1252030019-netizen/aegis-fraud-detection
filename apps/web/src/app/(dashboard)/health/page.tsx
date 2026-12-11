@@ -8,32 +8,62 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  Activity,
   AlertTriangle,
-  Database,
   Info,
-  Link2,
   RefreshCw,
   ShieldAlert,
-  ShieldQuestion,
 } from "lucide-react";
+
+function humanize(key: string) {
+  const text = key.replace(/_/g, " ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
 
 function DetailValue({ value }: { value: unknown }) {
   if (value === null || value === undefined || value === "") {
     return <span className="text-muted-foreground">not reported</span>;
   }
   if (typeof value === "boolean") {
-    return <span className="font-mono">{value ? "true" : "false"}</span>;
+    return <span>{value ? "Yes" : "No"}</span>;
+  }
+  if (Array.isArray(value)) {
+    return value.length ? <span className="font-mono">{value.map(String).join(", ")}</span> : <span className="text-muted-foreground">none</span>;
   }
   if (typeof value === "object") {
-    return (
-      <pre className="mt-1 overflow-x-auto rounded bg-muted/40 p-2 text-[10px] leading-relaxed">
-        {JSON.stringify(value, null, 2)}
-      </pre>
-    );
+    const entries = Object.entries(value as Record<string, unknown>);
+    if (entries.length === 0) return <span className="text-muted-foreground">not reported</span>;
+    return <KeyValueRows entries={entries} />;
   }
   return <span className="break-all font-mono">{String(value)}</span>;
 }
+
+function KeyValueRows({ entries }: { entries: [string, unknown][] }) {
+  return (
+    <dl className="divide-y divide-border/70">
+      {entries.map(([key, value]) => (
+        <div key={key} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3 py-2 text-xs">
+          <dt className="text-muted-foreground">{humanize(key)}</dt>
+          <dd className="min-w-0 text-right text-foreground">
+            {value !== null && typeof value === "object" && !Array.isArray(value) ? (
+              <span className="font-mono text-2xs text-muted-foreground">
+                {Object.entries(value as Record<string, unknown>)
+                  .map(([k, v]) => `${k}=${typeof v === "object" ? "…" : String(v)}`)
+                  .join(" · ") || "not reported"}
+              </span>
+            ) : (
+              <DetailValue value={value} />
+            )}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+const TONE_TEXT: Record<string, string> = {
+  ok: "text-success",
+  bad: "text-danger",
+};
 
 export default function SystemHealthPage() {
   const query = usePipelineHealth();
@@ -55,10 +85,10 @@ export default function SystemHealthPage() {
           <span
             className={
               overall.tone === "ok"
-                ? "rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-xs text-emerald-400"
+                ? "rounded border border-success/30 bg-success/10 px-2 py-0.5 font-mono text-xs text-success"
                 : overall.tone === "bad"
-                  ? "rounded-full border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 font-mono text-xs text-rose-400"
-                  : "rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono text-xs text-amber-400"
+                  ? "rounded border border-danger/30 bg-danger/10 px-2 py-0.5 font-mono text-xs text-danger"
+                  : "rounded border border-warning/30 bg-warning/10 px-2 py-0.5 font-mono text-xs text-warning"
             }
           >
             {query.isLoading ? "CHECKING" : overall.label}
@@ -78,7 +108,7 @@ export default function SystemHealthPage() {
       </PageHeader>
 
       {query.isError && (
-        <div className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3.5 text-sm text-destructive">
+        <div className="flex items-start gap-2 rounded-md border border-destructive/25 bg-destructive/[0.06] p-3.5 text-sm text-foreground">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>
             {query.error instanceof Error ? query.error.message : "System health could not be loaded."}
@@ -96,12 +126,12 @@ export default function SystemHealthPage() {
       {health && (
         <>
           {degraded.length > 0 && (
-            <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-4">
-              <div className="flex items-center gap-2 text-sm font-medium text-amber-400">
+            <div className="rounded-md border border-warning/25 bg-warning/[0.06] p-4">
+              <div className="flex items-center gap-2 text-sm font-medium text-warning">
                 <ShieldAlert className="h-4 w-4" aria-hidden="true" />
                 Degraded services
               </div>
-              <p className="mt-1 font-mono text-xs text-amber-200/80">{degraded.join(", ")}</p>
+              <p className="mt-1 font-mono text-xs text-warning">{degraded.join(", ")}</p>
               <p className="mt-2 text-xs text-muted-foreground">
                 These components are excluded or fall back deterministically. They are not counted as
                 healthy.
@@ -109,52 +139,50 @@ export default function SystemHealthPage() {
             </div>
           )}
 
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {services.map(([name, service]) => {
-              const status = serviceStatus(String(service.status ?? ""));
-              return (
-                <Card key={name}>
-                  <CardHeader className="pb-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-                        <Activity className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                        {name.replace(/_/g, " ")}
-                      </CardTitle>
+          <Card className="overflow-hidden">
+            <CardHeader>
+              <CardTitle>Pipeline services</CardTitle>
+              <CardDescription>{services.length} components reported by the readiness check.</CardDescription>
+            </CardHeader>
+            <div className="divide-y divide-border border-t border-border">
+              {services.map(([name, service]) => {
+                const status = serviceStatus(String(service.status ?? ""));
+                const details = Object.entries(service).filter(
+                  ([key, value]) => key !== "status" && value !== null && value !== undefined
+                );
+                return (
+                  <div key={name} className="grid gap-x-6 gap-y-1 px-5 py-3 md:grid-cols-[220px_120px_minmax(0,1fr)]">
+                    <p className="text-[13px] font-medium text-foreground">{humanize(name)}</p>
+                    <p className={`flex items-center gap-1.5 text-xs font-medium ${TONE_TEXT[status.tone] ?? "text-warning"}`}>
                       <span
-                        className={
-                          status.tone === "ok"
-                            ? "rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] text-emerald-400"
-                            : status.tone === "bad"
-                              ? "rounded-full border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 font-mono text-[10px] text-rose-400"
-                              : "rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] text-amber-400"
-                        }
-                      >
-                        {status.label}
-                      </span>
-                    </div>
-                    <CardDescription className="font-mono text-[10px]">{name}</CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-2 text-xs">
-                    {Object.entries(service)
-                      .filter(([key, value]) => key !== "status" && value !== null && value !== undefined)
-                      .map(([key, value]) => (
-                        <div key={key}>
-                          <p className="text-muted-foreground">{key.replace(/_/g, " ")}</p>
-                          <DetailValue value={value} />
-                        </div>
-                      ))}
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
+                        className={`h-1.5 w-1.5 rounded-full ${status.tone === "ok" ? "bg-success" : status.tone === "bad" ? "bg-danger" : "bg-warning"}`}
+                        aria-hidden="true"
+                      />
+                      {(status.label.charAt(0) + status.label.slice(1).toLowerCase()).replace(/_/g, " ")}
+                    </p>
+                    <p className="min-w-0 text-xs text-muted-foreground">
+                      {details.length === 0
+                        ? "No further detail reported."
+                        : details.map(([key, value]) => (
+                            <span key={key} className="mr-4 inline-block">
+                              {humanize(key)}:{" "}
+                              <span className="text-foreground">
+                                {typeof value === "object" ? "reported" : typeof value === "boolean" ? (value ? "yes" : "no") : String(value)}
+                              </span>
+                            </span>
+                          ))}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
 
           {/* Optional layers: never invented, always flagged when absent. */}
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2 text-sm">
-                <ShieldQuestion className="h-4 w-4 text-violet-400" aria-hidden="true" />
-                Optional intelligence layers
+                                Optional intelligence layers
               </CardTitle>
               <CardDescription>
                 GNN and JA3 are only shown when the pipeline health endpoint reports them.
@@ -177,8 +205,7 @@ export default function SystemHealthPage() {
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-sm">
-                  <Database className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                  Model registry
+                                    Model registry
                 </CardTitle>
               </CardHeader>
               <CardContent className="text-xs">
@@ -188,8 +215,7 @@ export default function SystemHealthPage() {
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-sm">
-                  <Link2 className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                  Audit chain
+                                    Audit chain
                 </CardTitle>
                 <CardDescription>
                   Tenant-isolated SHA-256 chain with optional Ed25519 signatures and external anchors.
@@ -212,7 +238,7 @@ export default function SystemHealthPage() {
               <CardContent className="grid gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
                 <div>
                   <p className="text-muted-foreground">Score type</p>
-                  <p className="font-mono text-amber-300">
+                  <p className="font-mono text-foreground">
                     {health.intelligence_v2_status.score_type || "not reported"}
                   </p>
                 </div>
@@ -226,7 +252,7 @@ export default function SystemHealthPage() {
                 </div>
                 <div>
                   <p className="text-muted-foreground">Excluded layers</p>
-                  <p className="font-mono text-amber-300">
+                  <p className="font-mono text-warning">
                     {health.intelligence_v2_status.excluded_layers?.length
                       ? health.intelligence_v2_status.excluded_layers.join(", ")
                       : "none reported"}
@@ -264,9 +290,9 @@ function LayerStatus({
         className={
           keyName
             ? status.tone === "ok"
-              ? "font-mono text-[10px] text-emerald-400"
-              : "font-mono text-[10px] text-amber-400"
-            : "font-mono text-[10px] text-risk-unknown"
+              ? "font-mono text-2xs text-success"
+              : "font-mono text-2xs text-warning"
+            : "font-mono text-2xs text-risk-unknown"
         }
       >
         {keyName ? status.label : "Signal missing"}

@@ -44,7 +44,7 @@ const OPTIONS: FormatOption[] = [
     title: "Draft SAR-Style PDF",
     body: "Styled AML dossier with bank header, evidence checks, SHAP tables and a draft compliance section.",
     cta: "Print or Save as PDF",
-    tone: "text-rose-400",
+    tone: "text-danger",
   },
   {
     format: "csv",
@@ -53,7 +53,7 @@ const OPTIONS: FormatOption[] = [
     title: "Audit Spreadsheet",
     body: "Structured CSV with evidence verification checks, SHAP values and the pipeline trace.",
     cta: "Download .CSV",
-    tone: "text-emerald-400",
+    tone: "text-success",
   },
   {
     format: "html",
@@ -62,7 +62,7 @@ const OPTIONS: FormatOption[] = [
     title: "Standalone Offline Dossier",
     body: "Self-contained HTML dossier with embedded CSS. Opens in any browser without internet.",
     cta: "Download .HTML",
-    tone: "text-cyan-400",
+    tone: "text-info",
   },
   {
     format: "md",
@@ -71,7 +71,7 @@ const OPTIONS: FormatOption[] = [
     title: "Markdown Documentation",
     body: "GitHub / Notion compatible document with tables, badges and the verification trace.",
     cta: "Download .MD",
-    tone: "text-violet-400",
+    tone: "text-abstain",
   },
   {
     format: "txt",
@@ -80,7 +80,7 @@ const OPTIONS: FormatOption[] = [
     title: "Plain Text Briefing",
     body: "Lightweight ASCII dossier for quick copying into compliance emails, tickets or logs.",
     cta: "Download .TXT",
-    tone: "text-slate-300",
+    tone: "text-foreground",
   },
   {
     format: "json",
@@ -89,7 +89,7 @@ const OPTIONS: FormatOption[] = [
     title: "Machine-Readable JSON",
     body: "Standardised payload for downstream case management or SIEM. No FIU/FinCEN API integration is implemented.",
     cta: "Download .JSON",
-    tone: "text-amber-400",
+    tone: "text-warning",
   },
 ];
 
@@ -133,7 +133,7 @@ export function DossierExportDialog({ open, onClose, data, caseNumber, demo, onB
       }
     >
       {demo && (
-        <div className="mb-3 rounded-md border border-amber-500/30 bg-amber-500/10 p-2.5 text-[11px] text-amber-300">
+        <div className="mb-3 rounded-md border border-warning/25 bg-warning/[0.06] p-2.5 text-[11px] text-foreground">
           Demo mode is on. Dossier export is disabled because the data is synthetic.
         </div>
       )}
@@ -146,13 +146,13 @@ export function DossierExportDialog({ open, onClose, data, caseNumber, demo, onB
               type="button"
               onClick={() => run(option.format)}
               aria-label={`${option.title} (${option.ext})`}
-              className="group flex flex-col justify-between gap-3 rounded-xl border border-border/70 bg-muted/20 p-4 text-left transition-colors hover:border-border hover:bg-accent/50 disabled:opacity-50"
+              className="group flex flex-col justify-between gap-3 rounded-lg border border-border/70 bg-muted/20 p-4 text-left transition-colors hover:border-border hover:bg-accent/50 disabled:opacity-50"
             >
               <div className="flex items-start justify-between">
-                <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-border/60 bg-background/60">
+                <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-border/60 bg-background">
                   <Icon className={`h-4 w-4 ${option.tone}`} />
                 </span>
-                <span className="rounded border border-border/50 bg-background/60 px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
+                <span className="rounded border border-border/50 bg-background px-2 py-0.5 font-mono text-2xs text-muted-foreground">
                   {option.ext}
                 </span>
               </div>

@@ -2,8 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { Clock, Menu, Search, ShieldAlert, ShieldCheck } from "lucide-react";
-import { AegisLogo } from "@/components/ui/AegisLogo";
+import { Menu, Search } from "lucide-react";
+import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { QuickFindDialog } from "@/components/ui/QuickFindDialog";
 import { isDemoMode } from "@/lib/api";
 import { navTitleForPath } from "@/lib/nav";
@@ -83,61 +83,42 @@ export function Navbar({ onOpenMobileMenu }: NavbarProps) {
   const currentTitle = navTitleForPath(pathname);
   const orgId = auth.orgId;
 
-  const statusConfig: Record<ApiState, { label: string; dot: string; badge: string }> = {
-    ready: {
-      label: "API ready",
-      dot: "bg-emerald-400",
-      badge: "bg-emerald-500/10 border-emerald-500/20 text-emerald-400",
-    },
-    degraded: {
-      label: "API degraded",
-      dot: "bg-amber-400",
-      badge: "bg-amber-500/10 border-amber-500/20 text-amber-400",
-    },
-    offline: {
-      label: "API unreachable",
-      dot: "bg-rose-400",
-      badge: "bg-rose-500/10 border-rose-500/20 text-rose-400",
-    },
-    checking: {
-      label: "Readiness unknown",
-      dot: "bg-muted-foreground",
-      badge: "bg-muted/40 border-border/60 text-muted-foreground",
-    },
+  const statusConfig: Record<ApiState, { label: string; short: string; dot: string; text: string }> = {
+    ready: { label: "API ready", short: "Ready", dot: "bg-success", text: "text-foreground" },
+    degraded: { label: "API degraded", short: "Degraded", dot: "bg-warning", text: "text-warning" },
+    offline: { label: "API unreachable", short: "Offline", dot: "bg-danger", text: "text-danger" },
+    checking: { label: "Readiness unknown", short: "Unknown", dot: "bg-muted-foreground/60", text: "text-muted-foreground" },
   };
   const status = demo
-    ? (statusConfig.checking as { label: string; dot: string; badge: string })
+    ? { label: "API not probed (demo)", short: "Demo", dot: "bg-muted-foreground/60", text: "text-muted-foreground" }
     : statusConfig[apiState];
 
   return (
     <>
-      <header className="sticky top-0 z-30 flex h-14 w-full items-center justify-between gap-3 border-b border-border/60 bg-background/80 px-4 backdrop-blur-md md:px-6">
-        <div className="flex min-w-0 items-center gap-3">
+      <header className="sticky top-0 z-30 flex h-14 w-full items-center justify-between gap-3 border-b border-border bg-background px-4 md:px-6">
+        <div className="flex min-w-0 items-center gap-2">
           <button
             type="button"
             onClick={onOpenMobileMenu}
             aria-label="Open navigation"
-            className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground md:hidden"
+            className="-ml-1 rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground md:hidden"
           >
             <Menu className="h-5 w-5" aria-hidden="true" />
           </button>
 
-          <div className="flex min-w-0 items-center gap-2 text-xs font-medium">
-            <AegisLogo variant="mark" className="h-5 w-5 rounded" />
-            <span className="hidden text-muted-foreground/80 sm:inline">AEGIS</span>
-            <span className="hidden text-muted-foreground/40 sm:inline">/</span>
-            <span className="truncate font-semibold text-foreground">{currentTitle}</span>
-          </div>
-        </div>
+          <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[13px]">
+            <span className="hidden text-muted-foreground sm:inline">AEGIS</span>
+            <span className="hidden text-muted-foreground/50 sm:inline" aria-hidden="true">/</span>
+            <span className="truncate font-medium text-foreground" aria-current="page">{currentTitle}</span>
+          </nav>
 
-        <div className="flex items-center gap-2 md:gap-3">
-          {/* Environment chip: explicit, never implied by colour alone. */}
+          {/* Environment marker: explicit text, never implied by colour alone. */}
           <span
             className={cn(
-              "hidden items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold sm:flex",
+              "ml-1 hidden h-5 items-center rounded border px-1.5 text-2xs font-medium leading-none sm:inline-flex",
               demo
-                ? "border-amber-500/30 bg-amber-500/10 text-amber-300"
-                : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                ? "border-warning/30 bg-warning/[0.07] text-warning"
+                : "border-border bg-card text-muted-foreground"
             )}
             title={
               demo
@@ -145,49 +126,35 @@ export function Navbar({ onOpenMobileMenu }: NavbarProps) {
                 : "Live mode: data comes from the AEGIS API."
             }
           >
-            {demo ? (
-              <ShieldAlert className="h-3 w-3" aria-hidden="true" />
-            ) : (
-              <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-            )}
-            {demo ? "DEMO" : "LIVE"}
+            {demo ? "Demo data" : "Live"}
           </span>
+        </div>
 
-          {/* Current org + role: proves tenant scoping and RBAC in the UI. */}
-          <span
-            className="hidden items-center gap-1 rounded-md border border-border/60 bg-muted/30 px-2 py-1 text-[11px] text-muted-foreground md:flex"
-            title={orgId ? `Tenant org_id: ${orgId}` : "The backend did not report an org_id."}
-          >
-            <span className="font-mono">
-              org {orgId ? orgId.slice(0, 8) : "—"}
-            </span>
-            <span className="text-muted-foreground/40">·</span>
-            <span>{roleLabel(auth.role ?? auth.user?.role ?? null)}</span>
-          </span>
-
+        <div className="flex items-center gap-1.5 md:gap-2">
           <button
             type="button"
             onClick={() => setQuickFindOpen(true)}
-            className="flex cursor-pointer items-center gap-2 rounded-md border border-border/60 bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground shadow-sm transition-colors hover:bg-muted/70 hover:text-foreground"
+            className="flex h-8 cursor-pointer items-center gap-2 rounded-md border border-input bg-card px-2.5 text-xs text-muted-foreground shadow-xs transition-colors hover:border-muted-foreground/40 hover:text-foreground md:w-56"
           >
-            <Search className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">Quick Find…</span>
+            <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="hidden flex-1 truncate text-left sm:inline">Search…</span>
             <span className="sm:hidden">Find</span>
-            <kbd className="ml-1 rounded border border-border/70 bg-background px-1.5 py-0.5 font-mono text-[10px] text-foreground">
-              {isMac ? "⌘K" : "Ctrl+K"}
+            <kbd className="hidden rounded border border-border bg-muted px-1 font-mono text-2xs leading-4 text-muted-foreground sm:inline-block">
+              {isMac ? "⌘K" : "Ctrl K"}
             </kbd>
           </button>
 
-          <div className="hidden items-center gap-1.5 rounded-md border border-border/40 bg-muted/30 px-2.5 py-1 font-mono text-[11px] text-muted-foreground lg:flex">
-            <Clock className="h-3 w-3 text-cyan-400" aria-hidden="true" />
-            <span>{time ? `${time} UTC` : "--:--:-- UTC"}</span>
-          </div>
+          <div className="mx-1 hidden h-5 w-px bg-border lg:block" aria-hidden="true" />
+
+          <span
+            className="hidden font-mono text-2xs tabular-nums text-muted-foreground lg:inline"
+            title="Coordinated Universal Time"
+          >
+            {time ? `${time} UTC` : "--:--:-- UTC"}
+          </span>
 
           <div
-            className={cn(
-              "flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium",
-              status.badge
-            )}
+            className={cn("hidden items-center gap-1.5 px-1 text-xs sm:flex", status.text)}
             role="status"
             aria-live="polite"
             title={
@@ -197,11 +164,20 @@ export function Navbar({ onOpenMobileMenu }: NavbarProps) {
             }
           >
             <span className={cn("h-1.5 w-1.5 rounded-full", status.dot)} aria-hidden="true" />
-            <span className="hidden sm:inline">{status.label}</span>
-            <span className="sm:hidden">
-              {demo ? "Demo" : apiState === "ready" ? "Ready" : "Check"}
-            </span>
+            <span className="hidden xl:inline">{status.label}</span>
+            <span className="xl:hidden">{status.short}</span>
           </div>
+
+          <span
+            className="hidden items-center gap-1 text-xs text-muted-foreground 2xl:flex"
+            title={orgId ? `Tenant org_id: ${orgId}` : "The backend did not report an org_id."}
+          >
+            <span className="font-mono">org {orgId ? orgId.slice(0, 8) : "—"}</span>
+            <span aria-hidden="true">·</span>
+            <span>{roleLabel(auth.role ?? auth.user?.role ?? null)}</span>
+          </span>
+
+          <ThemeToggle />
         </div>
       </header>
 

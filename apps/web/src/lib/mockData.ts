@@ -40,6 +40,8 @@ export const MOCK_OVERVIEW_METRICS = {
   high_risk_accounts: 14,
   active_alerts: 23,
   open_cases: 8,
+  // Synthetic demo distribution; sums to total_accounts and CRITICAL + HIGH = high_risk_accounts.
+  risk_breakdown: { CRITICAL: 6, HIGH: 8, ELEVATED: 41, MODERATE: 187, LOW: 1717 },
 };
 
 export const MOCK_ALERTS = [

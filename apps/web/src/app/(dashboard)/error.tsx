@@ -12,7 +12,7 @@ export default function DashboardError({
   reset: () => void;
 }) {
   return (
-    <div className="rounded-xl border border-destructive/40 bg-destructive/10 p-6">
+    <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-6">
       <div className="flex items-center gap-2 text-sm font-semibold text-destructive">
         <AlertTriangle className="h-4 w-4" aria-hidden="true" />
         This console view failed to render
@@ -21,7 +21,7 @@ export default function DashboardError({
         No synthetic value is shown in place of a failed response. Retry after checking the
         backend logs.
       </p>
-      <pre className="mt-3 overflow-x-auto rounded bg-background/60 p-3 text-[11px] font-mono">
+      <pre className="mt-3 overflow-x-auto rounded bg-background p-3 text-[11px] font-mono">
         {error.digest ? `digest: ${error.digest}\n` : ""}
         {error.message || "Unknown rendering error"}
       </pre>

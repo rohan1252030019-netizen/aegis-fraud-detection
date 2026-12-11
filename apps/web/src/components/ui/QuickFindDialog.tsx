@@ -143,7 +143,7 @@ export function QuickFindDialog({ open, onOpenChange }: QuickFindDialogProps) {
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-16 sm:pt-24">
       <div
-        className="fixed inset-0 animate-fade-in bg-background/80 backdrop-blur-sm"
+        className="fixed inset-0 animate-fade-in bg-[hsl(220_30%_8%/0.32)] dark:bg-black/60"
         onClick={() => onOpenChange(false)}
         aria-hidden="true"
       />
@@ -154,7 +154,7 @@ export function QuickFindDialog({ open, onOpenChange }: QuickFindDialogProps) {
         aria-modal="true"
         aria-label="Quick find"
         tabIndex={-1}
-        className="relative z-50 w-full max-w-xl animate-zoom-in overflow-hidden rounded-xl border border-border bg-card shadow-2xl focus:outline-none"
+        className="relative z-50 w-full max-w-xl animate-zoom-in overflow-hidden rounded-lg border border-border bg-popover shadow-xl focus:outline-none"
       >
         <div className="flex items-center border-b border-border/80 px-4">
           <Search className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -177,7 +177,7 @@ export function QuickFindDialog({ open, onOpenChange }: QuickFindDialogProps) {
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           ) : (
-            <kbd className="hidden rounded border border-border bg-muted/60 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground sm:inline-block">
+            <kbd className="hidden rounded border border-border bg-muted/60 px-1.5 py-0.5 font-mono text-2xs text-muted-foreground sm:inline-block">
               ESC
             </kbd>
           )}

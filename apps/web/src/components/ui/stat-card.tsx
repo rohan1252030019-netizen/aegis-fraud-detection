@@ -1,12 +1,13 @@
 import React from "react";
 import { cn } from "@/lib/utils";
-import { LucideIcon } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { Skeleton } from "./skeleton";
 
 interface StatCardProps {
   title: string;
   value: string | number;
-  icon: LucideIcon;
+  /** Kept for API compatibility; KPI cells no longer render decorative icon tiles. */
+  icon?: LucideIcon;
   description?: string;
   trend?: {
     value: string;
@@ -19,10 +20,21 @@ interface StatCardProps {
   className?: string;
 }
 
+const badgeClasses = {
+  default: "border-border bg-muted text-muted-foreground",
+  destructive: "border-danger/25 bg-danger/[0.07] text-danger",
+  warning: "border-warning/25 bg-warning/[0.07] text-warning",
+  success: "border-success/25 bg-success/[0.07] text-success",
+  cyan: "border-info/25 bg-info/[0.07] text-info",
+};
+
+/**
+ * One KPI cell. Designed to sit inside <StatGrid>, which draws the shared frame
+ * and hairline dividers; used alone it carries its own border.
+ */
 export function StatCard({
   title,
   value,
-  icon: Icon,
   description,
   trend,
   loading = false,
@@ -30,41 +42,14 @@ export function StatCard({
   badgeVariant = "default",
   className,
 }: StatCardProps) {
-  const badgeClasses = {
-    default: "bg-muted text-muted-foreground border-border/40",
-    destructive: "bg-red-500/10 text-red-400 border-red-500/20",
-    warning: "bg-amber-500/10 text-amber-400 border-amber-500/20",
-    success: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
-    cyan: "bg-cyan-500/10 text-cyan-400 border-cyan-500/20",
-  };
-
   return (
-    <div
-      className={cn(
-        "relative overflow-hidden rounded-lg border border-border/70 bg-card/60 p-5 shadow-sm transition-all duration-200 hover:border-border hover:bg-card/80",
-        className
-      )}
-    >
+    <div className={cn("min-w-0 bg-card px-5 py-4", className)}>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">{title}</span>
-        <div className="flex h-8 w-8 items-center justify-center rounded-md border border-border/60 bg-muted/40 text-foreground/80">
-          <Icon className="h-4 w-4" />
-        </div>
-      </div>
-
-      <div className="mt-4 flex items-baseline justify-between">
-        {loading ? (
-          <Skeleton className="h-8 w-24" />
-        ) : (
-          <div className="text-2xl font-bold font-mono tracking-tight text-foreground">
-            {value}
-          </div>
-        )}
-
+        <span className="text-xs font-medium leading-4 text-muted-foreground">{title}</span>
         {badge && (
           <span
             className={cn(
-              "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium tracking-wide",
+              "inline-flex h-5 items-center rounded border px-1.5 text-2xs font-medium leading-none",
               badgeClasses[badgeVariant]
             )}
           >
@@ -73,25 +58,45 @@ export function StatCard({
         )}
       </div>
 
+      <div className="mt-2 flex h-8 items-end">
+        {loading ? (
+          <Skeleton className="h-7 w-20" />
+        ) : (
+          <span className="tabular text-[26px] font-semibold leading-8 tracking-[-0.02em] text-foreground">
+            {value}
+          </span>
+        )}
+      </div>
+
       {(description || trend) && (
-        <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
+        <p className="mt-1.5 flex items-center gap-1.5 text-xs leading-5 text-muted-foreground">
           {trend && (
             <span
               className={cn(
                 "font-medium",
-                trend.neutral
-                  ? "text-muted-foreground"
-                  : trend.positive
-                  ? "text-emerald-400"
-                  : "text-rose-400"
+                trend.neutral ? "text-muted-foreground" : trend.positive ? "text-success" : "text-danger"
               )}
             >
               {trend.value}
             </span>
           )}
-          {description && <span>{description}</span>}
-        </div>
+          {description && <span className="line-clamp-2">{description}</span>}
+        </p>
       )}
+    </div>
+  );
+}
+
+/** Shared frame for a row of KPIs: one bordered panel split by hairlines, not separate cards. */
+export function StatGrid({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <div
+      className={cn(
+        "grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border shadow-xs lg:grid-cols-4",
+        className
+      )}
+    >
+      {children}
     </div>
   );
 }

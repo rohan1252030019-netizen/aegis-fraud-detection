@@ -16,12 +16,9 @@ import { RegisteredModel } from "@/types/api";
 import { CrossDatasetBenchmarksPanel } from "@/components/ml/CrossDatasetBenchmarksPanel";
 import {
   AlertTriangle,
-  Boxes,
   Check,
   Copy,
   RefreshCw,
-  ShieldAlert,
-  ShieldCheck,
   ShieldX,
 } from "lucide-react";
 
@@ -138,7 +135,7 @@ export default function ModelIntelligencePage() {
         />
         <Card>
           <CardContent className="flex items-start gap-3 p-6 text-sm text-muted-foreground">
-            <ShieldX className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" aria-hidden="true" />
+            <ShieldX className="mt-0.5 h-5 w-5 shrink-0 text-warning" aria-hidden="true" />
             <div>
               <p className="font-medium text-foreground">Administrator access required</p>
               <p className="mt-1 text-xs">
@@ -172,7 +169,7 @@ export default function ModelIntelligencePage() {
       </PageHeader>
 
       {(error || modelsQuery.isError) && (
-        <div className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3.5 text-sm text-destructive">
+        <div className="flex items-start gap-2 rounded-md border border-destructive/25 bg-destructive/[0.06] p-3.5 text-sm text-foreground">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>
             {error ||
@@ -181,7 +178,7 @@ export default function ModelIntelligencePage() {
         </div>
       )}
       {actionMsg && (
-        <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3.5 text-sm text-emerald-300">
+        <div className="rounded-md border border-success/25 bg-success/[0.06] p-3.5 text-sm text-foreground">
           {actionMsg}
         </div>
       )}
@@ -218,7 +215,7 @@ export default function ModelIntelligencePage() {
             <PostureField label="Validation" value={v2.validation_status} mono warn />
             <div>
               <p className="text-muted-foreground">Excluded layers</p>
-              <p className="font-mono text-amber-400">
+              <p className="font-mono text-warning">
                 {v2.excluded_layers?.length ? v2.excluded_layers.join(", ") : "none reported"}
               </p>
             </div>
@@ -251,17 +248,15 @@ export default function ModelIntelligencePage() {
         </CardContent>
       </Card>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border shadow-xs lg:grid-cols-4">
         <Summary label="Registered components" value={models.length} />
         <Summary
           label="Verified artifacts"
           value={models.filter((model) => model.artifact?.verification_status === "VERIFIED").length}
-          icon={<ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />}
         />
         <Summary
           label="Unavailable"
           value={models.filter((model) => model.status === "UNAVAILABLE").length}
-          icon={<ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />}
         />
         <Summary label="Used in fused score" value={models.filter((model) => model.used_in_fused_score).length} />
       </div>
@@ -291,8 +286,7 @@ export default function ModelIntelligencePage() {
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <CardTitle className="flex items-center gap-2 text-base">
-                      <Boxes className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                      {model.model_name}
+                                            {model.model_name}
                     </CardTitle>
                     <CardDescription className="mt-1 font-mono">
                       {model.key} · v{model.version}
@@ -300,7 +294,7 @@ export default function ModelIntelligencePage() {
                   </div>
                   <div className="flex flex-col items-end gap-1.5">
                     <Badge variant={statusVariant(model.status)}>{model.status || "not reported"}</Badge>
-                    <span className="font-mono text-[10px] text-muted-foreground">
+                    <span className="font-mono text-2xs text-muted-foreground">
                       {model.deployment_status || "deployment not reported"}
                     </span>
                   </div>
@@ -324,7 +318,7 @@ export default function ModelIntelligencePage() {
                           className="rounded p-0.5 text-muted-foreground hover:text-foreground"
                         >
                           {copiedHash === sha ? (
-                            <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+                            <Check className="h-3 w-3 text-success" aria-hidden="true" />
                           ) : (
                             <Copy className="h-3 w-3" aria-hidden="true" />
                           )}
@@ -348,7 +342,7 @@ export default function ModelIntelligencePage() {
                   </p>
                 )}
                 {model.artifact?.reason && (
-                  <p className="leading-relaxed text-amber-400/90">
+                  <p className="leading-relaxed text-warning">
                     Artifact reason: {asText(model.artifact.reason)}
                   </p>
                 )}
@@ -364,7 +358,7 @@ export default function ModelIntelligencePage() {
                     Roll back
                   </Button>
                   {model.lifecycle?.is_active && (
-                    <span className="ml-auto rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] text-emerald-400">
+                    <span className="ml-auto rounded border border-success/30 bg-success/10 px-2 py-0.5 font-mono text-2xs text-success">
                       ACTIVE
                     </span>
                   )}
@@ -381,7 +375,7 @@ export default function ModelIntelligencePage() {
                         {(model.feature_schema ?? []).join(", ") || "not reported"}
                       </p>
                     </div>
-                    <pre className="overflow-x-auto rounded bg-muted/40 p-2 text-[10px] leading-relaxed">
+                    <pre className="overflow-x-auto rounded bg-muted/40 p-2 text-2xs leading-relaxed">
                       {JSON.stringify(
                         {
                           training: model.training,
@@ -453,7 +447,7 @@ function PostureField({
   return (
     <div>
       <p className="text-muted-foreground">{label}</p>
-      <p className={`${mono ? "font-mono " : ""}${warn ? "text-amber-300" : "font-semibold"}`}>
+      <p className={`${mono ? "font-mono " : ""}${warn ? "text-warning" : "font-semibold"}`}>
         {value || "not reported"}
       </p>
     </div>
@@ -470,15 +464,13 @@ function Summary({
   icon?: React.ReactNode;
 }) {
   return (
-    <Card>
-      <CardContent className="p-5">
-        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          {icon}
-          {label}
-        </p>
-        <p className="mt-1 font-mono text-2xl font-semibold">{value}</p>
-      </CardContent>
-    </Card>
+    <div className="bg-card px-5 py-4">
+      <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+        {icon}
+        {label}
+      </p>
+      <p className="tabular mt-2 text-[26px] font-semibold leading-8 tracking-[-0.02em]">{value}</p>
+    </div>
   );
 }
 

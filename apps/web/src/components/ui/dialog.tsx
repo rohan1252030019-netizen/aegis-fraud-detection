@@ -102,7 +102,7 @@ export function Dialog({
   return createPortal(
     <div className="fixed inset-0 z-50 animate-fade-in">
       <div
-        className="fixed inset-0 bg-background/80 backdrop-blur-sm"
+        className="fixed inset-0 bg-[hsl(220_30%_8%/0.32)] dark:bg-black/60"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -114,23 +114,23 @@ export function Dialog({
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
         className={cn(
-          "fixed bg-card text-card-foreground border-border/80 shadow-2xl focus:outline-none animate-zoom-in",
+          "fixed bg-popover text-popover-foreground border-border shadow-xl focus:outline-none animate-zoom-in",
           side === "right"
             ? "inset-y-0 right-0 w-full max-w-md border-l flex flex-col"
             : cn(
-                "left-1/2 top-1/2 w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-xl border",
+                "left-1/2 top-1/2 w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-lg border",
                 widthClassName
               )
         )}
       >
         <div
           className={cn(
-            "flex items-start justify-between gap-3 border-b border-border/60 p-5",
+            "flex items-start justify-between gap-3 border-b border-border px-5 py-4",
             side === "right" && "pt-5"
           )}
         >
           <div className="min-w-0">
-            <h2 id={titleId} className="text-sm font-semibold text-foreground">
+            <h2 id={titleId} className="text-[15px] font-semibold leading-6 text-foreground">
               {title}
             </h2>
             {description && (
@@ -154,7 +154,7 @@ export function Dialog({
         </div>
 
         {footer && (
-          <div className="border-t border-border/60 p-4">{footer}</div>
+          <div className="border-t border-border bg-muted/40 px-5 py-3">{footer}</div>
         )}
       </div>
     </div>,

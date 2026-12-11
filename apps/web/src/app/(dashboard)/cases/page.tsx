@@ -292,7 +292,7 @@ export default function CasesPage() {
         title="Case Management & Investigation"
         description="Auditable dossiers with evidence verification, SHAP attribution and threat-memory corroboration. Every score is an evidence-weighted risk index, not a calibrated probability."
         badge={
-          <span className="rounded-full border border-border/50 bg-muted/50 px-2 py-0.5 font-mono text-xs text-muted-foreground">
+          <span className="inline-flex h-5 items-center rounded border border-border bg-muted px-1.5 text-2xs leading-none text-muted-foreground">
             {cases.length} cases
           </span>
         }
@@ -327,13 +327,15 @@ export default function CasesPage() {
               </Button>
             ) : (
               <>
+                <div className="w-48">
                 <Input
                   value={targetAccountId}
                   onChange={(event) => setTargetAccountId(event.target.value)}
                   placeholder="Target account (e.g. ACC_…)"
                   aria-label="Target account ID"
-                  className="h-8 w-44 font-mono text-xs"
+                  className="h-8 font-mono text-xs"
                 />
+                </div>
                 <Button
                   size="sm"
                   onClick={() =>
@@ -354,7 +356,7 @@ export default function CasesPage() {
       </PageHeader>
 
       {error && (
-        <div className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3.5 text-sm text-destructive">
+        <div className="flex items-start gap-2 rounded-md border border-destructive/25 bg-destructive/[0.06] p-3.5 text-sm text-foreground">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <div className="flex-1">{error}</div>
           <button
@@ -368,7 +370,7 @@ export default function CasesPage() {
       )}
 
       {feedbackSuccess && (
-        <div className="flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3.5 text-sm text-emerald-300">
+        <div className="flex items-center gap-2 rounded-md border border-success/25 bg-success/[0.06] p-3.5 text-sm text-foreground">
           <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{feedbackSuccess}</span>
         </div>
@@ -393,14 +395,14 @@ export default function CasesPage() {
               <div className="flex flex-col justify-between gap-4 border-b border-border/60 pb-4 sm:flex-row sm:items-center">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    <span className="text-xs font-semibold text-muted-foreground">
                       Multi-layer investigation pipeline
                     </span>
                     <span className="rounded border border-primary/30 bg-primary/10 px-2 py-0.5 font-mono text-xs text-primary">
                       Target: {activeJob?.account_id || targetAccountId || "unassigned"}
                     </span>
                   </div>
-                  <h2 className="mt-1 text-lg font-bold text-foreground">
+                  <h2 className="mt-1 text-lg font-semibold text-foreground">
                     {activeJob?.status === "CANCELLED"
                       ? "Investigation cancelled"
                       : activeJob?.status === "FAILED"
@@ -410,9 +412,9 @@ export default function CasesPage() {
                 </div>
                 <div className="flex items-center gap-3">
                   <div className="flex items-center gap-2 rounded-lg border border-border/60 bg-muted/30 px-3 py-1.5">
-                    <Clock className="h-4 w-4 text-cyan-400" aria-hidden="true" />
+                    <Clock className="h-4 w-4 text-info" aria-hidden="true" />
                     <span className="text-xs text-muted-foreground">Elapsed:</span>
-                    <span className="font-mono text-sm font-bold text-foreground">
+                    <span className="font-mono text-sm font-semibold text-foreground">
                       {liveElapsedSeconds.toFixed(1)}s
                     </span>
                   </div>
@@ -431,7 +433,7 @@ export default function CasesPage() {
               </div>
 
               {activeJob?.status === "RUNNING" && (
-                <div className="flex items-center gap-3 rounded-xl border border-primary/40 bg-primary/[0.06] p-4">
+                <div className="flex items-center gap-3 rounded-lg border border-primary/40 bg-primary/[0.06] p-4">
                   <RotateCcw className="h-5 w-5 animate-spin text-primary" aria-hidden="true" />
                   <div>
                     <div className="text-sm font-semibold text-foreground">
@@ -446,11 +448,11 @@ export default function CasesPage() {
               )}
 
               {activeJob?.status === "CANCELLED" && (
-                <div className="flex items-center gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4">
-                  <Ban className="h-5 w-5 text-amber-400" aria-hidden="true" />
+                <div className="flex items-center gap-3 rounded-md border border-warning/25 bg-warning/[0.06] p-4">
+                  <Ban className="h-5 w-5 text-warning" aria-hidden="true" />
                   <div>
-                    <div className="text-sm font-semibold text-amber-200">Investigation cancelled</div>
-                    <p className="mt-0.5 text-xs text-amber-200/80">
+                    <div className="text-sm font-semibold text-warning">Investigation cancelled</div>
+                    <p className="mt-0.5 text-xs text-warning">
                       The run was terminated. Restart when you are ready.
                     </p>
                   </div>
@@ -458,7 +460,7 @@ export default function CasesPage() {
               )}
 
               {activeJob?.status === "FAILED" && (
-                <div className="flex items-center gap-3 rounded-xl border border-risk-critical/40 bg-risk-critical/10 p-4">
+                <div className="flex items-center gap-3 rounded-lg border border-risk-critical/40 bg-risk-critical/10 p-4">
                   <AlertTriangle className="h-5 w-5 text-risk-critical" aria-hidden="true" />
                   <div>
                     <div className="text-sm font-semibold text-risk-critical">
@@ -475,12 +477,12 @@ export default function CasesPage() {
             </Card>
           ) : investigationData ? (
             <div className="space-y-6">
-              <div className="flex flex-col justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/[0.07] p-3.5 text-xs sm:flex-row sm:items-center">
-                <div className="flex items-center gap-2.5 text-emerald-300">
+              <div className="flex flex-col justify-between gap-3 rounded-lg border border-success/30 bg-success/7 p-3.5 text-xs sm:flex-row sm:items-center">
+                <div className="flex items-center gap-2.5 text-success">
                   <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>
                     Investigation complete in{" "}
-                    <strong className="font-mono text-emerald-200">
+                    <strong className="font-mono text-success">
                       {durationLabel(investigationData.total_execution_ms)}
                     </strong>{" "}
                     · {investigationData.pipeline_trace?.length ?? 0} pipeline stages
@@ -548,11 +550,11 @@ export default function CasesPage() {
 
               {jobHistory.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border/60 bg-muted/20 px-3 py-2 text-[11px] text-muted-foreground">
-                  <span className="font-semibold uppercase tracking-wider">Recent worker jobs:</span>
+                  <span className="font-semibold">Recent worker jobs:</span>
                   {jobHistory.slice(0, 4).map((job) => (
                     <span
                       key={job.job_id}
-                      className="rounded border border-border/50 bg-background/60 px-2 py-0.5 font-mono"
+                      className="rounded border border-border/50 bg-background px-2 py-0.5 font-mono"
                     >
                       {job.account_id} · {job.status}
                     </span>
@@ -571,10 +573,10 @@ export default function CasesPage() {
                 <Card className="space-y-3 p-5">
                   <div className="flex items-center justify-between">
                     <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                      <ShieldCheck className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+                      <ShieldCheck className="h-4 w-4 text-success" aria-hidden="true" />
                       Evidence verification
                     </h3>
-                    <span className="text-xs font-bold text-emerald-400">
+                    <span className="text-xs font-semibold text-success">
                       {investigationData.formal_verification?.overall_status || "not reported"}
                     </span>
                   </div>
@@ -591,11 +593,11 @@ export default function CasesPage() {
                           <span className="truncate font-mono text-[11px] text-foreground">
                             {chk.check_name}
                           </span>
-                          <span className="font-mono text-[10px] font-bold text-emerald-400">
+                          <span className="font-mono text-2xs font-semibold text-success">
                             {chk.status}
                           </span>
                         </div>
-                        <span className="text-[10px] text-muted-foreground">{chk.details}</span>
+                        <span className="text-2xs text-muted-foreground">{chk.details}</span>
                       </div>
                     ))}
                   </div>
@@ -604,10 +606,10 @@ export default function CasesPage() {
                 <Card className="space-y-3 p-5">
                   <div className="flex items-center justify-between">
                     <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                      <Sparkles className="h-4 w-4 text-cyan-400" aria-hidden="true" />
+                      <Sparkles className="h-4 w-4 text-info" aria-hidden="true" />
                       SHAP explainability
                     </h3>
-                    <span className="font-mono text-[10px] text-muted-foreground">
+                    <span className="font-mono text-2xs text-muted-foreground">
                       {investigationData.explainability?.model_used || "not reported"}
                     </span>
                   </div>
@@ -615,7 +617,7 @@ export default function CasesPage() {
                     {investigationData.explainability?.narrative || "No attribution narrative reported."}
                   </p>
                   {investigationData.explainability?.fallback_reason && (
-                    <p className="text-[10px] italic text-amber-300/80">
+                    <p className="text-2xs italic text-warning">
                       {investigationData.explainability.fallback_reason}
                     </p>
                   )}
@@ -626,7 +628,7 @@ export default function CasesPage() {
                         className="flex items-center justify-between border-b border-border/40 py-1"
                       >
                         <span className="truncate font-mono text-foreground">{c.feature}</span>
-                        <span className="font-mono font-bold text-cyan-400">
+                        <span className="font-mono font-semibold text-info">
                           {c.contribution > 0 ? `+${c.contribution}` : c.contribution}
                         </span>
                       </div>
@@ -639,10 +641,10 @@ export default function CasesPage() {
                 <Card className="space-y-3 p-5">
                   <div className="flex items-center justify-between">
                     <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                      <History className="h-4 w-4 text-amber-400" aria-hidden="true" />
+                      <History className="h-4 w-4 text-warning" aria-hidden="true" />
                       Threat memory corroboration ({investigationData.threat_memory_matches.length})
                     </h3>
-                    <span className="font-mono text-[10px] text-muted-foreground">
+                    <span className="font-mono text-2xs text-muted-foreground">
                       vector cosine matching
                     </span>
                   </div>
@@ -653,17 +655,17 @@ export default function CasesPage() {
                         className="space-y-1.5 rounded-lg border border-border/60 bg-muted/20 p-3"
                       >
                         <div className="flex items-center justify-between">
-                          <span className="font-mono text-xs font-bold text-amber-300">
+                          <span className="font-mono text-xs font-semibold text-warning">
                             {match.pattern_id}
                           </span>
-                          <span className="rounded border border-border/50 bg-background/60 px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
+                          <span className="rounded border border-border/50 bg-background px-2 py-0.5 font-mono text-2xs text-muted-foreground">
                             {Math.round(match.similarity_score * 100)}%
                           </span>
                         </div>
                         <div className="text-xs font-medium text-foreground">
                           {match.topology_description}
                         </div>
-                        <div className="text-[10px] italic text-muted-foreground">
+                        <div className="text-2xs italic text-muted-foreground">
                           Prior resolution: {match.confirmed_status} · {match.analyst_notes}
                         </div>
                       </div>
@@ -675,10 +677,10 @@ export default function CasesPage() {
               <Card className="space-y-3 p-5">
                 <div className="flex items-center justify-between">
                   <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                    <Sparkles className="h-4 w-4 text-violet-400" aria-hidden="true" />
+                    <Sparkles className="h-4 w-4 text-abstain" aria-hidden="true" />
                     Investigation intelligence brief
                   </h3>
-                  <span className="rounded border border-border/50 bg-muted/40 px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
+                  <span className="rounded border border-border/50 bg-muted/40 px-2 py-0.5 font-mono text-2xs text-muted-foreground">
                     {investigationData.investigation_brief?.model || "not reported"}
                   </span>
                 </div>
@@ -686,7 +688,7 @@ export default function CasesPage() {
                   {investigationData.investigation_brief?.narrative || "No narrative available."}
                 </div>
                 {investigationData.investigation_brief?.disclaimer && (
-                  <p className="text-[10px] italic text-muted-foreground">
+                  <p className="text-2xs italic text-muted-foreground">
                     {investigationData.investigation_brief.disclaimer}
                   </p>
                 )}

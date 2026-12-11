@@ -484,7 +484,7 @@ export default function DataImportPage() {
     !!file && !fileSizeError && validationResult !== null && validationResult.valid;
 
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="space-y-6">
       <PageHeader
         title="Data Ingestion"
         description="Upload transaction data (CSV/JSON) to run AEGIS temporal, behavioral, graph-based, and evidence-fusion detection."
@@ -500,16 +500,16 @@ export default function DataImportPage() {
       </p>
 
       {status && (
-        <div className="p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-lg text-emerald-400 text-xs flex items-center justify-between">
+        <div className="p-4 bg-success/[0.06] border border-success/25 rounded-md text-foreground text-xs flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
             <span>{status}</span>
           </div>
           <Button
             variant="ghost"
             size="sm"
             onClick={() => setStatus(null)}
-            className="h-7 text-xs text-emerald-400 hover:text-emerald-300"
+            className="h-7 text-xs text-success hover:text-success"
           >
             Dismiss
           </Button>
@@ -517,16 +517,16 @@ export default function DataImportPage() {
       )}
 
       {error && !isFileRejected && (
-        <div className="p-4 bg-destructive/15 border border-destructive/30 rounded-lg text-rose-300 text-xs flex items-center justify-between">
+        <div className="p-4 bg-destructive/15 border border-destructive/30 rounded-lg text-danger text-xs flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+            <AlertCircle className="w-4 h-4 text-danger shrink-0" />
             <span>{error}</span>
           </div>
           <Button
             variant="ghost"
             size="sm"
             onClick={() => setError(null)}
-            className="h-7 text-xs text-rose-300"
+            className="h-7 text-xs text-danger"
           >
             Dismiss
           </Button>
@@ -537,16 +537,16 @@ export default function DataImportPage() {
       {resultMetrics && (
         <Card className="border-border/70 p-4 bg-muted/10">
           <div className="flex items-center justify-between mb-3 border-b border-border/40 pb-2">
-            <h4 className="text-xs font-semibold text-foreground uppercase tracking-wider">
+            <h4 className="text-xs font-semibold text-foreground">
               Pipeline Result Summary
             </h4>
-            <span className="text-[10px] font-mono text-muted-foreground bg-muted/40 px-2 py-0.5 rounded border border-border/50">
+            <span className="text-2xs font-mono text-muted-foreground bg-muted/40 px-2 py-0.5 rounded border border-border/50">
               {isDemoMode() ? "Demo response (synthetic)" : "Reported by backend"}
             </span>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <div className="p-2.5 rounded bg-muted/40 border border-border/30">
-              <span className="text-[10px] text-muted-foreground block font-mono">
+              <span className="text-2xs text-muted-foreground block font-mono">
                 Transactions Processed
               </span>
               <span className="text-base font-semibold font-mono text-foreground">
@@ -554,7 +554,7 @@ export default function DataImportPage() {
               </span>
             </div>
             <div className="p-2.5 rounded bg-muted/40 border border-border/30">
-              <span className="text-[10px] text-muted-foreground block font-mono">
+              <span className="text-2xs text-muted-foreground block font-mono">
                 Accounts Analyzed
               </span>
               <span className="text-base font-semibold font-mono text-foreground">
@@ -562,34 +562,34 @@ export default function DataImportPage() {
               </span>
             </div>
             <div className="p-2.5 rounded bg-muted/40 border border-border/30">
-              <span className="text-[10px] text-muted-foreground block font-mono">
+              <span className="text-2xs text-muted-foreground block font-mono">
                 Anomalies Detected
               </span>
-              <span className="text-base font-semibold font-mono text-rose-400">
+              <span className="text-base font-semibold font-mono text-danger">
                 {metricText(resultMetrics.anomalies_detected)}
               </span>
             </div>
             <div className="p-2.5 rounded bg-muted/40 border border-border/30">
-              <span className="text-[10px] text-muted-foreground block font-mono">
+              <span className="text-2xs text-muted-foreground block font-mono">
                 Suspicious Networks
               </span>
-              <span className="text-base font-semibold font-mono text-amber-400">
+              <span className="text-base font-semibold font-mono text-warning">
                 {metricText(resultMetrics.suspicious_networks)}
               </span>
             </div>
             <div className="p-2.5 rounded bg-muted/40 border border-border/30">
-              <span className="text-[10px] text-muted-foreground block font-mono">
+              <span className="text-2xs text-muted-foreground block font-mono">
                 Verified Alerts
               </span>
-              <span className="text-base font-semibold font-mono text-orange-400">
+              <span className="text-base font-semibold font-mono text-warning">
                 {metricText(resultMetrics.verified_alerts)}
               </span>
             </div>
             <div className="p-2.5 rounded bg-muted/40 border border-border/30">
-              <span className="text-[10px] text-muted-foreground block font-mono">
+              <span className="text-2xs text-muted-foreground block font-mono">
                 Cases Generated
               </span>
-              <span className="text-base font-semibold font-mono text-cyan-400">
+              <span className="text-base font-semibold font-mono text-info">
                 {metricText(resultMetrics.cases_generated)}
               </span>
             </div>
@@ -599,14 +599,14 @@ export default function DataImportPage() {
 
       {/* DATASET VALIDATION Result Panel (Step 11 requirement) */}
       {validationSummary && (
-        <Card className="border-border/70 p-5 bg-card/60 backdrop-blur space-y-4 shadow-md">
+        <Card className="border-border/70 p-5 bg-card space-y-4 shadow-md">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/40 pb-3">
             <div className="flex items-center gap-2.5">
               <div
                 className={`h-8 w-8 rounded-lg flex items-center justify-center ${
                   validationSummary.records_valid > 0
-                    ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
-                    : "bg-rose-500/10 text-rose-400 border border-rose-500/20"
+                    ? "bg-success/10 text-success border border-success/20"
+                    : "bg-danger/10 text-danger border border-danger/20"
                 }`}
               >
                 {validationSummary.records_valid > 0 ? (
@@ -616,7 +616,7 @@ export default function DataImportPage() {
                 )}
               </div>
               <div>
-                <h3 className="text-xs font-mono font-bold tracking-wider text-muted-foreground uppercase">
+                <h3 className="text-xs font-mono font-semibold tracking-wide text-muted-foreground">
                   DATASET VALIDATION
                 </h3>
                 <p className="text-sm font-semibold text-foreground">
@@ -633,14 +633,14 @@ export default function DataImportPage() {
             </div>
             <div className="flex items-center gap-2">
               <span
-                className={`px-2.5 py-1 rounded text-xs font-mono font-bold border ${
+                className={`px-2.5 py-1 rounded text-xs font-mono font-semibold border ${
                   validationSummary.quality_grade === "EXCELLENT"
-                    ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+                    ? "bg-success/10 text-success border-success/20"
                     : validationSummary.quality_grade === "GOOD"
-                    ? "bg-blue-500/10 text-blue-400 border-blue-500/20"
+                    ? "bg-info/10 text-info border-info/20"
                     : validationSummary.quality_grade === "MARGINAL"
-                    ? "bg-amber-500/10 text-amber-400 border-amber-500/20"
-                    : "bg-rose-500/10 text-rose-400 border-rose-500/20"
+                    ? "bg-warning/10 text-warning border-warning/20"
+                    : "bg-danger/10 text-danger border-danger/20"
                 }`}
               >
                 Score: {validationSummary.quality_score === null ? "not reported" : `${validationSummary.quality_score}%`} ({validationSummary.quality_grade})
@@ -659,26 +659,26 @@ export default function DataImportPage() {
           {/* Metric Counters */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-mono">
             <div className="p-3 rounded-lg bg-muted/30 border border-border/30">
-              <span className="text-[10px] text-muted-foreground block">RECORDS PROCESSED</span>
-              <span className="text-base font-bold text-foreground">
+              <span className="text-2xs text-muted-foreground block">RECORDS PROCESSED</span>
+              <span className="text-base font-semibold text-foreground">
                 {validationSummary.records_processed.toLocaleString()}
               </span>
             </div>
-            <div className="p-3 rounded-lg bg-emerald-500/5 border border-emerald-500/20">
-              <span className="text-[10px] text-emerald-400 block">VALID RECORDS</span>
-              <span className="text-base font-bold text-emerald-400">
+            <div className="p-3 rounded-md bg-success/[0.06] border border-success/25">
+              <span className="text-2xs text-success block">VALID RECORDS</span>
+              <span className="text-base font-semibold text-success">
                 {validationSummary.records_valid.toLocaleString()}
               </span>
             </div>
-            <div className="p-3 rounded-lg bg-rose-500/5 border border-rose-500/20">
-              <span className="text-[10px] text-rose-400 block">REJECTED RECORDS</span>
-              <span className="text-base font-bold text-rose-400">
+            <div className="p-3 rounded-md bg-danger/[0.06] border border-danger/25">
+              <span className="text-2xs text-danger block">REJECTED RECORDS</span>
+              <span className="text-base font-semibold text-danger">
                 {validationSummary.records_rejected.toLocaleString()}
               </span>
             </div>
             <div className="p-3 rounded-lg bg-muted/30 border border-border/30">
-              <span className="text-[10px] text-muted-foreground block">DATA QUALITY SCORE</span>
-              <span className="text-base font-bold text-cyan-400">
+              <span className="text-2xs text-muted-foreground block">DATA QUALITY SCORE</span>
+              <span className="text-base font-semibold text-info">
                 {validationSummary.quality_score === null
                   ? "not reported"
                   : `${validationSummary.quality_score}%`}
@@ -691,11 +691,11 @@ export default function DataImportPage() {
             Object.entries(validationSummary.rejection_reason_counts).some(
               ([_, count]) => count > 0
             ) && (
-              <div className="p-3.5 rounded-lg bg-rose-950/20 border border-rose-900/40 space-y-2">
-                <span className="text-xs font-semibold text-rose-300 block">
+              <div className="p-3.5 rounded-md bg-danger/[0.06] border border-danger/25 space-y-2">
+                <span className="text-xs font-semibold text-danger block">
                   Top rejection reasons:
                 </span>
-                <ul className="space-y-1 text-xs font-mono text-rose-200">
+                <ul className="space-y-1 text-xs font-mono text-danger">
                   {Object.entries(validationSummary.rejection_reason_counts)
                     .filter(([_, count]) => count > 0)
                     .sort((a, b) => b[1] - a[1])
@@ -703,10 +703,10 @@ export default function DataImportPage() {
                     .map(([reason, count]) => (
                       <li key={reason} className="flex items-center justify-between">
                         <span className="flex items-center gap-2">
-                          <span className="text-rose-400">â€¢</span>
+                          <span className="text-danger">â€¢</span>
                           <span>{reason.replace(/_/g, " ")}</span>
                         </span>
-                        <span className="font-semibold text-rose-300">
+                        <span className="font-semibold text-danger">
                           {count.toLocaleString()}
                         </span>
                       </li>
@@ -717,8 +717,8 @@ export default function DataImportPage() {
 
           {/* View Validation Details expandable panel */}
           {showDetailsModal && (
-            <div className="p-4 rounded-lg bg-slate-950/80 border border-border/60 space-y-3 font-mono text-xs">
-              <h4 className="text-xs font-bold uppercase text-muted-foreground">
+            <div className="p-4 rounded-lg bg-muted border border-border/60 space-y-3 font-mono text-xs">
+              <h4 className="text-xs font-semibold text-muted-foreground">
                 Validation Details & Audit Telemetry
               </h4>
               <div className="space-y-2 max-h-60 overflow-y-auto pr-2">
@@ -728,7 +728,7 @@ export default function DataImportPage() {
                       key={i}
                       className="p-2.5 rounded bg-muted/20 border border-border/30 space-y-1 text-[11px]"
                     >
-                      <div className="flex items-center justify-between text-rose-400 font-semibold">
+                      <div className="flex items-center justify-between text-danger font-semibold">
                         <span>Field: {err.field}</span>
                         {err.row_index != null && <span>Row #{err.row_index}</span>}
                       </div>
@@ -736,13 +736,13 @@ export default function DataImportPage() {
                         Actual: <span className="text-foreground">{err.actual_value || "null"}</span>
                       </div>
                       <div className="text-muted-foreground">
-                        Expected: <span className="text-emerald-400">{err.expected}</span>
+                        Expected: <span className="text-success">{err.expected}</span>
                       </div>
-                      <div className="text-rose-300">Reason: {err.reason}</div>
+                      <div className="text-danger">Reason: {err.reason}</div>
                     </div>
                   ))
                 ) : (
-                  <p className="text-emerald-400 text-xs">
+                  <p className="text-success text-xs">
                     All records conformed to canonical AEGIS schema rules with 0 errors.
                   </p>
                 )}
@@ -754,17 +754,17 @@ export default function DataImportPage() {
 
       {/* Structured Validation Rejection Panel (Triggered on Size Limit or Schema Incompatibility) */}
       {isFileRejected && file && (
-        <Card className="border-rose-900/60 bg-rose-950/20 p-5 space-y-4 shadow-lg ring-1 ring-rose-500/20">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-rose-900/40 pb-3">
+        <Card className="border-danger/25 bg-danger/[0.06] p-5 space-y-4 shadow-xs">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-danger/30 pb-3">
             <div className="flex items-center gap-3">
-              <div className="h-9 w-9 rounded-lg bg-rose-500/10 border border-rose-500/30 flex items-center justify-center flex-shrink-0">
-                <Ban className="w-5 h-5 text-rose-400" />
+              <div className="h-9 w-9 rounded-lg bg-danger/10 border border-danger/30 flex items-center justify-center flex-shrink-0">
+                <Ban className="w-5 h-5 text-danger" />
               </div>
               <div>
-                <span className="text-[11px] font-mono font-bold tracking-wider text-rose-400 uppercase">
+                <span className="text-[11px] font-mono font-semibold tracking-wide text-danger">
                   {fileSizeError ? "REJECTED â€” FILE TOO LARGE" : "DATASET REJECTED"}
                 </span>
-                <h3 className="text-sm font-bold text-white">
+                <h3 className="text-sm font-semibold text-foreground">
                   {fileSizeError
                     ? "File exceeds the 250 MB AEGIS ingestion limit"
                     : "Schema validation failed: Incompatible dataset structure"}
@@ -772,7 +772,7 @@ export default function DataImportPage() {
               </div>
             </div>
             <div className="flex items-center gap-2 text-xs font-mono">
-              <span className="px-2.5 py-1 rounded bg-rose-950/60 border border-rose-800 text-rose-300">
+              <span className="px-2.5 py-1 rounded bg-danger/5 border border-danger/30 text-danger">
                 {(file.size / (1024 * 1024)).toFixed(2)} MB / Max: 250 MB
               </span>
             </div>
@@ -780,13 +780,13 @@ export default function DataImportPage() {
 
           {/* Missing Canonical Fields Checklist (if Schema Incompatible) */}
           {validationResult && validationResult.missing_required_columns.length > 0 && (
-            <div className="space-y-2 bg-slate-950/70 p-3.5 rounded-lg border border-rose-950/50">
-              <span className="text-xs font-semibold text-rose-200 block">
+            <div className="space-y-2 bg-muted p-3.5 rounded-lg border border-danger/30">
+              <span className="text-xs font-semibold text-danger block">
                 Missing Required Canonical Fields ({validationResult.missing_required_columns.length}):
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono">
                 {validationResult.missing_required_columns.map((col) => (
-                  <div key={col} className="flex items-center gap-2 text-rose-400">
+                  <div key={col} className="flex items-center gap-2 text-danger">
                     <XCircle className="w-3.5 h-3.5 shrink-0" />
                     <span>{col}</span>
                   </div>
@@ -798,14 +798,14 @@ export default function DataImportPage() {
           {/* Detected Fields from Uploaded File */}
           {validationResult && validationResult.detected_columns.length > 0 && (
             <div className="space-y-1.5">
-              <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
+              <span className="text-[11px] font-semibold text-muted-foreground block">
                 Detected Columns in File ({validationResult.detected_columns.length}):
               </span>
-              <div className="flex flex-wrap gap-1.5 font-mono text-[10px]">
+              <div className="flex flex-wrap gap-1.5 font-mono text-2xs">
                 {validationResult.detected_columns.map((c) => (
                   <span
                     key={c}
-                    className="px-2 py-0.5 rounded bg-slate-800/80 border border-slate-700 text-slate-300"
+                    className="px-2 py-0.5 rounded bg-muted border border-border text-foreground"
                   >
                     {c}
                   </span>
@@ -815,35 +815,35 @@ export default function DataImportPage() {
           )}
 
           {/* File Metadata & Issue Breakdown */}
-          <div className="p-3 bg-slate-950/50 rounded-lg border border-slate-800/80 space-y-2 text-xs">
-            <div className="flex items-center justify-between text-slate-300">
+          <div className="p-3 bg-muted rounded-lg border border-border space-y-2 text-xs">
+            <div className="flex items-center justify-between text-foreground">
               <span>File:</span>
-              <span className="font-mono text-white font-medium">{file.name}</span>
+              <span className="font-mono text-foreground font-medium">{file.name}</span>
             </div>
-            <div className="flex items-center justify-between text-slate-300">
+            <div className="flex items-center justify-between text-foreground">
               <span>Size:</span>
               <span className="font-mono font-medium">
                 {(file.size / (1024 * 1024)).toFixed(2)} MB (Limit: 250 MB)
               </span>
             </div>
             {validationResult?.detected_format && (
-              <div className="flex items-center justify-between text-slate-300">
+              <div className="flex items-center justify-between text-foreground">
                 <span>Detected Format:</span>
-                <span className="font-mono text-amber-400 font-medium">
+                <span className="font-mono text-warning font-medium">
                   {validationResult.detected_format}
                 </span>
               </div>
             )}
 
-            <div className="pt-2 border-t border-slate-800/80 space-y-1 text-slate-300">
-              <span className="font-semibold text-rose-300 block">Identified Issues:</span>
+            <div className="pt-2 border-t border-border space-y-1 text-foreground">
+              <span className="font-semibold text-danger block">Identified Issues:</span>
               {fileSizeError && (
-                <p className="text-slate-400 text-[11px]">
+                <p className="text-muted-foreground text-[11px]">
                   1. File size ({fileSizeError.size_mb} MB) exceeds maximum batch limit (250 MB). Ingestion is rejected.
                 </p>
               )}
               {validationResult && validationResult.errors.map((err, idx) => (
-                <p key={idx} className="text-slate-400 text-[11px]">
+                <p key={idx} className="text-muted-foreground text-[11px]">
                   {fileSizeError ? idx + 2 : idx + 1}. {err}
                 </p>
               ))}
@@ -857,18 +857,18 @@ export default function DataImportPage() {
                 variant="outline"
                 size="sm"
                 onClick={downloadSampleCsv}
-                className="h-8 text-xs gap-1.5 bg-slate-900 border-slate-700 hover:bg-slate-800 text-slate-200"
+                className="h-8 text-xs gap-1.5 bg-muted border-border hover:bg-muted text-foreground"
               >
-                <Download className="w-3.5 h-3.5 text-cyan-400" />
+                <Download className="w-3.5 h-3.5 text-info" />
                 <span>Download Sample CSV</span>
               </Button>
               <Button
                 variant="outline"
                 size="sm"
                 onClick={scrollToSchema}
-                className="h-8 text-xs gap-1.5 bg-slate-900 border-slate-700 hover:bg-slate-800 text-slate-200"
+                className="h-8 text-xs gap-1.5 bg-muted border-border hover:bg-muted text-foreground"
               >
-                <Info className="w-3.5 h-3.5 text-blue-400" />
+                <Info className="w-3.5 h-3.5 text-info" />
                 <span>View Required Schema</span>
               </Button>
             </div>
@@ -876,7 +876,7 @@ export default function DataImportPage() {
               variant="ghost"
               size="sm"
               onClick={clearFile}
-              className="h-8 text-xs text-rose-300 hover:bg-rose-950/40"
+              className="h-8 text-xs text-danger hover:bg-danger/5"
             >
               Clear File
             </Button>
@@ -905,11 +905,11 @@ export default function DataImportPage() {
                   isDragging
                     ? "border-primary bg-primary/5"
                     : isFileRejected
-                    ? "border-rose-500/50 bg-rose-950/10"
+                    ? "border-danger/50 bg-danger/5"
                     : isReadyForIngestion
-                    ? "border-emerald-500/50 bg-emerald-500/5"
+                    ? "border-success/50 bg-success/5"
                     : file
-                    ? "border-cyan-500/40 bg-cyan-500/5"
+                    ? "border-info/40 bg-info/5"
                     : "border-border/60 hover:border-border hover:bg-muted/20 bg-muted/5"
                 }`}
               >
@@ -924,11 +924,11 @@ export default function DataImportPage() {
                 <div className="flex flex-col items-center">
                   <div className="h-12 w-12 rounded-full bg-muted/60 flex items-center justify-center text-muted-foreground mb-3">
                     {isFileRejected ? (
-                      <Ban className="w-6 h-6 text-rose-400" />
+                      <Ban className="w-6 h-6 text-danger" />
                     ) : isReadyForIngestion ? (
-                      <CheckCircle2 className="w-6 h-6 text-emerald-400" />
+                      <CheckCircle2 className="w-6 h-6 text-success" />
                     ) : file ? (
-                      <FileText className="w-6 h-6 text-cyan-400" />
+                      <FileText className="w-6 h-6 text-info" />
                     ) : (
                       <Upload className="w-6 h-6 text-foreground/70" />
                     )}
@@ -938,20 +938,20 @@ export default function DataImportPage() {
                     <div>
                       <p className="text-sm font-medium text-foreground">{file.name}</p>
                       {validating ? (
-                        <p className="text-xs text-cyan-400 font-mono mt-1 flex items-center justify-center gap-1.5">
+                        <p className="text-xs text-info font-mono mt-1 flex items-center justify-center gap-1.5">
                           <RotateCcw className="w-3.5 h-3.5 animate-spin" />
                           <span>Inspecting schema & validating boundaries...</span>
                         </p>
                       ) : fileSizeError ? (
-                        <p className="text-xs text-rose-400 font-mono font-bold mt-1">
+                        <p className="text-xs text-danger font-mono font-semibold mt-1">
                           {fileSizeError.size_mb} MB â€¢ REJECTED â€” FILE TOO LARGE (Max: 250 MB)
                         </p>
                       ) : validationResult && !validationResult.valid ? (
-                        <p className="text-xs text-rose-400 font-mono font-bold mt-1">
+                        <p className="text-xs text-danger font-mono font-semibold mt-1">
                           {(file.size / (1024 * 1024)).toFixed(2)} MB â€¢ REJECTED â€” SCHEMA VALIDATION FAILED
                         </p>
                       ) : isReadyForIngestion ? (
-                        <p className="text-xs text-emerald-400 font-mono font-bold mt-1">
+                        <p className="text-xs text-success font-mono font-semibold mt-1">
                           {(file.size / (1024 * 1024)).toFixed(2)} MB â€¢ Ready for Ingestion ({validationResult?.detected_format})
                         </p>
                       ) : (
@@ -1026,7 +1026,7 @@ export default function DataImportPage() {
           <Card className="border-border/70">
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between">
-                <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <CardTitle className="text-xs font-semibold text-muted-foreground">
                   Schema Specification
                 </CardTitle>
                 <Button
@@ -1058,7 +1058,7 @@ export default function DataImportPage() {
                     className="flex items-center justify-between p-1.5 rounded bg-muted/40 border border-border/40"
                   >
                     <span className="font-semibold text-foreground">{col.name}</span>
-                    <span className="text-[10px] text-muted-foreground">{col.type}</span>
+                    <span className="text-2xs text-muted-foreground">{col.type}</span>
                   </div>
                 ))}
               </div>
@@ -1066,7 +1066,7 @@ export default function DataImportPage() {
               {/* Visually Subtle Optional Enrichment Section */}
               <div className="pt-2.5 border-t border-border/40">
                 <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <span className="text-2xs font-semibold text-muted-foreground">
                     Optional Enrichment
                   </span>
                   <span className="text-[9px] text-muted-foreground/60 font-mono">optional</span>
@@ -1087,7 +1087,7 @@ export default function DataImportPage() {
                       className="px-1.5 py-1 rounded bg-muted/20 border border-border/30 text-muted-foreground/90 flex items-center gap-1.5 truncate"
                       title={field}
                     >
-                      <span className="w-1 h-1 rounded-full bg-slate-500 shrink-0" />
+                      <span className="w-1 h-1 rounded-full bg-muted-foreground shrink-0" />
                       <span className="truncate">{field}</span>
                     </div>
                   ))}
@@ -1098,10 +1098,10 @@ export default function DataImportPage() {
 
           {/* Detection stages the pipeline runs (not a claim that they passed) */}
           <Card className="border-border/70 p-4">
-            <h4 className="text-xs font-semibold text-foreground uppercase tracking-wider mb-1">
+            <h4 className="text-xs font-semibold text-foreground mb-1">
               Detection stages run on ingest
             </h4>
-            <p className="mb-2.5 text-[10px] text-muted-foreground">
+            <p className="mb-2.5 text-2xs text-muted-foreground">
               These stages execute against the uploaded batch. Their results are reported in the
               pipeline summary above, not assumed here.
             </p>
@@ -1114,7 +1114,7 @@ export default function DataImportPage() {
                 "Multi-pattern correlation & evidence fusion",
               ].map((label) => (
                 <div key={label} className="flex items-center gap-2">
-                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-cyan-400/70" aria-hidden="true" />
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-info/70" aria-hidden="true" />
                   <span>{label}</span>
                 </div>
               ))}
@@ -1123,16 +1123,16 @@ export default function DataImportPage() {
 
           {/* AEGIS Pipeline Coverage Architecture */}
           <Card className="border-border/70 p-4">
-            <h4 className="text-xs font-semibold text-foreground uppercase tracking-wider mb-2.5">
+            <h4 className="text-xs font-semibold text-foreground mb-2.5">
               AEGIS Detection Pipeline Flow
             </h4>
-            <div className="grid grid-cols-2 gap-1.5 font-mono text-[10px]">
+            <div className="grid grid-cols-2 gap-1.5 font-mono text-2xs">
               {PIPELINE_STAGES.map((stage, index) => (
                 <div
                   key={stage.stage}
                   className="px-2 py-1 rounded bg-muted/20 border border-border/30 text-muted-foreground/90 flex items-center gap-1.5"
                 >
-                  <span className="w-1.5 h-1.5 rounded-full bg-cyan-400/80 shrink-0" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-info/80 shrink-0" />
                   <span>{`${index + 1}. ${stage.label}`}</span>
                 </div>
               ))}

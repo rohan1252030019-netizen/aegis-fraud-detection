@@ -4,7 +4,6 @@ import React, { useEffect, useState, useRef, useCallback, Suspense } from "react
 import { useSearchParams } from "next/navigation";
 import { api, getErrorMessage, isDemoMode } from "@/lib/api";
 import { MOCK_GRAPH_SUBGRAPH } from "@/lib/mockData";
-import { riskLevelToColor } from "@/lib/utils";
 import { RISK_FILTER_TIERS, riskMeta } from "@/lib/risk";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/card";
@@ -149,7 +148,7 @@ function GraphContent() {
       .attr("orient", "auto")
       .append("path")
       .attr("d", "M0,-5L10,0L0,5")
-      .attr("fill", "#71717a");
+      .style("fill", "hsl(var(--muted-foreground))");
 
     const g = svg.append("g");
 
@@ -179,7 +178,7 @@ function GraphContent() {
     // Draw links
     const link = g
       .append("g")
-      .attr("stroke", "#3f3f46")
+      .style("stroke", "hsl(var(--muted-foreground))")
       .attr("stroke-opacity", 0.6)
       .selectAll("line")
       .data(graphData.edges)
@@ -223,7 +222,7 @@ function GraphContent() {
       .append("circle")
       .attr("r", 24)
       .attr("fill", "none")
-      .attr("stroke", "#3b82f6")
+      .style("stroke", "hsl(var(--ring))")
       .attr("stroke-width", 2)
       .attr("stroke-dasharray", "3 3")
       .attr("opacity", 0.8);
@@ -232,8 +231,8 @@ function GraphContent() {
     node
       .append("circle")
       .attr("r", (d) => (d.id === currentCenter ? 18 : 13))
-      .attr("fill", (d) => riskLevelToColor(d.risk_level))
-      .attr("stroke", "#18181b")
+      .style("fill", (d) => `hsl(var(--risk-${riskMeta(d.risk_level).tier === "ABSTAIN_HUMAN_REVIEW" ? "abstain" : riskMeta(d.risk_level).tier.toLowerCase()}))`)
+      .style("stroke", "hsl(var(--card))")
       .attr("stroke-width", 2.5)
       .attr("shadow", "0 0 10px rgba(0,0,0,0.5)");
 
@@ -243,7 +242,7 @@ function GraphContent() {
       .text((d) => d.id)
       .attr("x", 16)
       .attr("y", 4)
-      .attr("fill", "#e4e4e7")
+      .style("fill", "hsl(var(--foreground))")
       .attr("font-size", "11px")
       .attr("font-family", "ui-monospace, SFMono-Regular, monospace")
       .attr("font-weight", (d) => (d.id === currentCenter ? "600" : "400"));
@@ -331,12 +330,12 @@ function GraphContent() {
       </div>
 
       {error && (
-        <div className="p-3.5 bg-destructive/15 border border-destructive/30 rounded-lg text-rose-300 text-xs flex items-center justify-between">
+        <div className="p-3.5 bg-destructive/15 border border-destructive/30 rounded-lg text-danger text-xs flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+            <AlertTriangle className="w-4 h-4 text-danger shrink-0" />
             <span>{error}</span>
           </div>
-          <Button variant="ghost" size="sm" onClick={() => fetchGraph(accountId)} className="h-7 text-xs text-rose-300">
+          <Button variant="ghost" size="sm" onClick={() => fetchGraph(accountId)} className="h-7 text-xs text-danger">
             Retry
           </Button>
         </div>
@@ -355,10 +354,10 @@ function GraphContent() {
       </div>
 
       {/* Main Canvas Card */}
-      <Card ref={containerRef} className="relative overflow-hidden border-border/70 bg-card/40">
+      <Card ref={containerRef} className="relative overflow-hidden border-border/70 bg-card">
         {/* Canvas Floating Top Bar */}
-        <div className="absolute top-4 left-4 z-10 flex items-center gap-2 bg-background/80 backdrop-blur-md px-3 py-1.5 rounded-lg border border-border/60 text-xs shadow-sm">
-          <Share2 className="w-3.5 h-3.5 text-blue-400" />
+        <div className="absolute top-4 left-4 z-10 flex items-center gap-2 bg-card px-3 py-1.5 rounded-lg border border-border/60 text-xs shadow-sm">
+          <Share2 className="w-3.5 h-3.5 text-info" />
           <span className="font-mono font-medium text-foreground">Focus: {currentCenter}</span>
           <span className="text-muted-foreground">•</span>
           <span className="text-muted-foreground">
@@ -367,7 +366,7 @@ function GraphContent() {
         </div>
 
         {/* Floating Controls (Zoom & Reset) */}
-        <div className="absolute top-4 right-4 z-10 flex items-center gap-1 bg-background/80 backdrop-blur-md p-1 rounded-lg border border-border/60 shadow-sm">
+        <div className="absolute top-4 right-4 z-10 flex items-center gap-1 bg-card p-1 rounded-lg border border-border/60 shadow-sm">
           <button
             type="button"
             onClick={() => handleZoom(1.3)}
@@ -395,7 +394,7 @@ function GraphContent() {
         </div>
 
         {/* Floating Risk Legend */}
-        <div className="absolute bottom-4 left-4 z-10 hidden max-w-[calc(100%-2rem)] flex-wrap items-center gap-3 rounded-lg border border-border/60 bg-background/80 px-3 py-1.5 text-[11px] text-muted-foreground shadow-sm backdrop-blur-md sm:flex">
+        <div className="absolute bottom-4 left-4 z-10 hidden max-w-[calc(100%-2rem)] flex-wrap items-center gap-3 rounded-lg border border-border/60 bg-card px-3 py-1.5 text-[11px] text-muted-foreground shadow-sm sm:flex">
           <span className="font-medium text-foreground">Risk tier:</span>
           {RISK_FILTER_TIERS.map((tier) => {
             const meta = riskMeta(tier);
@@ -414,7 +413,7 @@ function GraphContent() {
 
         {/* Interactive Node Inspector Card */}
         {selectedNode && (
-          <div className="absolute bottom-4 right-4 z-20 w-72 bg-card/95 border border-border/80 rounded-lg p-4 shadow-xl backdrop-blur-md">
+          <div className="absolute bottom-4 right-4 z-20 w-72 bg-card border border-border/80 rounded-lg p-4 shadow-xl">
             <div className="flex items-center justify-between pb-2 border-b border-border/50">
               <span className="text-xs font-semibold text-foreground font-mono">
                 {selectedNode.id}
@@ -434,7 +433,7 @@ function GraphContent() {
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-muted-foreground">Risk Score:</span>
-                <span className="font-mono font-bold text-foreground">
+                <span className="font-mono font-semibold text-foreground">
                   {typeof selectedNode.risk_score === "number" && Number.isFinite(selectedNode.risk_score)
                     ? selectedNode.risk_score
                     : "not reported"}
@@ -460,7 +459,7 @@ function GraphContent() {
         {/* SVG Canvas */}
         <svg
           ref={svgRef}
-          className="w-full h-[560px] bg-card/30 cursor-grab active:cursor-grabbing"
+          className="w-full h-[560px] bg-card cursor-grab active:cursor-grabbing"
         />
       </Card>
 

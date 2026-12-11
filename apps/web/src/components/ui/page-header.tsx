@@ -9,6 +9,7 @@ interface PageHeaderProps {
   className?: string;
 }
 
+/** Page title row: restrained 20px title, one line of context, actions on the right. */
 export function PageHeader({
   title,
   description,
@@ -19,24 +20,22 @@ export function PageHeader({
   return (
     <div
       className={cn(
-        "flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-6 border-b border-border/50",
+        "flex flex-col gap-3 pb-5 md:flex-row md:items-end md:justify-between",
         className
       )}
     >
-      <div className="space-y-1">
-        <div className="flex items-center gap-3">
-          <h1 className="text-xl md:text-2xl font-semibold tracking-tight text-foreground">
+      <div className="min-w-0 space-y-1">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h1 className="text-xl font-semibold leading-7 tracking-[-0.015em] text-foreground">
             {title}
           </h1>
           {badge}
         </div>
         {description && (
-          <p className="text-xs md:text-sm text-muted-foreground max-w-2xl leading-relaxed">
-            {description}
-          </p>
+          <p className="max-w-3xl text-[13px] leading-5 text-muted-foreground">{description}</p>
         )}
       </div>
-      {children && <div className="flex items-center gap-2 shrink-0">{children}</div>}
+      {children && <div className="flex shrink-0 flex-wrap items-center gap-2">{children}</div>}
     </div>
   );
 }

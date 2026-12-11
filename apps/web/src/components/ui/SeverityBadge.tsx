@@ -21,7 +21,7 @@ export function SeverityBadge({
       title={`${meta.label} severity. ${meta.description}`}
       aria-label={`${meta.label} alert severity`}
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium",
+        "inline-flex h-5 items-center gap-1 rounded border px-1.5 text-2xs font-medium leading-none",
         meta.bg,
         meta.text,
         meta.border,

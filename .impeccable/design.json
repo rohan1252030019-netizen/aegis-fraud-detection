@@ -1,0 +1,770 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-10T18:38:09+00:00",
+  "title": "Design System: AEGIS Console",
+  "extensions": {
+    "colorMeta": {
+      "ink-navy": {
+        "role": "primary",
+        "displayName": "Ink Navy",
+        "canonical": "hsl(201 52% 17%)",
+        "tonalRamp": [
+          "hsl(201 52% 15%)",
+          "hsl(201 52% 26%)",
+          "hsl(201 52% 37%)",
+          "hsl(201 52% 48%)",
+          "hsl(201 52% 59%)",
+          "hsl(201 52% 70%)",
+          "hsl(201 52% 82%)",
+          "hsl(201 52% 95%)"
+        ]
+      },
+      "on-ink": {
+        "role": "neutral",
+        "displayName": "On Ink",
+        "canonical": "hsl(0 0% 100%)",
+        "tonalRamp": [
+          "hsl(0 0% 15%)",
+          "hsl(0 0% 26%)",
+          "hsl(0 0% 37%)",
+          "hsl(0 0% 48%)",
+          "hsl(0 0% 59%)",
+          "hsl(0 0% 70%)",
+          "hsl(0 0% 82%)",
+          "hsl(0 0% 95%)"
+        ]
+      },
+      "cool-paper": {
+        "role": "neutral",
+        "displayName": "Cool Paper",
+        "canonical": "hsl(220 16% 98%)",
+        "tonalRamp": [
+          "hsl(220 16% 15%)",
+          "hsl(220 16% 26%)",
+          "hsl(220 16% 37%)",
+          "hsl(220 16% 48%)",
+          "hsl(220 16% 59%)",
+          "hsl(220 16% 70%)",
+          "hsl(220 16% 82%)",
+          "hsl(220 16% 95%)"
+        ]
+      },
+      "ledger-white": {
+        "role": "neutral",
+        "displayName": "Ledger White",
+        "canonical": "hsl(0 0% 100%)",
+        "tonalRamp": [
+          "hsl(0 0% 15%)",
+          "hsl(0 0% 26%)",
+          "hsl(0 0% 37%)",
+          "hsl(0 0% 48%)",
+          "hsl(0 0% 59%)",
+          "hsl(0 0% 70%)",
+          "hsl(0 0% 82%)",
+          "hsl(0 0% 95%)"
+        ]
+      },
+      "sidebar-paper": {
+        "role": "neutral",
+        "displayName": "Sidebar Paper",
+        "canonical": "hsl(220 16% 96.5%)",
+        "tonalRamp": [
+          "hsl(220 16% 15%)",
+          "hsl(220 16% 26%)",
+          "hsl(220 16% 37%)",
+          "hsl(220 16% 48%)",
+          "hsl(220 16% 59%)",
+          "hsl(220 16% 70%)",
+          "hsl(220 16% 82%)",
+          "hsl(220 16% 95%)"
+        ]
+      },
+      "graphite-ink": {
+        "role": "neutral",
+        "displayName": "Graphite Ink",
+        "canonical": "hsl(220 18% 11%)",
+        "tonalRamp": [
+          "hsl(220 18% 15%)",
+          "hsl(220 18% 26%)",
+          "hsl(220 18% 37%)",
+          "hsl(220 18% 48%)",
+          "hsl(220 18% 59%)",
+          "hsl(220 18% 70%)",
+          "hsl(220 18% 82%)",
+          "hsl(220 18% 95%)"
+        ]
+      },
+      "slate-muted": {
+        "role": "neutral",
+        "displayName": "Slate Muted",
+        "canonical": "hsl(220 8% 38%)",
+        "tonalRamp": [
+          "hsl(220 8% 15%)",
+          "hsl(220 8% 26%)",
+          "hsl(220 8% 37%)",
+          "hsl(220 8% 48%)",
+          "hsl(220 8% 59%)",
+          "hsl(220 8% 70%)",
+          "hsl(220 8% 82%)",
+          "hsl(220 8% 95%)"
+        ]
+      },
+      "muted-fill": {
+        "role": "neutral",
+        "displayName": "Muted Fill",
+        "canonical": "hsl(220 14% 95.5%)",
+        "tonalRamp": [
+          "hsl(220 14% 15%)",
+          "hsl(220 14% 26%)",
+          "hsl(220 14% 37%)",
+          "hsl(220 14% 48%)",
+          "hsl(220 14% 59%)",
+          "hsl(220 14% 70%)",
+          "hsl(220 14% 82%)",
+          "hsl(220 14% 95%)"
+        ]
+      },
+      "accent-fill": {
+        "role": "neutral",
+        "displayName": "Accent Fill",
+        "canonical": "hsl(220 14% 94%)",
+        "tonalRamp": [
+          "hsl(220 14% 15%)",
+          "hsl(220 14% 26%)",
+          "hsl(220 14% 37%)",
+          "hsl(220 14% 48%)",
+          "hsl(220 14% 59%)",
+          "hsl(220 14% 70%)",
+          "hsl(220 14% 82%)",
+          "hsl(220 14% 95%)"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "hsl(220 13% 89%)",
+        "tonalRamp": [
+          "hsl(220 13% 15%)",
+          "hsl(220 13% 26%)",
+          "hsl(220 13% 37%)",
+          "hsl(220 13% 48%)",
+          "hsl(220 13% 59%)",
+          "hsl(220 13% 70%)",
+          "hsl(220 13% 82%)",
+          "hsl(220 13% 95%)"
+        ]
+      },
+      "input-stroke": {
+        "role": "neutral",
+        "displayName": "Input Stroke",
+        "canonical": "hsl(220 13% 84%)",
+        "tonalRamp": [
+          "hsl(220 13% 15%)",
+          "hsl(220 13% 26%)",
+          "hsl(220 13% 37%)",
+          "hsl(220 13% 48%)",
+          "hsl(220 13% 59%)",
+          "hsl(220 13% 70%)",
+          "hsl(220 13% 82%)",
+          "hsl(220 13% 95%)"
+        ]
+      },
+      "focus-blue": {
+        "role": "neutral",
+        "displayName": "Focus Blue",
+        "canonical": "hsl(201 62% 38%)",
+        "tonalRamp": [
+          "hsl(201 62% 15%)",
+          "hsl(201 62% 26%)",
+          "hsl(201 62% 37%)",
+          "hsl(201 62% 48%)",
+          "hsl(201 62% 59%)",
+          "hsl(201 62% 70%)",
+          "hsl(201 62% 82%)",
+          "hsl(201 62% 95%)"
+        ]
+      },
+      "link-blue": {
+        "role": "neutral",
+        "displayName": "Link Blue",
+        "canonical": "hsl(201 62% 32%)",
+        "tonalRamp": [
+          "hsl(201 62% 15%)",
+          "hsl(201 62% 26%)",
+          "hsl(201 62% 37%)",
+          "hsl(201 62% 48%)",
+          "hsl(201 62% 59%)",
+          "hsl(201 62% 70%)",
+          "hsl(201 62% 82%)",
+          "hsl(201 62% 95%)"
+        ]
+      },
+      "success": {
+        "role": "semantic",
+        "displayName": "Success",
+        "canonical": "hsl(152 60% 26%)",
+        "tonalRamp": [
+          "hsl(152 60% 15%)",
+          "hsl(152 60% 26%)",
+          "hsl(152 60% 37%)",
+          "hsl(152 60% 48%)",
+          "hsl(152 60% 59%)",
+          "hsl(152 60% 70%)",
+          "hsl(152 60% 82%)",
+          "hsl(152 60% 95%)"
+        ]
+      },
+      "warning": {
+        "role": "semantic",
+        "displayName": "Warning",
+        "canonical": "hsl(30 90% 32%)",
+        "tonalRamp": [
+          "hsl(30 90% 15%)",
+          "hsl(30 90% 26%)",
+          "hsl(30 90% 37%)",
+          "hsl(30 90% 48%)",
+          "hsl(30 90% 59%)",
+          "hsl(30 90% 70%)",
+          "hsl(30 90% 82%)",
+          "hsl(30 90% 95%)"
+        ]
+      },
+      "danger": {
+        "role": "semantic",
+        "displayName": "Danger",
+        "canonical": "hsl(0 68% 42%)",
+        "tonalRamp": [
+          "hsl(0 68% 15%)",
+          "hsl(0 68% 26%)",
+          "hsl(0 68% 37%)",
+          "hsl(0 68% 48%)",
+          "hsl(0 68% 59%)",
+          "hsl(0 68% 70%)",
+          "hsl(0 68% 82%)",
+          "hsl(0 68% 95%)"
+        ]
+      },
+      "info": {
+        "role": "semantic",
+        "displayName": "Info",
+        "canonical": "hsl(205 76% 33%)",
+        "tonalRamp": [
+          "hsl(205 76% 15%)",
+          "hsl(205 76% 26%)",
+          "hsl(205 76% 37%)",
+          "hsl(205 76% 48%)",
+          "hsl(205 76% 59%)",
+          "hsl(205 76% 70%)",
+          "hsl(205 76% 82%)",
+          "hsl(205 76% 95%)"
+        ]
+      },
+      "abstain": {
+        "role": "semantic",
+        "displayName": "Abstain",
+        "canonical": "hsl(215 22% 38%)",
+        "tonalRamp": [
+          "hsl(215 22% 15%)",
+          "hsl(215 22% 26%)",
+          "hsl(215 22% 37%)",
+          "hsl(215 22% 48%)",
+          "hsl(215 22% 59%)",
+          "hsl(215 22% 70%)",
+          "hsl(215 22% 82%)",
+          "hsl(215 22% 95%)"
+        ]
+      },
+      "destructive": {
+        "role": "semantic",
+        "displayName": "Destructive",
+        "canonical": "hsl(0 66% 44%)",
+        "tonalRamp": [
+          "hsl(0 66% 15%)",
+          "hsl(0 66% 26%)",
+          "hsl(0 66% 37%)",
+          "hsl(0 66% 48%)",
+          "hsl(0 66% 59%)",
+          "hsl(0 66% 70%)",
+          "hsl(0 66% 82%)",
+          "hsl(0 66% 95%)"
+        ]
+      },
+      "risk-critical": {
+        "role": "semantic",
+        "displayName": "Risk Critical",
+        "canonical": "hsl(0 70% 43%)",
+        "tonalRamp": [
+          "hsl(0 70% 15%)",
+          "hsl(0 70% 26%)",
+          "hsl(0 70% 37%)",
+          "hsl(0 70% 48%)",
+          "hsl(0 70% 59%)",
+          "hsl(0 70% 70%)",
+          "hsl(0 70% 82%)",
+          "hsl(0 70% 95%)"
+        ]
+      },
+      "risk-high": {
+        "role": "semantic",
+        "displayName": "Risk High",
+        "canonical": "hsl(18 84% 40%)",
+        "tonalRamp": [
+          "hsl(18 84% 15%)",
+          "hsl(18 84% 26%)",
+          "hsl(18 84% 37%)",
+          "hsl(18 84% 48%)",
+          "hsl(18 84% 59%)",
+          "hsl(18 84% 70%)",
+          "hsl(18 84% 82%)",
+          "hsl(18 84% 95%)"
+        ]
+      },
+      "risk-elevated": {
+        "role": "semantic",
+        "displayName": "Risk Elevated",
+        "canonical": "hsl(34 92% 33%)",
+        "tonalRamp": [
+          "hsl(34 92% 15%)",
+          "hsl(34 92% 26%)",
+          "hsl(34 92% 37%)",
+          "hsl(34 92% 48%)",
+          "hsl(34 92% 59%)",
+          "hsl(34 92% 70%)",
+          "hsl(34 92% 82%)",
+          "hsl(34 92% 95%)"
+        ]
+      },
+      "risk-moderate": {
+        "role": "semantic",
+        "displayName": "Risk Moderate",
+        "canonical": "hsl(78 60% 28%)",
+        "tonalRamp": [
+          "hsl(78 60% 15%)",
+          "hsl(78 60% 26%)",
+          "hsl(78 60% 37%)",
+          "hsl(78 60% 48%)",
+          "hsl(78 60% 59%)",
+          "hsl(78 60% 70%)",
+          "hsl(78 60% 82%)",
+          "hsl(78 60% 95%)"
+        ]
+      },
+      "risk-low": {
+        "role": "semantic",
+        "displayName": "Risk Low",
+        "canonical": "hsl(155 62% 28%)",
+        "tonalRamp": [
+          "hsl(155 62% 15%)",
+          "hsl(155 62% 26%)",
+          "hsl(155 62% 37%)",
+          "hsl(155 62% 48%)",
+          "hsl(155 62% 59%)",
+          "hsl(155 62% 70%)",
+          "hsl(155 62% 82%)",
+          "hsl(155 62% 95%)"
+        ]
+      },
+      "risk-abstain": {
+        "role": "semantic",
+        "displayName": "Risk Abstain",
+        "canonical": "hsl(215 22% 40%)",
+        "tonalRamp": [
+          "hsl(215 22% 15%)",
+          "hsl(215 22% 26%)",
+          "hsl(215 22% 37%)",
+          "hsl(215 22% 48%)",
+          "hsl(215 22% 59%)",
+          "hsl(215 22% 70%)",
+          "hsl(215 22% 82%)",
+          "hsl(215 22% 95%)"
+        ]
+      },
+      "risk-unknown": {
+        "role": "semantic",
+        "displayName": "Risk Unknown",
+        "canonical": "hsl(220 8% 44%)",
+        "tonalRamp": [
+          "hsl(220 8% 15%)",
+          "hsl(220 8% 26%)",
+          "hsl(220 8% 37%)",
+          "hsl(220 8% 48%)",
+          "hsl(220 8% 59%)",
+          "hsl(220 8% 70%)",
+          "hsl(220 8% 82%)",
+          "hsl(220 8% 95%)"
+        ]
+      },
+      "rail-bank": {
+        "role": "semantic",
+        "displayName": "Rail Bank",
+        "canonical": "hsl(205 72% 36%)",
+        "tonalRamp": [
+          "hsl(205 72% 15%)",
+          "hsl(205 72% 26%)",
+          "hsl(205 72% 37%)",
+          "hsl(205 72% 48%)",
+          "hsl(205 72% 59%)",
+          "hsl(205 72% 70%)",
+          "hsl(205 72% 82%)",
+          "hsl(205 72% 95%)"
+        ]
+      },
+      "rail-xrpl": {
+        "role": "semantic",
+        "displayName": "Rail Xrpl",
+        "canonical": "hsl(172 58% 29%)",
+        "tonalRamp": [
+          "hsl(172 58% 15%)",
+          "hsl(172 58% 26%)",
+          "hsl(172 58% 37%)",
+          "hsl(172 58% 48%)",
+          "hsl(172 58% 59%)",
+          "hsl(172 58% 70%)",
+          "hsl(172 58% 82%)",
+          "hsl(172 58% 95%)"
+        ]
+      },
+      "dark-ground": {
+        "role": "neutral",
+        "displayName": "Dark Ground",
+        "canonical": "hsl(222 14% 7%)",
+        "tonalRamp": [
+          "hsl(222 14% 15%)",
+          "hsl(222 14% 26%)",
+          "hsl(222 14% 37%)",
+          "hsl(222 14% 48%)",
+          "hsl(222 14% 59%)",
+          "hsl(222 14% 70%)",
+          "hsl(222 14% 82%)",
+          "hsl(222 14% 95%)"
+        ]
+      },
+      "dark-panel": {
+        "role": "neutral",
+        "displayName": "Dark Panel",
+        "canonical": "hsl(222 13% 9.5%)",
+        "tonalRamp": [
+          "hsl(222 13% 15%)",
+          "hsl(222 13% 26%)",
+          "hsl(222 13% 37%)",
+          "hsl(222 13% 48%)",
+          "hsl(222 13% 59%)",
+          "hsl(222 13% 70%)",
+          "hsl(222 13% 82%)",
+          "hsl(222 13% 95%)"
+        ]
+      },
+      "dark-sidebar": {
+        "role": "neutral",
+        "displayName": "Dark Sidebar",
+        "canonical": "hsl(222 15% 5.5%)",
+        "tonalRamp": [
+          "hsl(222 15% 15%)",
+          "hsl(222 15% 26%)",
+          "hsl(222 15% 37%)",
+          "hsl(222 15% 48%)",
+          "hsl(222 15% 59%)",
+          "hsl(222 15% 70%)",
+          "hsl(222 15% 82%)",
+          "hsl(222 15% 95%)"
+        ]
+      },
+      "dark-ink": {
+        "role": "neutral",
+        "displayName": "Dark Ink",
+        "canonical": "hsl(220 14% 92%)",
+        "tonalRamp": [
+          "hsl(220 14% 15%)",
+          "hsl(220 14% 26%)",
+          "hsl(220 14% 37%)",
+          "hsl(220 14% 48%)",
+          "hsl(220 14% 59%)",
+          "hsl(220 14% 70%)",
+          "hsl(220 14% 82%)",
+          "hsl(220 14% 95%)"
+        ]
+      },
+      "dark-primary": {
+        "role": "neutral",
+        "displayName": "Dark Primary",
+        "canonical": "hsl(210 20% 92%)",
+        "tonalRamp": [
+          "hsl(210 20% 15%)",
+          "hsl(210 20% 26%)",
+          "hsl(210 20% 37%)",
+          "hsl(210 20% 48%)",
+          "hsl(210 20% 59%)",
+          "hsl(210 20% 70%)",
+          "hsl(210 20% 82%)",
+          "hsl(210 20% 95%)"
+        ]
+      },
+      "dark-muted-text": {
+        "role": "neutral",
+        "displayName": "Dark Muted Text",
+        "canonical": "hsl(220 9% 63%)",
+        "tonalRamp": [
+          "hsl(220 9% 15%)",
+          "hsl(220 9% 26%)",
+          "hsl(220 9% 37%)",
+          "hsl(220 9% 48%)",
+          "hsl(220 9% 59%)",
+          "hsl(220 9% 70%)",
+          "hsl(220 9% 82%)",
+          "hsl(220 9% 95%)"
+        ]
+      },
+      "dark-hairline": {
+        "role": "neutral",
+        "displayName": "Dark Hairline",
+        "canonical": "hsl(222 10% 17%)",
+        "tonalRamp": [
+          "hsl(222 10% 15%)",
+          "hsl(222 10% 26%)",
+          "hsl(222 10% 37%)",
+          "hsl(222 10% 48%)",
+          "hsl(222 10% 59%)",
+          "hsl(222 10% 70%)",
+          "hsl(222 10% 82%)",
+          "hsl(222 10% 95%)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "One page title per route in PageHeader."
+      },
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "KPI values inside StatGrid only."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Card and empty-state titles."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Tables, navigation, breadcrumbs, descriptions."
+      },
+      "body-sm": {
+        "displayName": "Body small",
+        "purpose": "Card descriptions, KPI labels, banners, tabs, small buttons."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Badges, column headers, nav group headings; sentence case."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Identifiers, hashes, amounts, timestamps, enum keys, paths only."
+      }
+    },
+    "shadows": [
+      {
+        "name": "xs",
+        "value": "0 1px 2px 0 hsl(var(--shadow-color) / 0.05)",
+        "purpose": "Contact edge for cards, StatGrid, inputs, buttons, active nav item."
+      },
+      {
+        "name": "sm",
+        "value": "0 1px 2px 0 hsl(var(--shadow-color) / 0.06), 0 1px 1px -1px hsl(var(--shadow-color) / 0.04)",
+        "purpose": "Active tab trigger."
+      },
+      {
+        "name": "xl",
+        "value": "0 20px 48px -12px hsl(var(--shadow-color) / 0.22)",
+        "purpose": "Dialogs and slide-over sheet only."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out-expo",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Overlay enter easing."
+      },
+      {
+        "name": "fade-in",
+        "value": "140ms",
+        "purpose": "Dialog scrim enter."
+      },
+      {
+        "name": "zoom-in",
+        "value": "180ms; translateY(4px) scale(0.985) to none",
+        "purpose": "Dialog panel enter."
+      },
+      {
+        "name": "state-transition",
+        "value": "100-150ms color/background/border/box-shadow",
+        "purpose": "Hover and focus on buttons, inputs, rows, nav."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "durations clamp to 0.001ms",
+        "purpose": "prefers-reduced-motion: reduce."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      },
+      {
+        "name": "xl",
+        "value": "1280px"
+      },
+      {
+        "name": "2xl",
+        "value": "1536px"
+      },
+      {
+        "name": "container-max",
+        "value": "1440px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Ink-navy primary action; one or two per screen.",
+      "html": "<button class=\"ds-btn-primary\">View alerts</button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border:0;border-radius:4px;background:hsl(var(--primary));color:hsl(var(--primary-foreground));font:500 14px/20px var(--font-aegis-sans),system-ui,sans-serif;box-shadow:0 1px 2px 0 hsl(var(--shadow-color)/.05);cursor:pointer;transition:background-color 150ms}.ds-btn-primary:hover{background:hsl(var(--primary)/.9)}.ds-btn-primary:focus-visible{outline:none;box-shadow:0 0 0 2px hsl(var(--background)),0 0 0 4px hsl(var(--ring))}"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Default secondary action beside a primary.",
+      "html": "<button class=\"ds-btn-outline\">Refresh</button>",
+      "css": ".ds-btn-outline{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border:1px solid hsl(var(--input));border-radius:4px;background:hsl(var(--card));color:hsl(var(--foreground));font:500 14px/20px var(--font-aegis-sans),system-ui,sans-serif;box-shadow:0 1px 2px 0 hsl(var(--shadow-color)/.05);cursor:pointer;transition:background-color 150ms}.ds-btn-outline:hover{background:hsl(var(--muted))}.ds-btn-outline:focus-visible{outline:none;box-shadow:0 0 0 2px hsl(var(--background)),0 0 0 4px hsl(var(--ring))}"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Low-emphasis toolbar action.",
+      "html": "<button class=\"ds-btn-ghost\">Clear filters</button>",
+      "css": ".ds-btn-ghost{height:36px;padding:0 14px;border:0;border-radius:4px;background:transparent;color:hsl(var(--foreground));font:500 14px/20px var(--font-aegis-sans),system-ui,sans-serif;cursor:pointer;transition:background-color 150ms}.ds-btn-ghost:hover{background:hsl(var(--accent))}.ds-btn-ghost:focus-visible{outline:none;box-shadow:0 0 0 2px hsl(var(--background)),0 0 0 4px hsl(var(--ring))}"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "36px field with hairline stroke and soft focus ring.",
+      "html": "<input class=\"ds-input\" placeholder=\"Account ID\" />",
+      "css": ".ds-input{height:36px;width:240px;padding:0 12px;border:1px solid hsl(var(--input));border-radius:4px;background:hsl(var(--card));color:hsl(var(--foreground));font:400 14px/20px var(--font-aegis-sans),system-ui,sans-serif;box-shadow:0 1px 2px 0 hsl(var(--shadow-color)/.05);transition:border-color 150ms,box-shadow 150ms}.ds-input::placeholder{color:hsl(var(--muted-foreground)/.85)}.ds-input:hover{border-color:hsl(var(--muted-foreground)/.4)}.ds-input:focus-visible{outline:none;border-color:hsl(var(--ring));box-shadow:0 0 0 3px hsl(var(--ring)/.15)}"
+    },
+    {
+      "name": "Risk Badge",
+      "kind": "chip",
+      "refersTo": "badge-state",
+      "description": "Tier dot plus sentence-case label; never color alone.",
+      "html": "<span class=\"ds-risk ds-risk-critical\"><span class=\"ds-dot\"></span>Critical</span> <span class=\"ds-risk ds-risk-high\"><span class=\"ds-dot\"></span>High</span> <span class=\"ds-risk ds-risk-abstain\"><span class=\"ds-dot\"></span>Abstain</span>",
+      "css": ".ds-risk{display:inline-flex;align-items:center;gap:6px;height:20px;padding:0 6px;border:1px solid;border-radius:4px;font:500 11px/1 var(--font-aegis-sans),system-ui,sans-serif}.ds-dot{width:6px;height:6px;border-radius:9999px;background:currentColor}.ds-risk-critical{color:hsl(var(--risk-critical));background:hsl(var(--risk-critical)/.1);border-color:hsl(var(--risk-critical)/.3)}.ds-risk-high{color:hsl(var(--risk-high));background:hsl(var(--risk-high)/.1);border-color:hsl(var(--risk-high)/.3)}.ds-risk-abstain{color:hsl(var(--risk-abstain));background:hsl(var(--risk-abstain)/.1);border-color:hsl(var(--risk-abstain)/.4)}"
+    },
+    {
+      "name": "StatGrid",
+      "kind": "custom",
+      "refersTo": "stat-cell",
+      "description": "One hairline-framed KPI strip; cells split by 1px gaps.",
+      "html": "<div class=\"ds-statgrid\"><div class=\"ds-stat\"><span class=\"ds-stat-l\">Monitored accounts</span><span class=\"ds-stat-v\">1,959</span><span class=\"ds-stat-d\">Persisted account records</span></div><div class=\"ds-stat\"><span class=\"ds-stat-l\">Active alerts</span><span class=\"ds-stat-v\">23</span><span class=\"ds-stat-d\">Unresolved detections</span></div></div>",
+      "css": ".ds-statgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;overflow:hidden;border:1px solid hsl(var(--border));border-radius:6px;background:hsl(var(--border));box-shadow:0 1px 2px 0 hsl(var(--shadow-color)/.05);font-family:var(--font-aegis-sans),system-ui,sans-serif}.ds-stat{display:flex;flex-direction:column;background:hsl(var(--card));padding:16px 20px}.ds-stat-l{font:500 12px/16px inherit;color:hsl(var(--muted-foreground))}.ds-stat-v{margin-top:8px;font-size:26px;font-weight:600;line-height:32px;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:hsl(var(--foreground))}.ds-stat-d{margin-top:6px;font-size:12px;line-height:20px;color:hsl(var(--muted-foreground))}"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "White hairline panel with contact shadow.",
+      "html": "<div class=\"ds-card\"><h3 class=\"ds-card-t\">Evidence quality</h3><p class=\"ds-card-d\">Score provenance reported by the pipeline.</p><p class=\"ds-card-b\">Score type <code class=\"ds-mono\">UNVALIDATED_RISK_INDEX</code></p></div>",
+      "css": ".ds-card{border:1px solid hsl(var(--border));border-radius:6px;background:hsl(var(--card));color:hsl(var(--card-foreground));box-shadow:0 1px 2px 0 hsl(var(--shadow-color)/.05);padding:16px 20px 20px;font-family:var(--font-aegis-sans),system-ui,sans-serif;max-width:360px}.ds-card-t{margin:0;font-size:14px;font-weight:600;line-height:20px;letter-spacing:-.006em}.ds-card-d{margin:4px 0 12px;font-size:12px;line-height:20px;color:hsl(var(--muted-foreground))}.ds-card-b{margin:0;font-size:13px;line-height:20px}.ds-mono{font-family:var(--font-aegis-mono),ui-monospace,monospace;font-size:11px;color:hsl(var(--risk-elevated))}"
+    },
+    {
+      "name": "Sidebar Navigation",
+      "kind": "nav",
+      "refersTo": "nav-item-active",
+      "description": "Sidebar group with active white chip and muted inactive rows.",
+      "html": "<nav class=\"ds-nav\"><div class=\"ds-nav-g\">Overview</div><a class=\"ds-nav-i ds-on\" href=\"#\">Overview</a><a class=\"ds-nav-i\" href=\"#\">Security alerts</a><a class=\"ds-nav-i\" href=\"#\">Transaction ledger</a></nav>",
+      "css": ".ds-nav{width:216px;padding:8px 12px;background:hsl(var(--sidebar));font-family:var(--font-aegis-sans),system-ui,sans-serif}.ds-nav-g{padding:0 10px 6px;font-size:11px;font-weight:500;line-height:16px;color:hsl(var(--muted-foreground)/.8)}.ds-nav-i{display:flex;align-items:center;height:32px;padding:0 10px;margin-bottom:1px;border-radius:4px;font-size:13px;color:hsl(var(--muted-foreground));text-decoration:none;transition:background-color 100ms,color 100ms}.ds-nav-i:hover{background:hsl(var(--accent));color:hsl(var(--foreground))}.ds-nav-i.ds-on{background:hsl(var(--card));color:hsl(var(--foreground));font-weight:500;box-shadow:0 0 0 1px hsl(var(--border)),0 1px 2px 0 hsl(var(--shadow-color)/.05)}.ds-nav-i:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:2px}"
+    },
+    {
+      "name": "Tabs",
+      "kind": "custom",
+      "refersTo": "tabs-trigger-active",
+      "description": "Segmented track with white active chip.",
+      "html": "<div class=\"ds-tabs\"><button class=\"ds-tab ds-on\">Open</button><button class=\"ds-tab\">Resolved</button><button class=\"ds-tab\">All</button></div>",
+      "css": ".ds-tabs{display:inline-flex;height:36px;gap:2px;padding:2px;border:1px solid hsl(var(--border));border-radius:4px;background:hsl(var(--muted))}.ds-tab{height:100%;padding:0 12px;border:0;border-radius:5px;background:transparent;color:hsl(var(--muted-foreground));font:500 12px/1 var(--font-aegis-sans),system-ui,sans-serif;cursor:pointer;transition:color 150ms}.ds-tab:hover{color:hsl(var(--foreground))}.ds-tab.ds-on{background:hsl(var(--card));color:hsl(var(--foreground));box-shadow:0 1px 2px 0 hsl(var(--shadow-color)/.06),0 1px 1px -1px hsl(var(--shadow-color)/.04)}.ds-tab:focus-visible{outline:none;box-shadow:0 0 0 2px hsl(var(--ring))}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Analyst's Ledger",
+    "overview": "AEGIS is a working instrument for analysts who read rows, compare figures and sign off on decisions. The interface behaves like a well-kept ledger: a cool off-white ground, white panels drawn with hairlines, one ink-navy voice taken from the logo, and color spent only where it carries meaning (risk tier, state, failure). Density is high but calm: 13px body text, 44px table rows, 20px page titles. Nothing on screen is decorative; every badge, dot and mono string is data.\n\nLight is the default theme and dark is a full mirror defined token by token under `.dark`, not an inversion filter. The saved choice lives in `localStorage` under `aegis-theme` and is applied by a pre-paint script so the page never flashes the wrong theme.\n\nThe build carries no gradients, glass, blur or glow. Depth comes from hairline borders and tonal steps between ground, sidebar and panel, with only faint ambient shadows.",
+    "keyCharacteristics": [
+      "Cool gray neutral family (hue 220) with a single ink-navy primary (hue 201).",
+      "Color reserved for risk tiers, state and links; chrome stays neutral.",
+      "Geist Sans for language, Geist Mono only for machine values.",
+      "Hairline panels and a shared-frame KPI strip in place of separate icon-tile cards.",
+      "6px panel radius, 4px control radius, tabular numerals everywhere numbers align.",
+      "Status words in sentence case, always paired with a dot or icon, never color alone."
+    ],
+    "rules": [
+      {
+        "name": "The One Ink Rule",
+        "body": "Ink navy is the only brand color. Primary actions use it; nothing else does. A screen typically carries one or two primary buttons.",
+        "section": "colors"
+      },
+      {
+        "name": "The Color Is Evidence Rule",
+        "body": "Hue appears only to encode risk tier, state, rail or a link. Chrome, headings, icons and containers stay in the neutral family.",
+        "section": "colors"
+      },
+      {
+        "name": "The Mirror Rule",
+        "body": "Every token has a light and a `.dark` value. Dark state colors lighten (50-70% L) to stay text-safe on the near-black panel; never reuse light values in dark.",
+        "section": "colors"
+      },
+      {
+        "name": "The Machine Voice Rule",
+        "body": "Geist Mono is reserved for values a system emitted: IDs, hashes, amounts, timestamps, enum keys, paths. Prose, labels and headings are never mono.",
+        "section": "typography"
+      },
+      {
+        "name": "The Sentence Case Rule",
+        "body": "Status words, column headers, group headings and buttons are sentence case (\"Not reported\", \"Demo data\", \"Critical\"). Uppercase appears only when displaying a raw enum key, and then in mono.",
+        "section": "typography"
+      },
+      {
+        "name": "The Hairline First Rule",
+        "body": "A border separates; a shadow only confirms contact. No panel at rest uses more than `shadow-xs`, and no surface uses gradient, blur, glow or glass.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do keep ink navy for primary actions only and let every other color encode risk, state, rail or a link.",
+      "Do pair every status color with a word and a dot or icon, in sentence case.",
+      "Do set identifiers, hashes, amounts, timestamps and enum keys in Geist Mono with tabular numerals; keep all other text in Geist Sans.",
+      "Do group KPIs in one StatGrid with 1px hairline dividers and 26px tabular figures.",
+      "Do render unknown or missing values as explicit \"Not reported\" text in muted color, never as zero or healthy.",
+      "Do define every new color as an HSL variable in both `:root` and `.dark`, and verify text-safe contrast (4.5:1) in both.",
+      "Do keep panel radius at 6px, controls at 4px, and borders at 1px hairline."
+    ],
+    "donts": [
+      "Don't use gradients, backdrop blur, glows or glass surfaces anywhere.",
+      "Don't build KPI cards with colored icon tiles or give each metric its own floating card.",
+      "Don't use uppercase or letter-spaced labels above headings; group and column labels are 11px sentence case.",
+      "Don't add a second brand hue or tint headings, icons or containers with risk colors for decoration.",
+      "Don't raise resting panels above `shadow-xs`; `shadow-xl` belongs to dialogs only.",
+      "Don't convey risk or severity by color alone.",
+      "Don't use mono for prose, labels or headings."
+    ]
+  }
+}

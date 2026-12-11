@@ -7,19 +7,19 @@ export interface BadgeProps extends React.HTMLAttributes<HTMLDivElement> {
 
 function Badge({ className, variant = "default", ...props }: BadgeProps) {
   const variants = {
-    default: "border-transparent bg-primary text-primary-foreground shadow hover:bg-primary/80",
-    secondary: "border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80",
-    destructive: "border-transparent bg-destructive text-destructive-foreground shadow hover:bg-destructive/80",
-    outline: "border-border text-foreground",
-    success: "border-emerald-500/20 bg-emerald-500/10 text-emerald-400 font-medium",
-    warning: "border-amber-500/20 bg-amber-500/10 text-amber-400 font-medium",
-    cyan: "border-cyan-500/20 bg-cyan-500/10 text-cyan-400 font-medium",
+    default: "border-transparent bg-primary text-primary-foreground",
+    secondary: "border-border bg-muted text-muted-foreground",
+    destructive: "border-danger/25 bg-danger/[0.07] text-danger",
+    outline: "border-border bg-card text-foreground",
+    success: "border-success/25 bg-success/[0.07] text-success",
+    warning: "border-warning/25 bg-warning/[0.07] text-warning",
+    cyan: "border-info/25 bg-info/[0.07] text-info",
   };
 
   return (
     <div
       className={cn(
-        "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
+        "inline-flex h-5 items-center gap-1 rounded border px-1.5 text-2xs font-medium leading-none",
         variants[variant],
         className
       )}

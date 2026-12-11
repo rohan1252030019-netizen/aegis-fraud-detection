@@ -102,7 +102,7 @@ export default function AlertsPage() {
               className="rounded p-0.5 text-muted-foreground hover:text-foreground"
             >
               {copiedId === alert.entity_id ? (
-                <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+                <Check className="h-3 w-3 text-success" aria-hidden="true" />
               ) : (
                 <Copy className="h-3 w-3" aria-hidden="true" />
               )}
@@ -132,15 +132,15 @@ export default function AlertsPage() {
       header: "Status",
       className: "w-28",
       cell: (alert) => (
-        <span className="rounded border border-border/40 bg-muted/40 px-2 py-0.5 font-mono text-[10px] uppercase text-muted-foreground">
-          {alert.status || "not reported"}
+        <span className="whitespace-nowrap text-xs text-muted-foreground">
+          {alert.status ? alert.status.charAt(0) + alert.status.slice(1).toLowerCase().replace(/_/g, " ") : "not reported"}
         </span>
       ),
     },
     {
       key: "created",
       header: "Timestamp (local)",
-      className: "w-40 text-right",
+      className: "whitespace-nowrap text-right",
       headerClassName: "text-right",
       cell: (alert) => (
         <span className="font-mono text-xs text-muted-foreground">
@@ -156,7 +156,7 @@ export default function AlertsPage() {
         title="Security Alerts"
         description="Detections raised by the multi-layer pipeline. Severity is an alert classification; risk tier is the evidence-fusion index."
         badge={
-          <span className="rounded-full border border-border/50 bg-muted/50 px-2 py-0.5 font-mono text-xs text-muted-foreground">
+          <span className="inline-flex h-5 items-center rounded border border-border bg-muted px-1.5 text-2xs leading-none text-muted-foreground">
             {data?.total ?? 0} alerts returned
           </span>
         }
@@ -174,7 +174,7 @@ export default function AlertsPage() {
       </PageHeader>
 
       {isError && (
-        <div className="flex items-start justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/10 p-3.5 text-xs text-destructive">
+        <div className="flex items-start justify-between gap-3 rounded-md border border-destructive/25 bg-destructive/[0.06] p-3.5 text-xs text-foreground">
           <div className="flex items-start gap-2">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{error instanceof Error ? error.message : "Alerts could not be loaded."}</span>
@@ -228,7 +228,7 @@ export default function AlertsPage() {
         </span>
       </p>
 
-      <div className="overflow-hidden rounded-lg border border-border/70 bg-card/70">
+      <div className="overflow-hidden rounded-lg border border-border/70 bg-card">
         <DataTable
           columns={columns}
           rows={pageRows}
@@ -296,7 +296,7 @@ export default function AlertsPage() {
         {selectedAlert && (
           <div className="space-y-4 text-xs">
             <div>
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <p className="text-2xs font-semibold text-muted-foreground">
                 Alert event
               </p>
               <p className="mt-1 text-sm font-medium text-foreground">{selectedAlert.title}</p>
@@ -307,13 +307,13 @@ export default function AlertsPage() {
 
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-md border border-border/50 bg-muted/30 p-3">
-                <p className="text-[10px] uppercase text-muted-foreground">Severity</p>
+                <p className="text-2xs text-muted-foreground">Severity</p>
                 <div className="mt-1">
                   <SeverityBadge severity={selectedAlert.severity} />
                 </div>
               </div>
               <div className="rounded-md border border-border/50 bg-muted/30 p-3">
-                <p className="text-[10px] uppercase text-muted-foreground">Risk tier</p>
+                <p className="text-2xs text-muted-foreground">Risk tier</p>
                 <div className="mt-1">
                   <RiskBadge level={selectedAlert.risk_level} />
                 </div>

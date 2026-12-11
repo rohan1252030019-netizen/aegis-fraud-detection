@@ -46,7 +46,7 @@ export default function DashboardLayout({
   return (
     <div className="min-h-screen bg-background text-foreground flex">
       {/* Desktop Sidebar */}
-      <div className="hidden md:block w-64 shrink-0">
+      <div className="hidden w-60 shrink-0 md:block">
         <Sidebar />
       </div>
 
@@ -54,7 +54,7 @@ export default function DashboardLayout({
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 md:hidden flex">
           <div
-            className="fixed inset-0 bg-background/80 backdrop-blur-sm transition-opacity"
+            className="fixed inset-0 bg-[hsl(220_30%_8%/0.32)] dark:bg-black/60"
             onClick={() => setMobileMenuOpen(false)}
             aria-hidden="true"
           />
@@ -69,7 +69,7 @@ export default function DashboardLayout({
         <Navbar onOpenMobileMenu={() => setMobileMenuOpen(true)} />
         <ApiModeBanner />
         <RiskIndexDisclosure />
-        <main className="flex-1 p-6 lg:p-8 max-w-7xl w-full mx-auto">
+        <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 md:px-6 lg:px-8">
           {children}
         </main>
       </div>
