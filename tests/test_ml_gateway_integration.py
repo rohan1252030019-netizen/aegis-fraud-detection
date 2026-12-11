@@ -97,6 +97,7 @@ class _FakeMLClient(MLServiceClient):
         dataset: str,
         mode: str = "realtime",
         top_k: int = 5,
+        explain: bool = True,
     ) -> dict[str, Any]:
         self.calls.append(("transaction", dataset))
         if self.offline:
@@ -109,16 +110,21 @@ class _FakeMLClient(MLServiceClient):
             "threshold": 0.50,
             "flagged": True,
             "risk_band": "CRITICAL",
-            "top_reasons": [
-                {"feature": "amount", "value": record.get("amount", 100.0), "shap_impact": 0.42},
-                {"feature": "vel_1h", "value": 9, "shap_impact": 0.21},
-            ][:top_k],
+            "top_reasons": (
+                [
+                    {"feature": "amount", "value": record.get("amount", 100.0), "shap_impact": 0.42},
+                    {"feature": "vel_1h", "value": 9, "shap_impact": 0.21},
+                ][:top_k]
+                if explain
+                else []
+            ),
         }
 
     async def score_account_onboarding(
         self,
         record: dict[str, Any],
         top_k: int = 5,
+        explain: bool = True,
     ) -> dict[str, Any]:
         self.calls.append(("onboarding", "baf"))
         if self.offline:
@@ -131,9 +137,13 @@ class _FakeMLClient(MLServiceClient):
             "threshold": 0.40,
             "flagged": True,
             "risk_band": "HIGH",
-            "top_reasons": [
-                {"feature": "income", "value": record.get("income", 0.2), "shap_impact": 0.31},
-            ][:top_k],
+            "top_reasons": (
+                [
+                    {"feature": "income", "value": record.get("income", 0.2), "shap_impact": 0.31},
+                ][:top_k]
+                if explain
+                else []
+            ),
         }
 
     async def fetch_clusters(self, limit: int = 6) -> dict[str, Any]:
