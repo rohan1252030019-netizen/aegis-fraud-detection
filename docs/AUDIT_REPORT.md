@@ -114,3 +114,43 @@ All 12 routes were visited after logging in at `http://localhost:3000/login`:
 | `tests/test_ml_gateway_integration.py` | `3 failed` (`sqlite3.OperationalError: database is locked`) | Isolated `main_mod.init_db` & `AsyncSessionLocal` to `tmp_path` | `77392de` | `4 passed in 26.81s` -> **PASS** |
 | `.github/workflows/ci.yml` & `ml-pipeline-ci.yml` | `ruff` failed on style rules; `ci.yml` collected `src/` tests | Scoped `ci.yml` `ruff` to `E4,E7,E9,F`, ignored `src/` tests in `ci.yml`, added parity/batch tests to `ml-pipeline-ci.yml` | `9b49f49` | `ruff` -> **All checks passed!**; all suites green |
 | `README.md` Known Limitations | Legacy vs v2.1 docs not explicitly separated | Added `Known Limitations` section in `README.md` | — | Clear separation of legacy `docs/EVALUATION.md` vs v2.1 `MODEL_CARD.md` |
+
+---
+
+## Functional Audit (Phase 1 — User-Perspective & Clean-Checkout)
+
+Executed with `ENV=dev; .\scripts\dev.ps1` across both `http://localhost:3000` and `http://127.0.0.1:3000`, live FastAPI gateway (`:8000`), live ML service (`:8080`), Playwright headless Chromium (`1440x900` and `390x844`), and a clean git clone in `%TEMP%\aegis-fresh-clone` (without `models/`, `cache/`, `data/raw/`, `.env`).
+
+### Functional Journey & Check Summary
+
+| Journey / Check | Result | Evidence | Severity | Root Cause (File:Line) | Proposed Fix |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 1. Auth (login, wrong password, `/auth/me`, `/auth/refresh`, `/auth/logout`, protected redirect) | PASS | `POST /api/v1/auth/login` -> `200`; wrong password -> `401`; `/auth/me` unauth -> `401`; `/auth/refresh` -> `200`; `/auth/logout` revokes token (`/auth/me` -> `401`); UI redirects `/live-scoring` -> `/login?next=%2Flive-scoring` on both `localhost` and `127.0.0.1` | — | — | — |
+| 2. Live ML Scoring (replay + realtime + edge cases + 20-concurrent) | PASS | All 4 datasets (`baf`, `ieee_cis`, `paysim`, `ibm_aml`) returned `200` in replay (`feature_completeness=1.0`, 5 SHAP reasons) and realtime (`completeness=0.0` + warning for history-dependent datasets); 20 parallel `/score` calls -> `{200: 20}`; recent events persist after reload | — | — | — |
+| 3. Batch CSV Scoring (4 sample CSVs, wrong schema, empty, non-CSV, download) | PASS | All 4 `data/sample/*_sample.csv` scored 200 rows with metrics & drift; wrong-schema/empty/binary -> `422`; UI downloaded `baf_scored.csv` with 200 data rows | — | — | — |
+| 4. Batch CSV `column_mapping` query parameter on Gateway | **FAIL** | `POST /api/v1/ml/score-batch?dataset=paysim&column_mapping=...` returned `422` (`missing_columns: ['amount']`) while ML service `:8080/score-batch` accepts both `Form` and `Query` | **Major** | `apps/api/app/api/v1/ml_live.py:492` only declares `column_mapping: str \| None = Form(default=None)` and omits `Query(default=None, alias="column_mapping")` | Accept both `Form` and `Query(alias="column_mapping")` in `ml_live.py` matching `src/api/app.py:288-289`, add regression test |
+| 5. Alerts, Accounts, Transactions, Graph & Clusters | PASS | `GET /ml/alerts` (`485`), `GET /alerts` (`5`), `GET /accounts` (`5`), `GET /transactions` (`7`), `GET /graph/subgraph/ACC_1035` (`5 nodes, 4 edges`), `GET /ml/clusters` (`6 clusters`) all rendered in UI | — | — | — |
+| 6. Legacy CSV Ingestion (`GET /upload/sample` + `POST /upload`) | PASS | `GET /api/v1/upload/sample` -> `200` (1,216 bytes); `POST /api/v1/upload` -> `200` with `summary`, `metrics`, `data_quality`, `analysis` | — | — | — |
+| 7. Cases & Investigation | PARTIAL | `GET /cases` -> `200` (`total=0` when no `CRITICAL` account ingested); UI renders clean empty state without crashing | Minor | Cases are only auto-created on `CRITICAL` ingestion (`accounts_transactions.py:454`) | Documented behavior; keep safe empty state |
+| 8. Models Benchmark Parity & Warnings | PASS | `GET /ml/models` returns 15 rows matching `reports/model_comparison.csv` (15 rows); UI displays `5.16%` vs `1.46%` BAF fairness disparity and synthetic warnings | — | — | — |
+| 9. System Health & Audit Trail | PASS | `GET /system/pipeline-health` -> `200 HEALTHY`; `GET /audit/events` -> `200` (`36` events including `AUTH_LOGIN` by `investigator@aegis.local`) | — | — | — |
+| 10. Static Fake/Mock Code Scan | PASS | All `MOCK_*` / `DEMO_*` usages in `apps/web/src/` are gated by `isDemoMode()` (`NEXT_PUBLIC_DEMO_MODE === "true"`) | — | — | — |
+| 11. Responsive Layout (`390px` mobile) | **PARTIAL** | `/`, `/live-scoring`, `/batch-scoring`, `/alerts` have `horizontalOverflow=false`; `/models` has `horizontalOverflow=true` at `390px` | **Minor** | `apps/web/src/app/(dashboard)/models/page.tsx` container/child missing `min-w-0` or `overflow-x-hidden` | Fix `/models` mobile overflow in `models/page.tsx` |
+| 12. Clean-Checkout ML CI (`ml-pipeline-ci.yml`) | **FAIL** | In `%TEMP%\aegis-fresh-clone` with `.venv` (Python 3.12), `pytest tests/test_stage*.py ...` failed on `tests/test_stage_config.py::test_investigation_manager_uses_canonical_definition` (`ModuleNotFoundError: No module named 'pydantic_settings'`) | **Blocker** | `tests/test_stage_config.py` matches `tests/test_stage*.py` in `.github/workflows/ml-pipeline-ci.yml:31`, but `test_stage_config.py` tests `apps/api` (`pydantic_settings`), which is not installed in the ML CI job | Rename/move or scope `ml-pipeline-ci.yml` / `test_stage_config.py` so `ml-pipeline-ci.yml` runs `src/` tests cleanly without `apps/api` deps, while `ci.yml` continues running `test_stage_config.py` |
+
+### Phase 2 Before / After Verification
+
+| Item | Before | After | Commit |
+| :--- | :--- | :--- | :--- |
+| Clean-checkout ML CI (`ml-pipeline-ci.yml`) | `1 failed, 19 passed, 12 skipped` (`test_stage_config.py` missing `pydantic_settings`) | `14 passed, 12 skipped` (`EXIT=0` on clean checkout in `%TEMP%\aegis-fresh-clone`); `26 passed` in full local `.venv` | `8fc66ca` |
+| Gateway `/api/v1/ml/score-batch` `column_mapping` query param | `422` (`missing_columns: ['amount']` when sent via query param) | `200` (`row_count=20, flagged=20` on live stack + regression test in `tests/test_ml_gateway_integration.py`) | `9bd451d` |
+| `/models` mobile (`390px`) layout | `horizontalOverflow=true` | `horizontalOverflow=false` (`tsc --noEmit`, `eslint` 0 errors, `vitest` 36/36 passed) | `521ac50` |
+
+### Final Suite Verification (After All Edits)
+
+- `ruff check --select E4,E7,E9,F apps/api ml scripts tests`: **0 errors**
+- `ruff check --ignore S110 src tests/test_stage[0-5]_*.py tests/test_training_serving_parity.py tests/test_batch_scoring.py tests/test_data_download_and_verify.py`: **0 errors**
+- `.venv\Scripts\python.exe -m pytest` (`test_stage[0-5]_*.py`, `test_training_serving_parity.py`, `test_batch_scoring.py`, `test_data_download_and_verify.py`): **26 passed**
+- `python -m pytest` (`test_aegis_pipeline.py`, `test_ml_gateway_integration.py`, `test_auth_security.py`, `test_xrpl_connector.py`, `test_stage_config.py`): **29 passed**
+- `apps/web`: `npx tsc --noEmit` (**0 errors**), `npm run lint` (**0 errors**, 13 warnings), `npm test -- --run` (**36 passed**)
+
