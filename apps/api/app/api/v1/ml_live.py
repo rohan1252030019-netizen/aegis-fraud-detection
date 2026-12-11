@@ -19,7 +19,17 @@ from app.services.ml_client import (
     MLServiceValidationError,
     get_ml_client,
 )
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    UploadFile,
+    status,
+)
 from pydantic import BaseModel, Field
 from sqlalchemy import asc, desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -408,3 +418,140 @@ async def get_ml_clusters(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="ML service is offline; cannot load flagged account clusters.",
         ) from exc
+
+
+@router.get("/schema")
+async def get_batch_schema(
+    auth: CurrentAuth,
+    ml_client: Annotated[MLServiceClient, Depends(get_ml_client)],
+    dataset: Literal["baf", "ieee_cis", "paysim", "ibm_aml"] = Query(...),
+) -> dict[str, Any]:
+    """Proxy expected CSV schema for batch upload preview."""
+    require_org(auth)
+    try:
+        return await ml_client.fetch_schema(dataset=dataset)
+    except MLServiceValidationError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    except MLServiceUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="ML service is offline; cannot load dataset schema.",
+        ) from exc
+
+
+async def _persist_batch_flagged_events(
+    db: AsyncSession,
+    *,
+    org_id: str,
+    created_by: str | None,
+    dataset: str,
+    model_name: str,
+    model_version: str,
+    threshold: float,
+    flagged_rows: list[dict[str, Any]],
+) -> None:
+    try:
+        now = datetime.now(UTC)
+        for row in flagged_rows[:500]:
+            db.add(
+                MlScoredEvent(
+                    id=uuid.uuid4(),
+                    org_id=org_id,
+                    dataset=dataset,
+                    mode="batch",
+                    model_name=model_name,
+                    model_version=model_version,
+                    score=float(row.get("score", 0.0)),
+                    threshold=threshold,
+                    flagged=True,
+                    risk_band=str(row.get("risk_band", "HIGH")),
+                    latency_ms=0.0,
+                    top_reasons_json=list(row.get("top_reasons", [])),
+                    record_summary_json={
+                        "dataset": dataset,
+                        "mode": "batch",
+                        "row_index": row.get("row_index"),
+                    },
+                    created_by=created_by,
+                    created_at=now,
+                )
+            )
+        await db.commit()
+    except Exception:
+        logger.exception("Failed background persistence for batch flagged events org_id=%s", org_id)
+
+
+@router.post("/score-batch")
+async def score_batch_upload(
+    auth: CurrentAuth,
+    background_tasks: BackgroundTasks,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    ml_client: Annotated[MLServiceClient, Depends(get_ml_client)],
+    file: Annotated[UploadFile, File()],
+    dataset: Literal["baf", "ieee_cis", "paysim", "ibm_aml"] = Query(...),
+    column_mapping: str | None = Form(default=None),
+) -> dict[str, Any]:
+    """Proxy a CSV batch upload to the ML service and persist flagged rows in background."""
+    org_id = str(require_org(auth))
+    _enforce_score_rate_limit(org_id)
+
+    max_bytes = 50 * 1024 * 1024
+    chunks: list[bytes] = []
+    total_size = 0
+    while True:
+        chunk = await file.read(1024 * 1024)
+        if not chunk:
+            break
+        total_size += len(chunk)
+        if total_size > max_bytes:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail="CSV file exceeds maximum size limit (50 MB).",
+            )
+        chunks.append(chunk)
+
+    file_bytes = b"".join(chunks)
+    if not file_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Uploaded CSV file is empty.",
+        )
+
+    try:
+        result = await ml_client.score_batch(
+            file_bytes=file_bytes,
+            filename=file.filename or "batch.csv",
+            dataset=dataset,
+            column_mapping=column_mapping,
+        )
+    except MLServiceValidationError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    except MLServiceUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="ML scoring service is offline or unreachable.",
+        ) from exc
+
+    summary = result.get("summary", {})
+    flagged_rows = result.get("top_flagged_rows", [])
+    if flagged_rows:
+        background_tasks.add_task(
+            _persist_batch_flagged_events,
+            db,
+            org_id=org_id,
+            created_by=getattr(auth, "user_id", None) or getattr(auth, "email", None),
+            dataset=dataset,
+            model_name=str(summary.get("model_name", "unknown")),
+            model_version=str(summary.get("model_version", f"{dataset}:v2.1.0")),
+            threshold=float(summary.get("threshold", 0.5)),
+            flagged_rows=flagged_rows,
+        )
+
+    logger.info(
+        "Completed ML batch score org_id=%s dataset=%s rows=%s flagged=%s",
+        org_id,
+        dataset,
+        summary.get("row_count"),
+        summary.get("flagged_count"),
+    )
+    return result

@@ -178,6 +178,49 @@ class _FakeMLClient(MLServiceClient):
             ][:limit],
         }
 
+    async def fetch_schema(self, dataset: str) -> dict[str, Any]:
+        if self.offline:
+            raise MLServiceUnavailableError("offline")
+        return {"dataset": dataset, "required_columns": ["step", "amount"], "max_rows": 500000}
+
+    async def score_batch(
+        self,
+        *,
+        file_bytes: bytes,
+        filename: str,
+        dataset: str,
+        column_mapping: str | None = None,
+    ) -> dict[str, Any]:
+        if self.offline:
+            raise MLServiceUnavailableError("offline")
+        return {
+            "summary": {
+                "dataset": dataset,
+                "model_name": "lightgbm",
+                "model_version": f"{dataset}/lightgbm:v2.1.0",
+                "row_count": 2,
+                "flagged_count": 1,
+                "threshold": 0.05,
+                "mean_completeness": 1.0,
+                "null_rates": {},
+                "score_histogram": [],
+                "drift": {"status": "STABLE", "max_psi": 0.02, "top_drifted": []},
+                "metrics": None,
+                "warnings": [],
+            },
+            "top_flagged_rows": [
+                {
+                    "row_index": 1,
+                    "score": 0.99,
+                    "risk_band": "CRITICAL",
+                    "flagged": True,
+                    "feature_completeness": 1.0,
+                    "top_reasons": [{"feature": "full_drain_flag", "value": 1.0, "shap_impact": 5.0}],
+                }
+            ],
+            "scored_csv": "step,amount,score\n1,100,0.99\n",
+        }
+
 
 def test_ml_gateway_score_alerts_models_clusters(tmp_path: Path):
     engine, token, _ = _setup_test_app(tmp_path)
@@ -239,6 +282,19 @@ def test_ml_gateway_score_alerts_models_clusters(tmp_path: Path):
             r_clusters = client.get("/api/v1/ml/clusters?limit=2", headers=headers)
             assert r_clusters.status_code == 200
             assert r_clusters.json()["clusters"][0]["cluster_id"] == "ibm-cycle-1"
+
+            # 7. Batch schema & upload proxy
+            r_schema = client.get("/api/v1/ml/schema?dataset=paysim", headers=headers)
+            assert r_schema.status_code == 200
+            assert r_schema.json()["dataset"] == "paysim"
+
+            r_batch = client.post(
+                "/api/v1/ml/score-batch?dataset=paysim",
+                headers=headers,
+                files={"file": ("batch.csv", b"step,amount\n1,100\n", "text/csv")},
+            )
+            assert r_batch.status_code == 200
+            assert r_batch.json()["summary"]["flagged_count"] == 1
     finally:
         main_mod.app.dependency_overrides.clear()
         asyncio.run(engine.dispose())

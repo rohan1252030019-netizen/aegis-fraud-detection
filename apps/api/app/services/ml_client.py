@@ -18,6 +18,11 @@ class MLServiceUnavailableError(Exception):
 class MLServiceValidationError(Exception):
     """Raised when the ML inference service rejects the request payload or dataset."""
 
+    def __init__(self, detail: Any = "Invalid ML scoring request.", status_code: int = 422) -> None:
+        self.detail = detail
+        self.status_code = status_code
+        super().__init__(str(detail))
+
 
 class MLServiceClient:
     """Async HTTP client wrapping the standalone FastAPI ML service."""
@@ -61,21 +66,32 @@ class MLServiceClient:
         *,
         json: dict[str, Any] | None = None,
         params: dict[str, Any] | None = None,
+        files: dict[str, Any] | None = None,
+        data: dict[str, Any] | None = None,
+        timeout: float | None = None,
     ) -> dict[str, Any]:
         last_exc: Exception | None = None
         for attempt in range(self.max_retries + 1):
             try:
                 client = self._get_client()
-                response = await client.request(method, path, json=json, params=params)
-                if response.status_code in {400, 404, 422}:
-                    detail = "Invalid ML scoring request."
+                response = await client.request(
+                    method,
+                    path,
+                    json=json,
+                    params=params,
+                    files=files,
+                    data=data,
+                    timeout=timeout if timeout is not None else self.timeout_seconds,
+                )
+                if response.status_code in {400, 404, 413, 422}:
+                    detail: Any = "Invalid ML scoring request."
                     try:
                         body = response.json()
                         if isinstance(body, dict) and body.get("detail"):
-                            detail = str(body["detail"])
+                            detail = body["detail"]
                     except ValueError:
                         logger.debug("ML service validation response was not JSON.")
-                    raise MLServiceValidationError(detail)
+                    raise MLServiceValidationError(detail, status_code=response.status_code)
                 if response.status_code >= 500:
                     raise MLServiceUnavailableError(
                         f"ML service returned HTTP {response.status_code}"
@@ -168,6 +184,35 @@ class MLServiceClient:
             "GET",
             "/replay-samples",
             params={"dataset": dataset, "limit": limit},
+        )
+
+    async def fetch_schema(self, dataset: str) -> dict[str, Any]:
+        """Fetch expected CSV schema and sample row for a dataset."""
+        return await self._request("GET", "/schema", params={"dataset": dataset})
+
+    async def score_batch(
+        self,
+        *,
+        file_bytes: bytes,
+        filename: str,
+        dataset: str,
+        column_mapping: str | None = None,
+    ) -> dict[str, Any]:
+        """Forward a CSV batch upload to the ML inference service."""
+        logger.info(
+            "Dispatching ML batch score dataset=%s filename=%s size_bytes=%d",
+            dataset,
+            filename,
+            len(file_bytes),
+        )
+        form_data = {"column_mapping": column_mapping} if column_mapping else None
+        return await self._request(
+            "POST",
+            "/score-batch",
+            params={"dataset": dataset},
+            files={"file": (filename or "batch.csv", file_bytes, "text/csv")},
+            data=form_data,
+            timeout=120.0,
         )
 
     async def fetch_clusters(self, limit: int = 6) -> dict[str, Any]:

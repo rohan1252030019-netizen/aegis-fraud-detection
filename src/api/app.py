@@ -5,12 +5,14 @@ import os
 from contextlib import asynccontextmanager
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
 import pandas as pd
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
+from src.api.batch import get_dataset_schema, score_batch_csv
 from src.api.predict import ROOT, FraudPredictor, find_default_artifact
 from src.api.replay import ReplayFeatureStore
 
@@ -272,6 +274,42 @@ def create_inference_app(
         except (ValueError, FileNotFoundError) as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         return {"dataset": dataset, "samples": samples}
+
+    @app.get("/schema")
+    async def batch_schema(
+        dataset: str = Query(..., description="Dataset: baf | ieee_cis | paysim | ibm_aml"),
+    ) -> dict[str, Any]:
+        return get_dataset_schema(dataset)
+
+    @app.post("/score-batch")
+    async def score_batch(
+        file: Annotated[UploadFile, File()],
+        dataset: str = Query(..., description="Dataset: baf | ieee_cis | paysim | ibm_aml"),
+        column_mapping: str | None = Form(default=None),
+        column_mapping_q: str | None = Query(default=None, alias="column_mapping"),
+        response_format: str = Query(default="json", alias="format"),
+    ) -> Any:
+        predictors: dict[str, FraudPredictor] = state["predictors"]
+        if dataset not in predictors:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Dataset '{dataset}' is not loaded. Available: {sorted(predictors.keys())}",
+            )
+        mapping_raw = column_mapping or column_mapping_q
+        result = await score_batch_csv(
+            upload=file,
+            dataset=dataset,
+            predictor=predictors[dataset],
+            cache_root=state["cache_root"],
+            column_mapping_raw=mapping_raw,
+        )
+        if response_format == "csv":
+            return Response(
+                content=result["scored_csv"],
+                media_type="text/csv",
+                headers={"Content-Disposition": f'attachment; filename="{dataset}_scored.csv"'},
+            )
+        return result
 
     @app.get("/clusters")
     async def clusters(limit: int = Query(default=6, ge=1, le=20)) -> dict[str, Any]:
