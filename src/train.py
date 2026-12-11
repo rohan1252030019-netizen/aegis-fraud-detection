@@ -136,7 +136,11 @@ def _train_tabular_suite(
 
             val_prob = predict_calibrated(bundle, x_val)
             thresh, val_cost = select_threshold_by_cost(
-                y_val, val_prob, missed_fraud_cost=missed_cost, false_alert_cost=false_alert_cost
+                y_val,
+                val_prob,
+                missed_fraud_cost=missed_cost,
+                false_alert_cost=false_alert_cost,
+                min_threshold=float(cfg.get("cost", {}).get("min_threshold", 0.05)),
             )
             val_metrics = compute_classification_metrics(y_val, val_prob, threshold=thresh, precision_k=prec_k)
             test_prob = predict_calibrated(bundle, x_test)

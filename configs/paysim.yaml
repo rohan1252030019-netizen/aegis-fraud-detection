@@ -21,6 +21,9 @@ split:
 cost:
   missed_fraud: 15.0
   false_alert: 1.0
+  # Clamp cost-optimal threshold to [min_threshold, 0.99] so near-perfect
+  # separation at low prevalence (<0.2%) never degenerates to threshold 0.0.
+  min_threshold: 0.05
 
 models:
   - logistic_regression

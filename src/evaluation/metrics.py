@@ -74,12 +74,20 @@ def select_threshold_by_cost(
     y_prob: np.ndarray,
     missed_fraud_cost: float = 10.0,
     false_alert_cost: float = 1.0,
+    min_threshold: float = 0.05,
+    max_threshold: float = 0.99,
 ) -> tuple[float, float]:
     """Select probability threshold minimizing expected business cost on validation split."""
     y_true = np.asarray(y_true, dtype=np.int64)
     y_prob = np.asarray(y_prob, dtype=np.float64)
-    candidates = np.unique(np.quantile(y_prob, np.linspace(0.01, 0.999, 120)))
-    best_thresh = 0.5
+    quantiles = np.concatenate(
+        [np.linspace(0.01, 0.99, 100), np.linspace(0.99, 0.9999, 50)]
+    )
+    raw_candidates = np.concatenate(
+        [np.quantile(y_prob, quantiles), np.linspace(min_threshold, max_threshold, 50)]
+    )
+    candidates = np.unique(np.clip(raw_candidates, min_threshold, max_threshold))
+    best_thresh = max(min_threshold, 0.5)
     best_cost = float("inf")
     for thresh in candidates:
         preds = (y_prob >= thresh).astype(np.int64)
@@ -89,7 +97,7 @@ def select_threshold_by_cost(
         if cost < best_cost:
             best_cost = cost
             best_thresh = float(thresh)
-    return float(best_thresh), float(best_cost)
+    return float(max(min_threshold, min(max_threshold, best_thresh))), float(best_cost)
 
 
 def compute_classification_metrics(

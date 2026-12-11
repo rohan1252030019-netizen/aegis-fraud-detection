@@ -5,6 +5,7 @@ import pandas as pd
 
 from src.data_loaders.base import validate_dataframe
 from src.data_loaders.paysim import PAYSIM_SCHEMA
+from src.evaluation.metrics import select_threshold_by_cost
 from src.features.paysim_features import add_paysim_features
 
 
@@ -44,3 +45,15 @@ def test_paysim_realtime_excludes_post_tx_balances():
     assert "orig_balance_mismatch" in num_audit
     assert "dest_balance_mismatch" in num_audit
     assert feat_audit.loc[1, "dest_balance_mismatch"] == 950.0
+
+
+def test_cost_threshold_clamps_to_min_floor():
+    import numpy as np
+
+    y_true = np.array([0] * 1000 + [1] * 2)
+    y_prob = np.array([0.0] * 1000 + [0.99, 1.0])
+    thresh, cost = select_threshold_by_cost(
+        y_true, y_prob, missed_fraud_cost=15.0, false_alert_cost=1.0, min_threshold=0.05
+    )
+    assert thresh >= 0.05
+    assert cost == 0.0
