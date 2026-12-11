@@ -48,12 +48,13 @@ Or start each service manually in separate terminals:
 # Terminal 1 — Standalone ML Inference Service (port 8080)
 .\.venv\Scripts\python.exe -m uvicorn src.api.app:app --host 127.0.0.1 --port 8080
 
-# Terminal 2 — Gateway API (port 8000)
+# Terminal 2 — Gateway API (port 8000; set ENV=dev to seed local dev user)
 cd apps\api
+$env:ENV = "dev"
 python -m alembic upgrade head
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 
-# Terminal 3 — Web Console (port 3000)
+# Terminal 3 — Web Console (port 3000; open http://127.0.0.1:3000 or http://localhost:3000)
 cd apps\web
 npm run dev -- --port 3000
 ```
