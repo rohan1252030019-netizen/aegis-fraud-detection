@@ -121,6 +121,22 @@ $env:PW_PATH = "$env:TEMP\pw-capture\node_modules\playwright"
 node scripts/capture_screenshots.mjs
 ```
 
+### ML Alert & Cluster -> Case Investigation Workflow
+
+Flagged ML scoring events and cached mule clusters connect directly into the AEGIS Cases & Investigation workflow:
+
+1. **Score & Flag:** Score a transaction on `/live-scoring` (`POST /api/v1/ml/score`) or `/batch-scoring` (`POST /api/v1/ml/score-batch`), or inspect flagged alerts on `/alerts` (`GET /api/v1/ml/alerts`).
+2. **Create Case (Idempotent, Org-Scoped):** Click **Create case** (`POST /api/v1/ml/alerts/{event_id}/case`) or **Create case from cluster** on `/graph` (`POST /api/v1/ml/clusters/{cluster_id}/case`). Calling again returns the existing case (`created: false`). Optional env flag `ML_AUTO_CASE_RISK_BAND=CRITICAL` (default off) auto-creates a case on `CRITICAL` live scores.
+3. **Investigate, Assign & Note:** Open `/cases?case_id=...` to inspect the structured ML evidence (`score`, `threshold`, SHAP bars, `dataset`, `model_version`, replay/synthetic notices), update status/assignee, and append notes (`PATCH /api/v1/cases/{case_id}`).
+4. **Briefing & Claim Verification:** Click **Generate Briefing** (`POST /api/v1/cases/{case_id}/briefing`) to generate an Ollama or deterministic-fallback summary and verify every cited score, threshold, dataset, model version, SHAP feature, and entity against stored evidence. All actions are recorded in `/audit`.
+
+To verify the end-to-end Playwright Cases journey locally (`ENV=dev; .\scripts\dev.ps1` running):
+
+```powershell
+$env:PW_PATH = "$env:TEMP\pw-capture\node_modules\playwright"
+node scripts/verify_cases_journey.mjs
+```
+
 ### Known Limitations
 
 - **Public/Synthetic Training Data:** The v2.1 `src/` ML models (`baf`, `ieee_cis`, `paysim`, `ibm_aml`) are trained on public/synthetic benchmarks (not live customer or UPI/NEFT bank rails). Legacy evaluation numbers in `docs/EVALUATION.md` apply to the original `ml/` synthetic generator only and are separate from `REPORT.md` / `MODEL_CARD.md`.
@@ -241,6 +257,16 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 cd apps/web
 npm install
 npm run dev
+```
+
+### Backend & ML test suites (two-interpreter setup)
+
+```powershell
+# 1. ML Pipeline suite (.venv Python 3.12)
+.\.venv\Scripts\python.exe -m pytest tests/test_stage0_utils.py tests/test_stage1_baf.py tests/test_stage2_paysim.py tests/test_stage3_ieee_cis.py tests/test_stage4_ibm_aml.py tests/test_stage5_api.py tests/test_training_serving_parity.py tests/test_batch_scoring.py tests/test_data_download_and_verify.py -q
+
+# 2. Core AEGIS, Security, Ingestion & Gateway suite (system Python 3.13, matching CI)
+python -m pytest -q --tb=short --ignore=tests/test_postgresql_integration.py --ignore=tests/test_stage0_utils.py --ignore=tests/test_stage1_baf.py --ignore=tests/test_stage2_paysim.py --ignore=tests/test_stage3_ieee_cis.py --ignore=tests/test_stage4_ibm_aml.py --ignore=tests/test_stage5_api.py --ignore=tests/test_training_serving_parity.py --ignore=tests/test_batch_scoring.py --ignore=tests/test_data_download_and_verify.py
 ```
 
 ### Frontend checks (console)

@@ -154,3 +154,16 @@ Executed with `ENV=dev; .\scripts\dev.ps1` across both `http://localhost:3000` a
 - `python -m pytest` (`test_aegis_pipeline.py`, `test_ml_gateway_integration.py`, `test_auth_security.py`, `test_xrpl_connector.py`, `test_stage_config.py`): **29 passed**
 - `apps/web`: `npx tsc --noEmit` (**0 errors**), `npm run lint` (**0 errors**, 13 warnings), `npm test -- --run` (**36 passed**)
 
+---
+
+## Cases Integration (ML Alerts & Clusters -> Cases, Briefing & Claim Verification)
+
+### Before / After Summary
+
+| Item | Before | After | Commit |
+| :--- | :--- | :--- | :--- |
+| ML Alert / Cluster -> Case promotion | `GET /api/v1/cases` returned `0` unless a `CRITICAL` account was ingested via `/upload` | Added `0008_case_ml_evidence` migration, `POST /api/v1/ml/alerts/{event_id}/case`, `POST /api/v1/ml/clusters/{cluster_id}/case`, `ML_AUTO_CASE_RISK_BAND` (default off), `case_id` in `GET /api/v1/ml/alerts`, `PATCH /api/v1/cases/{case_id}`, `POST /api/v1/cases/{case_id}/briefing` + claim verifier | `850ac5f` |
+| Frontend Create Case & Case Investigation UI | No Create Case button on Alerts/Live Scoring/Graph; `/cases` had no ML evidence or briefing/verification panel | Added `CreateCaseAction` on Live Scoring, Alerts, and Graph clusters + `MlCaseEvidencePanel` on `/cases` (`?case_id=` deep-link, SHAP bars, synthetic/replay notices, status/assignee/notes, briefing & per-claim verification) | `e4dd1b8` |
+| Concurrent Create Case & Save Banner | 5x concurrent `POST /ml/alerts/{id}/case` hit `IntegrityError` (`500` on 4/5); save confirmation banner cleared on state update | Caught `IntegrityError` in `ml_case_service.py` (`begin_nested()` + re-query); decoupled save banner `useEffect` in `MlCaseEvidencePanel.tsx`; Playwright journey passed on `localhost` and `127.0.0.1` | `cc2d85e` |
+| Full `tests/` suite & PaySim mixed-batch check | 2 pre-existing test failures in full 328-test run (`test_no_z3_claims.py` scanned `.venv`, `test_frontend_demo_mode.py` checked stale `blockDemoExport`); PaySim `20/20` batch sample had 20/20 `isFraud=1` rows at top | Fixed `test_no_z3_claims.py` & `test_frontend_demo_mode.py` (`4d96b96`); full 200-row `paysim_sample.csv` scored `40/200` flagged (`160` in `0.0-0.1`, `40` in `0.9-1.0`, `threshold=0.05`, `precision=1.0`, `recall=1.0`, driven by `full_drain_flag`) | `4d96b96` |
+
