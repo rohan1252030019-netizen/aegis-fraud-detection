@@ -7,7 +7,14 @@ import { Button } from "@/components/ui/button";
 import { RiskBadge } from "@/components/ui/RiskBadge";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
-import { useMlAlerts, useMlModels, useMlReplaySamples, useScoreMlEvent } from "@/hooks/api";
+import {
+  useCreateCaseFromMlAlert,
+  useMlAlerts,
+  useMlModels,
+  useMlReplaySamples,
+  useScoreMlEvent,
+} from "@/hooks/api";
+import { CreateCaseAction } from "@/components/ml/CreateCaseAction";
 import type { MlDataset, MlScoreResponse } from "@/types/api";
 import {
   Activity,
@@ -141,6 +148,23 @@ export default function LiveScoringPage() {
   const alertsQuery = useMlAlerts({ flagged_only: false, limit: 8 });
   const replaySamplesQuery = useMlReplaySamples(selectedDataset, scoringMode === "replay");
   const scoreMutation = useScoreMlEvent();
+  const createCaseMutation = useCreateCaseFromMlAlert();
+  const [createdCaseMap, setCreatedCaseMap] = useState<Record<string, { case_id: string; case_number: string }>>({});
+  const [creatingCase, setCreatingCase] = useState(false);
+
+  async function handleCreateCase(eventId: string) {
+    if (creatingCase) return;
+    setCreatingCase(true);
+    try {
+      const res = await createCaseMutation.mutateAsync(eventId);
+      setCreatedCaseMap((prev) => ({
+        ...prev,
+        [eventId]: { case_id: res.case_id, case_number: res.case_number },
+      }));
+    } finally {
+      setCreatingCase(false);
+    }
+  }
 
   const effectiveTxId =
     selectedTxId || replaySamplesQuery.data?.samples?.[0]?.transaction_id || "0";
@@ -404,9 +428,20 @@ export default function LiveScoringPage() {
 
         {/* Right: Result + SHAP reasons */}
         <Card className="p-5 lg:col-span-5">
-          <div className="mb-4 flex items-center justify-between">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-zinc-100">Scoring Result &amp; Reasons</h2>
-            {lastResult && <RiskBadge level={lastResult.risk_band} />}
+            <div className="flex items-center gap-2">
+              {lastResult && (
+                <CreateCaseAction
+                  flagged={lastResult.flagged}
+                  caseId={createdCaseMap[lastResult.event_id]?.case_id ?? lastResult.case_id}
+                  caseNumber={createdCaseMap[lastResult.event_id]?.case_number ?? lastResult.case_number}
+                  pending={creatingCase}
+                  onCreate={() => void handleCreateCase(lastResult.event_id)}
+                />
+              )}
+              {lastResult && <RiskBadge level={lastResult.risk_band} />}
+            </div>
           </div>
 
           {!lastResult ? (

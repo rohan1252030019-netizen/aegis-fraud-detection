@@ -6,7 +6,8 @@ import { Card } from "@/components/ui/card";
 import { RiskBadge } from "@/components/ui/RiskBadge";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
-import { useMlClusters } from "@/hooks/api";
+import { useCreateCaseFromCluster, useMlClusters } from "@/hooks/api";
+import { CreateCaseAction } from "@/components/ml/CreateCaseAction";
 import type { MlClusterGroup, MlClusterNode } from "@/types/api";
 import { AlertTriangle, Share2 } from "lucide-react";
 
@@ -34,7 +35,22 @@ export function MuleClustersPanel() {
   const clusters = useMemo(() => data?.clusters ?? [], [data]);
   const [selectedClusterId, setSelectedClusterId] = useState<string | null>(null);
   const [selectedNode, setSelectedNode] = useState<MlClusterNode | null>(null);
+  const [creatingClusterId, setCreatingClusterId] = useState<string | null>(null);
+  const createClusterCaseMutation = useCreateCaseFromCluster();
   const svgRef = useRef<SVGSVGElement | null>(null);
+
+  async function handleCreateClusterCase(cluster: MlClusterGroup) {
+    if (creatingClusterId) return;
+    setCreatingClusterId(cluster.cluster_id);
+    try {
+      await createClusterCaseMutation.mutateAsync({
+        clusterId: cluster.cluster_id,
+        cluster,
+      });
+    } finally {
+      setCreatingClusterId(null);
+    }
+  }
 
   const activeCluster: MlClusterGroup | null = useMemo(() => {
     if (!clusters.length) return null;
@@ -176,6 +192,23 @@ export function MuleClustersPanel() {
           </div>
 
           <div className="space-y-3 lg:col-span-8">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-800 bg-zinc-900/40 px-3 py-2 text-xs">
+              <div>
+                <span className="font-mono font-medium text-zinc-100">{activeCluster.cluster_id}</span>
+                <span className="ml-2 text-zinc-400">
+                  {activeCluster.pattern_type} · {activeCluster.total_laundering_tx} laundering tx
+                </span>
+              </div>
+              <CreateCaseAction
+                flagged={true}
+                caseId={activeCluster.case_id}
+                caseNumber={activeCluster.case_number}
+                pending={creatingClusterId === activeCluster.cluster_id}
+                onCreate={() => void handleCreateClusterCase(activeCluster)}
+                label="Create case from cluster"
+              />
+            </div>
+
             <div className="rounded-lg border border-zinc-800 bg-zinc-950 p-2">
               <svg
                 ref={svgRef}

@@ -4,16 +4,8 @@ import React from "react";
 import { FolderKanban, Search } from "lucide-react";
 import { Card } from "@/components/ui/card";
 
-export interface CaseItem {
-  id: string;
-  case_number: string;
-  title: string;
-  description: string;
-  status: string;
-  priority: string;
-  final_decision: string | null;
-  created_at: string;
-}
+import type { CaseItem } from "@/types/api";
+export type { CaseItem };
 
 interface Props {
   cases: CaseItem[];

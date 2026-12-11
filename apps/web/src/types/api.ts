@@ -130,6 +130,31 @@ export interface TransactionItem {
 /* Cases & investigations                                             */
 /* ------------------------------------------------------------------ */
 
+export interface CaseNoteItem {
+  text: string;
+  author: string;
+  created_at: string;
+}
+
+export interface CaseBriefingClaim {
+  claim: string;
+  status: "VERIFIED" | "REJECTED" | string;
+  reason: string;
+}
+
+export interface CaseBriefingResult {
+  briefing: string;
+  provider: string;
+  generated_at: string;
+  verification: {
+    is_grounded: boolean;
+    overall_status: "VERIFIED" | "REJECTED" | string;
+    verified_count: number;
+    rejected_count: number;
+    claims: CaseBriefingClaim[];
+  };
+}
+
 export interface CaseItem {
   id: string;
   case_number: string;
@@ -138,7 +163,16 @@ export interface CaseItem {
   status: string;
   priority: string;
   final_decision: string | null;
+  source?: string;
+  severity?: string | null;
+  assigned_to?: string | null;
+  ml_scored_event_id?: string | null;
+  cluster_id?: string | null;
+  evidence_json?: Record<string, any> | null;
+  notes_json?: CaseNoteItem[];
+  briefing_json?: CaseBriefingResult | null;
   created_at: string | null;
+  updated_at?: string | null;
 }
 
 export interface PipelineStage {
@@ -380,6 +414,8 @@ export interface MlScoreResponse {
   mode: string;
   latency_ms: number;
   created_at: string;
+  case_id?: string | null;
+  case_number?: string | null;
 }
 
 export interface MlReplaySample {
@@ -458,6 +494,8 @@ export interface MlScoredAlertItem {
   top_reasons: MlTopReason[];
   record_summary: Record<string, unknown>;
   created_at: string | null;
+  case_id?: string | null;
+  case_number?: string | null;
 }
 
 export interface MlAlertsResponse {
@@ -515,6 +553,8 @@ export interface MlClusterGroup {
   total_laundering_tx: number;
   nodes: MlClusterNode[];
   edges: MlClusterEdge[];
+  case_id?: string | null;
+  case_number?: string | null;
 }
 
 export interface MlClustersResponse {

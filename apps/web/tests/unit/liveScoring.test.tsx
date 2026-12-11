@@ -71,6 +71,10 @@ vi.mock("@/hooks/api", () => ({
       ],
     },
   }),
+  useCreateCaseFromMlAlert: () => ({
+    mutateAsync: vi.fn(),
+    isPending: false,
+  }),
   useScoreMlEvent: () => ({
     mutate: mutateMock,
     isPending: false,

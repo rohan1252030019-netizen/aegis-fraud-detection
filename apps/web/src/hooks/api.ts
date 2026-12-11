@@ -28,7 +28,9 @@ import type {
   TransactionItem,
   IntelligenceV2Status,
   CaseItem,
+  CaseBriefingResult,
   InvestigationJob,
+  MlClusterGroup,
 } from "@/types/api";
 
 /**
@@ -361,6 +363,78 @@ export function useScoreMlEvent() {
     }) => (await api.post<MlScoreResponse>("/ml/score", payload)).data,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["ml-alerts", orgId] });
+    },
+  });
+}
+
+export interface CreateCaseResponse {
+  case_id: string;
+  case_number: string;
+  created: boolean;
+  status: string;
+  severity: string | null;
+  source: string;
+}
+
+export function useCreateCaseFromMlAlert() {
+  const { orgId } = useAuth();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (eventId: string) =>
+      (await api.post<CreateCaseResponse>(`/ml/alerts/${eventId}/case`)).data,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["ml-alerts", orgId] });
+      void queryClient.invalidateQueries({ queryKey: ["cases", orgId] });
+    },
+  });
+}
+
+export function useCreateCaseFromCluster() {
+  const { orgId } = useAuth();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: { clusterId: string; cluster?: MlClusterGroup }) =>
+      (
+        await api.post<CreateCaseResponse>(
+          `/ml/clusters/${encodeURIComponent(payload.clusterId)}/case`,
+          payload.cluster ?? null,
+        )
+      ).data,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["ml-clusters", orgId] });
+      void queryClient.invalidateQueries({ queryKey: ["cases", orgId] });
+    },
+  });
+}
+
+export function useUpdateCase() {
+  const { orgId } = useAuth();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: {
+      caseId: string;
+      status?: string;
+      priority?: string;
+      assigned_to?: string;
+      note?: string;
+    }) => {
+      const { caseId, ...body } = payload;
+      return (await api.patch<CaseItem>(`/cases/${caseId}`, body)).data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["cases", orgId] });
+    },
+  });
+}
+
+export function useGenerateCaseBriefing() {
+  const { orgId } = useAuth();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (caseId: string) =>
+      (await api.post<CaseBriefingResult>(`/cases/${caseId}/briefing`, {})).data,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["cases", orgId] });
     },
   });
 }

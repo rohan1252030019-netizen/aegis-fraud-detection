@@ -12,6 +12,7 @@ import {
   type StageState,
 } from "@/components/cases/InvestigationStageTrace";
 import { EvidenceFusionPanel } from "@/components/cases/EvidenceFusionPanel";
+import { MlCaseEvidencePanel } from "@/components/cases/MlCaseEvidencePanel";
 import { DossierExportDialog } from "@/components/cases/DossierExportDialog";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/card";
@@ -130,10 +131,17 @@ export default function CasesPage() {
         setJobHistory(jobsRes.value.data.items);
       }
       if (res.status === "fulfilled" && res.value.data?.items && res.value.data.items.length > 0) {
-        setCases(res.value.data.items);
-        const first = res.value.data.items[0];
-        setSelectedCase(first);
-        setTargetAccountId((prev) => prev || extractAccountIdFromCase(first) || "");
+        const items: CaseItem[] = res.value.data.items;
+        setCases(items);
+        const requestedId =
+          typeof window !== "undefined"
+            ? new URLSearchParams(window.location.search).get("case_id")
+            : null;
+        const initial =
+          (requestedId && items.find((c) => c.id === requestedId || c.case_number === requestedId)) ||
+          items[0];
+        setSelectedCase(initial);
+        setTargetAccountId((prev) => prev || extractAccountIdFromCase(initial) || "");
       } else if (isDemoMode()) {
         setCases(MOCK_CASES as any);
         setSelectedCase(MOCK_CASES[0] as any);
@@ -716,15 +724,22 @@ export default function CasesPage() {
                 </div>
               </Card>
             </div>
+          ) : selectedCase ? (
+            <MlCaseEvidencePanel
+              caseItem={selectedCase}
+              onCaseUpdated={(updated) => {
+                setSelectedCase(updated);
+                setCases((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
+              }}
+            />
           ) : (
             <Card className="p-12 text-center">
               <FolderKanban className="mx-auto h-12 w-12 text-muted-foreground/50" aria-hidden="true" />
               <h3 className="mt-4 text-base font-semibold text-foreground">
-                {loading ? "Loading cases…" : "Investigation ready"}
+                {loading ? "Loading cases…" : "No cases yet"}
               </h3>
-              <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground">
-                Select a case and run the multi-layer pipeline: temporal analysis, behavioural
-                profiling, graph correlation, evidence fusion, SHAP attribution and the local brief.
+              <p className="mx-auto mt-1 max-w-md text-xs text-muted-foreground">
+                Score a transaction on Live ML Scoring or Batch CSV Scoring, then click Create case on a flagged alert or mule cluster — or ingest a CRITICAL account via Data Import.
               </p>
             </Card>
           )}

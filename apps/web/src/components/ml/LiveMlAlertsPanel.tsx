@@ -7,7 +7,8 @@ import { Input } from "@/components/ui/input";
 import { RiskBadge } from "@/components/ui/RiskBadge";
 import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
-import { useMlAlerts } from "@/hooks/api";
+import { useCreateCaseFromMlAlert, useMlAlerts } from "@/hooks/api";
+import { CreateCaseAction } from "@/components/ml/CreateCaseAction";
 import type { MlScoredAlertItem } from "@/types/api";
 import { Activity, ChevronLeft, ChevronRight, Filter, ShieldAlert } from "lucide-react";
 
@@ -36,7 +37,23 @@ export function LiveMlAlertsPanel() {
   const [sortDir, setSortDir] = useState<"desc" | "asc">("desc");
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<MlScoredAlertItem | null>(null);
+  const [creatingId, setCreatingId] = useState<string | null>(null);
+  const [caseError, setCaseError] = useState("");
+  const createCaseMutation = useCreateCaseFromMlAlert();
   const limit = 10;
+
+  async function handleCreateCase(eventId: string) {
+    if (creatingId) return;
+    setCaseError("");
+    setCreatingId(eventId);
+    try {
+      await createCaseMutation.mutateAsync(eventId);
+    } catch (err) {
+      setCaseError(err instanceof Error ? err.message : "Failed to create case.");
+    } finally {
+      setCreatingId(null);
+    }
+  }
 
   const { data, isLoading, isError } = useMlAlerts({
     dataset: dataset || undefined,
@@ -189,6 +206,7 @@ export function LiveMlAlertsPanel() {
                   <th className="py-2 pr-4">Score</th>
                   <th className="py-2 pr-4">Band</th>
                   <th className="py-2 pr-4">Top Reason</th>
+                  <th className="py-2 pr-4">Case</th>
                   <th className="py-2 text-right">Details</th>
                 </tr>
               </thead>
@@ -208,6 +226,15 @@ export function LiveMlAlertsPanel() {
                     </td>
                     <td className="py-2.5 pr-4 font-mono text-zinc-400">
                       {item.top_reasons?.[0]?.feature ?? "—"}
+                    </td>
+                    <td className="py-2.5 pr-4">
+                      <CreateCaseAction
+                        flagged={item.flagged}
+                        caseId={item.case_id}
+                        caseNumber={item.case_number}
+                        pending={creatingId === item.id}
+                        onCreate={() => void handleCreateCase(item.id)}
+                      />
                     </td>
                     <td className="py-2.5 text-right">
                       <Button
