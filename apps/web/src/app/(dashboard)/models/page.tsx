@@ -154,7 +154,7 @@ export default function ModelIntelligencePage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6 overflow-x-hidden">
       <PageHeader
         title="Model Intelligence &amp; Lifecycle"
         description="Artifact-hash-verified registry, calibration posture and drift. A model is never labelled deployed just because a manifest exists."
