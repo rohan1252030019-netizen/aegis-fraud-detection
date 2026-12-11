@@ -92,6 +92,8 @@ export default function DataImportPage() {
   const [showDetailsModal, setShowDetailsModal] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [stageText, setStageText] = useState<string | null>(null);
+  const [warnings, setWarnings] = useState<string[]>([]);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [resultMetrics, setResultMetrics] = useState<PipelineExecutionMetrics | null>(null);
@@ -130,6 +132,8 @@ export default function DataImportPage() {
     setShowDetailsModal(false);
     setError(null);
     setStatus(null);
+    setStageText(null);
+    setWarnings([]);
     setResultMetrics(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
@@ -358,6 +362,98 @@ export default function DataImportPage() {
     schemaRef.current?.scrollIntoView({ behavior: "smooth" });
   };
 
+  function applyIngestionSuccess(data: any, fallbackName: string) {
+    const summaryText =
+      data?.summary ||
+      `Successfully processed "${data?.filename || fallbackName}". Ingestion and multi-layer analysis executed.`;
+    setStatus(
+      isDemoMode()
+        ? `DEMO MODE (synthetic, nothing was ingested): ${summaryText}`
+        : summaryText
+    );
+    if (data?.metrics) {
+      setResultMetrics(data.metrics);
+    }
+    if (data?.data_quality) {
+      setValidationSummary({
+        records_processed:
+          data.data_quality.records_received ??
+          data.metrics?.transactions_processed ??
+          0,
+        records_valid:
+          data.data_quality.records_valid ??
+          data.metrics?.transactions_processed ??
+          0,
+        records_rejected: data.data_quality.records_rejected ?? 0,
+        quality_score: data.data_quality.quality_score ?? null,
+        quality_grade: data.data_quality.quality_grade || "EXCELLENT",
+        rejection_reason_counts: data.rejection_reason_counts || {},
+        sample_errors: data.sample_errors || [],
+      });
+    }
+    setWarnings(Array.isArray(data?.warnings) ? data.warnings : []);
+    setFile(null);
+    setValidationResult(null);
+  }
+
+  async function pollIngestionJob(jobId: string, fallbackName: string) {
+    // The backend reports real stage/progress. This client wait is only a
+    // safety net; it never fabricates completion.
+    const deadline = Date.now() + 60 * 60 * 1000;
+    while (Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      const res = await api.get(`/upload/jobs/${encodeURIComponent(jobId)}`, {
+        timeout: 30000,
+      });
+      const job = res.data || {};
+      if (typeof job.progress === "number") {
+        setProgress(job.progress);
+      }
+      if (job.stage_label) {
+        setStageText(job.stage_label);
+      }
+      if (job.status === "COMPLETED") {
+        setProgress(100);
+        if (job.recovered && !job.metrics) {
+          // The DB row is the durable record; live counters only exist in the
+          // API process that ran the job. Say so instead of inventing metrics.
+          setStatus(
+            `Ingestion job ${job.job_id} completed, but detailed metrics are unavailable because the API restarted. The records are persisted; check Transactions and Accounts.`
+          );
+          setWarnings([]);
+          setFile(null);
+          setValidationResult(null);
+          return;
+        }
+        applyIngestionSuccess({ ...job, status: "success" }, fallbackName);
+        return;
+      }
+      if (job.status === "FAILED") {
+        const detail = job.detail;
+        if (detail?.validation) {
+          setValidationResult(detail.validation);
+        }
+        if (detail && detail.records_processed !== undefined) {
+          setValidationSummary({
+            records_processed: detail.records_processed || 0,
+            records_valid: detail.records_valid || 0,
+            records_rejected: detail.records_rejected || 0,
+            quality_score: detail.quality_score || 0.0,
+            quality_grade: detail.quality_grade || "POOR",
+            rejection_reason_counts: detail.rejection_reason_counts || {},
+            sample_errors: detail.sample_errors || [],
+          });
+        }
+        throw new Error(
+          job.error || detail?.message || "Background ingestion failed."
+        );
+      }
+    }
+    throw new Error(
+      "Background ingestion exceeded the 60-minute client wait. It may still be running; reload the page to check its status."
+    );
+  }
+
   async function handleUpload(e: React.FormEvent) {
     e.preventDefault();
     if (!file || fileSizeError || (validationResult && !validationResult.valid)) {
@@ -365,19 +461,21 @@ export default function DataImportPage() {
     }
 
     setUploading(true);
-    setProgress(15);
+    setProgress(10);
+    setStageText("Uploading dataset...");
     setStatus(null);
     setError(null);
+    setWarnings([]);
     setResultMetrics(null);
 
     const formData = new FormData();
     formData.append("file", file);
 
-    try {
-      const progressTimer = setInterval(() => {
-        setProgress((prev) => (prev < 90 ? prev + 15 : prev));
-      }, 350);
+    const progressTimer = setInterval(() => {
+      setProgress((prev) => (prev < 90 ? prev + 10 : prev));
+    }, 400);
 
+    try {
       let res: any;
       try {
         res = await api.post("/upload", formData, {
@@ -397,6 +495,7 @@ export default function DataImportPage() {
         // imply that the uploaded file was actually ingested or scored.
         const demoRows = validationResult?.row_count ?? 4;
         res = {
+          status: 200,
           data: {
             status: "success",
             filename: file.name,
@@ -422,32 +521,19 @@ export default function DataImportPage() {
         };
       }
 
-      clearInterval(progressTimer);
-      setProgress(100);
-      const summaryText =
-        res.data?.summary ||
-        `Successfully processed "${file.name}". Ingestion and multi-layer analysis executed.`;
-      setStatus(
-        isDemoMode()
-          ? `DEMO MODE (synthetic, nothing was ingested): ${summaryText}`
-          : summaryText
-      );
-      if (res.data?.metrics) {
-        setResultMetrics(res.data.metrics);
+      if (res.status === 202 && res.data?.job_id) {
+        // The backend now reports real progress; stop the optimistic client
+        // animation so it can never overstate the job's actual state.
+        clearInterval(progressTimer);
+        setProgress(Math.max(10, Number(res.data.progress) || 0));
+        setStageText(
+          res.data.message || "Queued for background ingestion..."
+        );
+        await pollIngestionJob(res.data.job_id, file.name);
+      } else {
+        setProgress(100);
+        applyIngestionSuccess(res.data, file.name);
       }
-      if (res.data?.data_quality) {
-        setValidationSummary({
-          records_processed: res.data.data_quality.records_received || res.data.metrics?.transactions_processed || 0,
-          records_valid: res.data.data_quality.records_valid || res.data.metrics?.transactions_processed || 0,
-          records_rejected: res.data.data_quality.records_rejected || 0,
-          quality_score: res.data.data_quality.quality_score ?? null,
-          quality_grade: res.data.data_quality.quality_grade || "EXCELLENT",
-          rejection_reason_counts: res.data.rejection_reason_counts || {},
-          sample_errors: res.data.sample_errors || [],
-        });
-      }
-      setFile(null);
-      setValidationResult(null);
     } catch (err: any) {
       if (err.response?.data?.detail) {
         const detail = err.response.data.detail;
@@ -474,7 +560,9 @@ export default function DataImportPage() {
         setError(getErrorMessage(err));
       }
     } finally {
+      clearInterval(progressTimer);
       setUploading(false);
+      setStageText(null);
     }
   }
 
@@ -513,6 +601,22 @@ export default function DataImportPage() {
           >
             Dismiss
           </Button>
+        </div>
+      )}
+
+      {warnings.length > 0 && (
+        <div className="rounded-md border border-warning/30 bg-warning/[0.06] p-4 text-xs text-foreground">
+          <div className="flex items-start gap-2.5">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
+            <div className="space-y-1">
+              <p className="font-semibold text-warning">Ingestion warnings</p>
+              <ul className="list-disc space-y-1 pl-4 text-muted-foreground">
+                {warnings.map((warning) => (
+                  <li key={warning}>{warning}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
         </div>
       )}
 
@@ -620,7 +724,7 @@ export default function DataImportPage() {
                   DATASET VALIDATION
                 </h3>
                 <p className="text-sm font-semibold text-foreground">
-                  Records processed: {validationSummary.records_processed.toLocaleString()} â€¢{" "}
+                  Records processed: {validationSummary.records_processed.toLocaleString()} •{" "}
                   {validationSummary.records_valid.toLocaleString()} Valid (
                   {(
                     (validationSummary.records_valid /
@@ -703,7 +807,7 @@ export default function DataImportPage() {
                     .map(([reason, count]) => (
                       <li key={reason} className="flex items-center justify-between">
                         <span className="flex items-center gap-2">
-                          <span className="text-danger">â€¢</span>
+                          <span className="text-danger">•</span>
                           <span>{reason.replace(/_/g, " ")}</span>
                         </span>
                         <span className="font-semibold text-danger">
@@ -762,7 +866,7 @@ export default function DataImportPage() {
               </div>
               <div>
                 <span className="text-[11px] font-mono font-semibold tracking-wide text-danger">
-                  {fileSizeError ? "REJECTED â€” FILE TOO LARGE" : "DATASET REJECTED"}
+                  {fileSizeError ? "REJECTED — FILE TOO LARGE" : "DATASET REJECTED"}
                 </span>
                 <h3 className="text-sm font-semibold text-foreground">
                   {fileSizeError
@@ -944,15 +1048,15 @@ export default function DataImportPage() {
                         </p>
                       ) : fileSizeError ? (
                         <p className="text-xs text-danger font-mono font-semibold mt-1">
-                          {fileSizeError.size_mb} MB â€¢ REJECTED â€” FILE TOO LARGE (Max: 250 MB)
+                          {fileSizeError.size_mb} MB • REJECTED — FILE TOO LARGE (Max: 250 MB)
                         </p>
                       ) : validationResult && !validationResult.valid ? (
                         <p className="text-xs text-danger font-mono font-semibold mt-1">
-                          {(file.size / (1024 * 1024)).toFixed(2)} MB â€¢ REJECTED â€” SCHEMA VALIDATION FAILED
+                          {(file.size / (1024 * 1024)).toFixed(2)} MB • REJECTED — SCHEMA VALIDATION FAILED
                         </p>
                       ) : isReadyForIngestion ? (
                         <p className="text-xs text-success font-mono font-semibold mt-1">
-                          {(file.size / (1024 * 1024)).toFixed(2)} MB â€¢ Ready for Ingestion ({validationResult?.detected_format})
+                          {(file.size / (1024 * 1024)).toFixed(2)} MB • Ready for Ingestion ({validationResult?.detected_format})
                         </p>
                       ) : (
                         <p className="text-xs text-muted-foreground font-mono mt-0.5">
@@ -978,7 +1082,7 @@ export default function DataImportPage() {
               {uploading && (
                 <div className="space-y-1.5 pt-2">
                   <div className="flex justify-between text-xs font-mono text-muted-foreground">
-                    <span>Executing AEGIS Detection Pipeline...</span>
+                    <span>{stageText || "Executing AEGIS Detection Pipeline..."}</span>
                     <span>{progress}%</span>
                   </div>
                   <div className="w-full bg-muted rounded-full h-1.5 overflow-hidden">
@@ -1001,7 +1105,7 @@ export default function DataImportPage() {
                   {uploading
                     ? "Running AEGIS Detection Pipeline..."
                     : isFileRejected
-                    ? "Upload Disabled â€” Dataset Validation Failed"
+                    ? "Upload Disabled — Dataset Validation Failed"
                     : validating
                     ? "Validating Schema..."
                     : "Run AEGIS Detection Pipeline"}
