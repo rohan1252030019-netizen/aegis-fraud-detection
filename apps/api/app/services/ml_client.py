@@ -96,15 +96,17 @@ class MLServiceClient:
         dataset: str,
         mode: str = "realtime",
         top_k: int = 5,
+        explain: bool = True,
     ) -> dict[str, Any]:
         """Score a transaction or event against the specified dataset model."""
         if not isinstance(record, dict) or not record:
             raise MLServiceValidationError("record must be a non-empty JSON object.")
         logger.info(
-            "Dispatching ML score request dataset=%s mode=%s feature_count=%d",
+            "Dispatching ML score request dataset=%s mode=%s feature_count=%d explain=%s",
             dataset,
             mode,
             len(record),
+            explain,
         )
         return await self._request(
             "POST",
@@ -114,6 +116,7 @@ class MLServiceClient:
                 "dataset": dataset,
                 "mode": mode,
                 "top_k": top_k,
+                "explain": explain,
             },
         )
 
@@ -121,6 +124,7 @@ class MLServiceClient:
         self,
         record: dict[str, Any],
         top_k: int = 5,
+        explain: bool = True,
     ) -> dict[str, Any]:
         """Score an account onboarding application using the BAF model."""
         return await self.score_transaction(
@@ -128,6 +132,7 @@ class MLServiceClient:
             dataset="baf",
             mode="realtime",
             top_k=top_k,
+            explain=explain,
         )
 
     async def fetch_clusters(self, limit: int = 6) -> dict[str, Any]:

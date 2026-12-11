@@ -87,17 +87,26 @@ def plot_calibration_curve(
     plt.close(fig)
 
 
+def build_tree_explainer(estimator: Any) -> Any | None:
+    """Construct a reusable SHAP TreeExplainer once at model load time."""
+    try:
+        return shap.TreeExplainer(estimator)
+    except (RuntimeError, TypeError, ValueError):
+        return None
+
+
 def top_reasons_for_row(
     estimator: Any,
     row_df: pd.DataFrame,
     feature_names: list[str],
     top_k: int = 5,
+    explainer: Any | None = None,
 ) -> list[dict[str, Any]]:
     """Return per-prediction top positive/negative feature attributions."""
     x_mat = row_df[feature_names].to_numpy(dtype=np.float32, copy=False)
     try:
-        explainer = shap.TreeExplainer(estimator)
-        sv = explainer.shap_values(x_mat)
+        exp = explainer if explainer is not None else shap.TreeExplainer(estimator)
+        sv = exp.shap_values(x_mat)
         if isinstance(sv, list):
             vec = np.asarray(sv[-1][0], dtype=np.float64)
         elif getattr(sv, "ndim", 2) == 3:

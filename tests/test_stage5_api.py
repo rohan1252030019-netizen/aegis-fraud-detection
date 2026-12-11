@@ -76,6 +76,13 @@ def test_calibrated_ensemble_and_api_smoke(tmp_path: Path):
         assert s_ds.status_code == 200
         assert s_ds.json()["dataset"] == "synthetic"
 
+        s_no_exp = client.post(
+            "/score",
+            json={"record": {"amt": 250.0, "vel": 12.0, "cat": "A"}, "dataset": "synthetic", "explain": False},
+        )
+        assert s_no_exp.status_code == 200
+        assert s_no_exp.json()["top_reasons"] == []
+
         s_bad = client.post(
             "/score",
             json={"record": {"amt": 250.0}, "dataset": "nonexistent_dataset"},

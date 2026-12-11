@@ -8,7 +8,7 @@ import joblib
 import numpy as np
 import pandas as pd
 
-from src.evaluation.explainability import top_reasons_for_row
+from src.evaluation.explainability import build_tree_explainer, top_reasons_for_row
 from src.features.baf_features import add_baf_features
 from src.features.ibm_aml_features import add_ibm_aml_tabular_features
 from src.features.ieee_cis_features import add_ieee_cis_point_in_time_features
@@ -40,6 +40,7 @@ class FraudPredictor:
         self.bundle: dict[str, Any] = payload["bundle"]
         self.threshold: float = float(payload.get("threshold", 0.5))
         self.feature_names: list[str] = list(payload.get("feature_names", []))
+        self._explainer = build_tree_explainer(self.bundle["model"])
 
     def _prepare_row(self, record: dict[str, Any]) -> pd.DataFrame:
         df = pd.DataFrame([record])
@@ -66,14 +67,19 @@ class FraudPredictor:
                 df[col] = "__MISSING__"
         return self.preprocessor.transform(df)
 
-    def score(self, record: dict[str, Any], top_k: int = 5) -> dict[str, Any]:
+    def score(self, record: dict[str, Any], top_k: int = 5, explain: bool = True) -> dict[str, Any]:
         x_row = self._prepare_row(record)
         prob = float(np.clip(predict_calibrated(self.bundle, x_row)[0], 0.0, 1.0))
-        reasons = top_reasons_for_row(
-            self.bundle["model"],
-            x_row,
-            self.feature_names or list(x_row.columns),
-            top_k=top_k,
+        reasons = (
+            top_reasons_for_row(
+                self.bundle["model"],
+                x_row,
+                self.feature_names or list(x_row.columns),
+                top_k=top_k,
+                explainer=self._explainer,
+            )
+            if explain
+            else []
         )
         return {
             "dataset": self.dataset,

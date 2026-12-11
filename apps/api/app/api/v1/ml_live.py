@@ -76,6 +76,7 @@ class MlScoreRequest(BaseModel):
     dataset: Literal["baf", "ieee_cis", "paysim", "ibm_aml"]
     mode: Literal["realtime", "post_hoc_audit"] = "realtime"
     top_k: int = Field(default=5, ge=1, le=20)
+    explain: bool = Field(default=True)
     record: dict[str, Any] = Field(..., min_length=1, max_length=500)
 
 
@@ -117,6 +118,7 @@ async def score_live_event(
             result = await ml_client.score_account_onboarding(
                 record=payload.record,
                 top_k=payload.top_k,
+                explain=payload.explain,
             )
         else:
             result = await ml_client.score_transaction(
@@ -124,6 +126,7 @@ async def score_live_event(
                 dataset=payload.dataset,
                 mode=payload.mode,
                 top_k=payload.top_k,
+                explain=payload.explain,
             )
     except MLServiceValidationError as exc:
         raise HTTPException(

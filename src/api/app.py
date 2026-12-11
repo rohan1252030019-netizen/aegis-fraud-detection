@@ -29,6 +29,10 @@ class ScoreRequest(BaseModel):
     )
     mode: str = Field(default="realtime", description="Scoring mode (PaySim defaults to realtime).")
     top_k: int = Field(default=5, ge=1, le=20)
+    explain: bool = Field(
+        default=True,
+        description="Set false to skip SHAP attribution and return score only.",
+    )
 
 
 class ReasonItem(BaseModel):
@@ -213,7 +217,7 @@ def create_inference_app(
                 detail=f"Dataset '{target_ds}' is not loaded. Available: {sorted(predictors.keys())}",
             )
         pred = predictors[target_ds]
-        result = pred.score(req.record, top_k=req.top_k)
+        result = pred.score(req.record, top_k=req.top_k, explain=req.explain)
         result["model_version"] = f"{pred.dataset}/{pred.model_name}:v2.1.0"
         return result
 
