@@ -100,22 +100,10 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      ml-service:
-    build:
-      context: .
-      dockerfile: Dockerfile.inference
-    container_name: aegis_ml_service
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:8080:8080"
-    volumes:
-      - ./models:/app/models:ro
-      - ./cache:/app/cache:ro
-    networks:
-      - aegis_network
-
-  migrate:
+      migrate:
         condition: service_completed_successfully
+      ml-service:
+        condition: service_started
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8000/health/ready"]
       interval: 20s
@@ -151,21 +139,7 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      ml-service:
-    build:
-      context: .
-      dockerfile: Dockerfile.inference
-    container_name: aegis_ml_service
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:8080:8080"
-    volumes:
-      - ./models:/app/models:ro
-      - ./cache:/app/cache:ro
-    networks:
-      - aegis_network
-
-  migrate:
+      migrate:
         condition: service_completed_successfully
     healthcheck:
       test: ["CMD-SHELL", "celery -A app.worker.celery_app inspect ping -d celery@$$(hostname) --timeout=5 | grep -q pong"]
@@ -194,21 +168,7 @@ services:
     depends_on:
       redis:
         condition: service_healthy
-      ml-service:
-    build:
-      context: .
-      dockerfile: Dockerfile.inference
-    container_name: aegis_ml_service
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:8080:8080"
-    volumes:
-      - ./models:/app/models:ro
-      - ./cache:/app/cache:ro
-    networks:
-      - aegis_network
-
-  migrate:
+      migrate:
         condition: service_completed_successfully
     healthcheck:
       test:
