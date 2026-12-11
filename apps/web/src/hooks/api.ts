@@ -13,6 +13,8 @@ import type {
   DriftSummary,
   GraphSubgraph,
   MlAlertsResponse,
+  MlBatchSchemaResponse,
+  MlBatchScoreResponse,
   MlClustersResponse,
   MlDataset,
   MlModelsResponse,
@@ -299,6 +301,48 @@ export function useMlReplaySamples(dataset: MlDataset, enabled = true) {
         })
       ).data,
     enabled,
+  });
+}
+
+export function useMlSchema(dataset: MlDataset, enabled = true) {
+  const { orgId } = useAuth();
+  return useQuery({
+    queryKey: ["ml-schema", orgId, dataset],
+    queryFn: async () =>
+      (
+        await api.get<MlBatchSchemaResponse>("/ml/schema", {
+          params: { dataset },
+        })
+      ).data,
+    enabled,
+  });
+}
+
+export function useScoreBatchCsv() {
+  const { orgId } = useAuth();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: {
+      dataset: MlDataset;
+      file: File;
+      columnMapping?: Record<string, string>;
+    }) => {
+      const form = new FormData();
+      form.append("file", payload.file);
+      if (payload.columnMapping && Object.keys(payload.columnMapping).length > 0) {
+        form.append("column_mapping", JSON.stringify(payload.columnMapping));
+      }
+      return (
+        await api.post<MlBatchScoreResponse>("/ml/score-batch", form, {
+          params: { dataset: payload.dataset },
+          headers: { "Content-Type": "multipart/form-data" },
+          timeout: 120_000,
+        })
+      ).data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["ml-alerts", orgId] });
+    },
   });
 }
 

@@ -394,6 +394,56 @@ export interface MlReplaySamplesResponse {
   samples: MlReplaySample[];
 }
 
+export interface MlBatchSchemaResponse {
+  dataset: MlDataset;
+  required_columns: string[];
+  numeric_required: string[];
+  label_columns: string[];
+  time_column: string;
+  entity_column: string | null;
+  max_file_bytes: number;
+  max_rows: number;
+  sample_row: Record<string, unknown>;
+}
+
+export interface MlBatchScoreResponse {
+  summary: {
+    dataset: MlDataset;
+    model_name: string;
+    model_version: string;
+    row_count: number;
+    flagged_count: number;
+    threshold: number;
+    mean_completeness: number;
+    null_rates: Record<string, number>;
+    score_histogram: Array<{ bin: string; count: number }>;
+    drift: {
+      status: string;
+      max_psi: number;
+      top_drifted: Array<{ feature: string; psi: number; ks_stat: number; severity: string }>;
+    };
+    metrics: {
+      label_column: string;
+      prevalence: number;
+      pr_auc: number;
+      roc_auc: number;
+      recall_at_1pct_fpr: number;
+      precision_at_threshold: number;
+      recall_at_threshold: number;
+    } | null;
+    warnings: string[];
+  };
+  top_flagged_rows: Array<{
+    row_index: number;
+    score: number;
+    risk_band: string;
+    flagged: boolean;
+    feature_completeness: number;
+    top_reasons: MlTopReason[];
+  }>;
+  scored_csv: string;
+}
+
 export interface MlScoredAlertItem {
   id: string;
   dataset: MlDataset | string;

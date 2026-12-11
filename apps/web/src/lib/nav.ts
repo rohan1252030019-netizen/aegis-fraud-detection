@@ -70,6 +70,15 @@ export const NAV_ITEMS: NavItem[] = [
     badge: "Live",
   },
   {
+    path: "/batch-scoring",
+    title: "Batch CSV Scoring",
+    label: "Batch CSV Scoring",
+    description: "Upload CSV batches with schema validation, drift check & scored CSV export",
+    icon: Upload,
+    group: "Overview",
+    badge: "Batch",
+  },
+  {
     path: "/cases",
     title: "Cases & Investigation Dossier",
     label: "Cases & Investigation",
