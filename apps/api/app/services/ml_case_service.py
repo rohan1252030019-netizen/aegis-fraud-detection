@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -114,8 +115,19 @@ async def create_case_from_ml_event(
         evidence_json=evidence,
         notes_json=[],
     )
-    db.add(case)
-    await db.flush()
+    try:
+        async with db.begin_nested():
+            db.add(case)
+            await db.flush()
+    except IntegrityError:
+        existing_after = (
+            await db.execute(
+                select(Case).where(Case.org_id == org_id, Case.ml_scored_event_id == event.id)
+            )
+        ).scalar_one_or_none()
+        if existing_after is not None:
+            return existing_after, False
+        raise
 
     await append_event(
         db,
@@ -209,8 +221,19 @@ async def create_case_from_cluster(
         evidence_json=evidence,
         notes_json=[],
     )
-    db.add(case)
-    await db.flush()
+    try:
+        async with db.begin_nested():
+            db.add(case)
+            await db.flush()
+    except IntegrityError:
+        existing_after = (
+            await db.execute(
+                select(Case).where(Case.org_id == org_id, Case.cluster_id == cluster_id)
+            )
+        ).scalar_one_or_none()
+        if existing_after is not None:
+            return existing_after, False
+        raise
 
     await append_event(
         db,

@@ -29,14 +29,17 @@ export function MlCaseEvidencePanel({ caseItem, onCaseUpdated }: MlCaseEvidenceP
   const [actionError, setActionError] = useState("");
   const [actionMsg, setActionMsg] = useState("");
 
-  // Sync local inputs when selected case changes
+  // Sync form fields when the selected case changes
   React.useEffect(() => {
     setStatusVal(caseItem.status || "OPEN");
     setAssigneeVal(caseItem.assigned_to || "");
+  }, [caseItem.id, caseItem.status, caseItem.assigned_to]);
+
+  React.useEffect(() => {
     setNoteText("");
     setActionError("");
     setActionMsg("");
-  }, [caseItem.id, caseItem.status, caseItem.assigned_to]);
+  }, [caseItem.id]);
 
   async function handleSaveMeta(e: React.FormEvent) {
     e.preventDefault();
