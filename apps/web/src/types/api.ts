@@ -493,6 +493,7 @@ export interface MlScoredAlertItem {
   latency_ms: number;
   top_reasons: MlTopReason[];
   record_summary: Record<string, unknown>;
+  created_by?: string | null;
   created_at: string | null;
   case_id?: string | null;
   case_number?: string | null;

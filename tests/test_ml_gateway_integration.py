@@ -12,6 +12,7 @@ from typing import Any
 
 import httpx
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,10 +22,11 @@ sys.path.insert(0, str(ROOT / "apps" / "api"))
 import app.main as main_mod  # noqa: E402
 from app.api.v1 import ml_live as ml_live_mod  # noqa: E402
 from app.core.config import settings  # noqa: E402
-from app.core.security import create_access_token, get_password_hash  # noqa: E402
+from app.core.security import create_access_token, decode_token, get_password_hash  # noqa: E402
 from app.db.base import Base  # noqa: E402
 from app.db.database import build_async_engine, get_db  # noqa: E402
 from app.models.enums import UserRole  # noqa: E402
+from app.models.ml_scored_event import MlScoredEvent  # noqa: E402
 from app.models.user import Organization, User  # noqa: E402
 from app.services.ml_client import (  # noqa: E402
     MLServiceClient,
@@ -363,6 +365,63 @@ def _find_free_port() -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.bind(("127.0.0.1", 0))
         return int(s.getsockname()[1])
+
+
+def test_ml_gateway_persists_created_by_for_all_scoring_modes(tmp_path: Path):
+    """Realtime, replay, and batch scoring must attribute the event to the caller."""
+    engine, token, org_id = _setup_test_app(tmp_path)
+    fake_client = _FakeMLClient()
+    main_mod.app.dependency_overrides[get_ml_client] = lambda: fake_client
+    ml_live_mod.reset_rate_limiter()
+    headers = {"Authorization": f"Bearer {token}"}
+    caller_id = str(decode_token(token)["sub"])
+    session_maker = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+
+    async def _persisted_events():
+        async with session_maker() as db:
+            return (
+                await db.execute(
+                    select(MlScoredEvent).where(MlScoredEvent.org_id == org_id)
+                )
+            ).scalars().all()
+
+    try:
+        with TestClient(main_mod.app) as client:
+            r_realtime = client.post(
+                "/api/v1/ml/score",
+                headers=headers,
+                json={"dataset": "paysim", "mode": "realtime", "record": {"amount": 25000.0}},
+            )
+            assert r_realtime.status_code == 200
+
+            r_replay = client.post(
+                "/api/v1/ml/score",
+                headers=headers,
+                json={"dataset": "paysim", "mode": "replay", "transaction_id": "tx-replay-1"},
+            )
+            assert r_replay.status_code == 200
+
+            r_batch = client.post(
+                "/api/v1/ml/score-batch?dataset=paysim",
+                headers=headers,
+                files={"file": ("batch.csv", b"step,amount\n1,100\n", "text/csv")},
+            )
+            assert r_batch.status_code == 200
+
+            alerts = client.get(
+                "/api/v1/ml/alerts?flagged_only=false", headers=headers
+            )
+            assert alerts.status_code == 200
+            items = alerts.json()["items"]
+            assert {item["mode"] for item in items} == {"realtime", "replay", "batch"}
+            assert {item["created_by"] for item in items} == {caller_id}
+
+        persisted = asyncio.run(_persisted_events())
+        assert {ev.mode for ev in persisted} == {"realtime", "replay", "batch"}
+        assert {ev.created_by for ev in persisted} == {caller_id}
+    finally:
+        main_mod.app.dependency_overrides.clear()
+        asyncio.run(engine.dispose())
 
 
 def test_ml_gateway_real_src_api_integration(tmp_path: Path):

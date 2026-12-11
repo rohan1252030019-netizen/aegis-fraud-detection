@@ -219,7 +219,7 @@ async def score_live_event(
         latency_ms=latency_ms,
         top_reasons_json=top_reasons,
         record_summary_json=_sanitize_record_summary(payload.record, payload.dataset, payload.mode),
-        created_by=getattr(auth, "user_id", None) or getattr(auth, "email", None),
+        created_by=str(auth.user.id),
         created_at=now,
     )
     auto_band = (settings.ML_AUTO_CASE_RISK_BAND or "").strip().upper()
@@ -232,8 +232,8 @@ async def score_live_event(
             db,
             org_id=require_org(auth),
             event=event,
-            actor_id=str(getattr(auth, "user_id", "") or auth.user.id),
-            actor_email=getattr(auth, "email", None) or auth.user.email,
+            actor_id=str(auth.user.id),
+            actor_email=auth.user.email,
             auto_created=True,
         )
         await db.commit()
@@ -439,6 +439,7 @@ async def list_ml_alerts(
                 "latency_ms": ev.latency_ms,
                 "top_reasons": ev.top_reasons_json,
                 "record_summary": ev.record_summary_json,
+                "created_by": ev.created_by,
                 "created_at": ev.created_at.isoformat() if ev.created_at else None,
                 "case_id": str(case_map[ev.id].id) if ev.id in case_map else None,
                 "case_number": case_map[ev.id].case_number if ev.id in case_map else None,
@@ -728,7 +729,7 @@ async def score_batch_upload(
             _persist_batch_flagged_events,
             db,
             org_id=org_id,
-            created_by=getattr(auth, "user_id", None) or getattr(auth, "email", None),
+            created_by=str(auth.user.id),
             dataset=dataset,
             model_name=str(summary.get("model_name", "unknown")),
             model_version=str(summary.get("model_version", f"{dataset}:v2.1.0")),
