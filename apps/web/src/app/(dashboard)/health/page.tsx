@@ -27,7 +27,7 @@ function DetailValue({ value }: { value: unknown }) {
     return <span>{value ? "Yes" : "No"}</span>;
   }
   if (Array.isArray(value)) {
-    return value.length ? <span className="font-mono">{value.map(String).join(", ")}</span> : <span className="text-muted-foreground">none</span>;
+    return value.length ? <span className="break-words font-mono">{value.map(String).join(", ")}</span> : <span className="text-muted-foreground">none</span>;
   }
   if (typeof value === "object") {
     const entries = Object.entries(value as Record<string, unknown>);
@@ -45,7 +45,7 @@ function KeyValueRows({ entries }: { entries: [string, unknown][] }) {
           <dt className="text-muted-foreground">{humanize(key)}</dt>
           <dd className="min-w-0 text-right text-foreground">
             {value !== null && typeof value === "object" && !Array.isArray(value) ? (
-              <span className="font-mono text-2xs text-muted-foreground">
+              <span className="break-words font-mono text-2xs text-muted-foreground">
                 {Object.entries(value as Record<string, unknown>)
                   .map(([k, v]) => `${k}=${typeof v === "object" ? "…" : String(v)}`)
                   .join(" · ") || "not reported"}
@@ -164,7 +164,7 @@ export default function SystemHealthPage() {
                       {details.length === 0
                         ? "No further detail reported."
                         : details.map(([key, value]) => (
-                            <span key={key} className="mr-4 inline-block">
+                            <span key={key} className="mr-4 inline-block max-w-full break-words">
                               {humanize(key)}:{" "}
                               <span className="text-foreground">
                                 {typeof value === "object" ? "reported" : typeof value === "boolean" ? (value ? "yes" : "no") : String(value)}
