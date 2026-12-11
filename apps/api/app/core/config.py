@@ -98,6 +98,7 @@ class Settings(BaseSettings):
     ML_SERVICE_URL: str = "http://127.0.0.1:8080"
     ML_SERVICE_TIMEOUT_SECONDS: float = 10.0
     ML_SCORE_RATE_LIMIT_PER_MINUTE: int = 60
+    ML_AUTO_CASE_RISK_BAND: str | None = None  # e.g. "CRITICAL" to auto-create cases; None = off
 
     SECRET_KEY: str = DEFAULT_SECRET_KEY
     ALGORITHM: str = "HS256"

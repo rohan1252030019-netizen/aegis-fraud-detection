@@ -10,9 +10,15 @@ from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
 from app.core.config import REPO_ROOT, settings
-from app.core.dependencies import CurrentAuth, require_org
+from app.core.dependencies import CurrentAuth, WriteAuth, require_org
 from app.db.database import get_db
+from app.models.audit import Case
 from app.models.ml_scored_event import MlScoredEvent
+from app.services.ml_case_service import (
+    create_case_from_cluster,
+    create_case_from_ml_event,
+    derive_cluster_id,
+)
 from app.services.ml_client import (
     MLServiceClient,
     MLServiceUnavailableError,
@@ -22,11 +28,13 @@ from app.services.ml_client import (
 from fastapi import (
     APIRouter,
     BackgroundTasks,
+    Body,
     Depends,
     File,
     Form,
     HTTPException,
     Query,
+    Request,
     UploadFile,
     status,
 )
@@ -114,6 +122,8 @@ class MlScoreResponse(BaseModel):
     mode: str
     latency_ms: float
     created_at: str
+    case_id: str | None = None
+    case_number: str | None = None
 
 
 async def _persist_scored_event(db: AsyncSession, event: MlScoredEvent) -> None:
@@ -212,7 +222,25 @@ async def score_live_event(
         created_by=getattr(auth, "user_id", None) or getattr(auth, "email", None),
         created_at=now,
     )
-    background_tasks.add_task(_persist_scored_event, db, event)
+    auto_band = (settings.ML_AUTO_CASE_RISK_BAND or "").strip().upper()
+    created_case_id: str | None = None
+    created_case_number: str | None = None
+    if auto_band and flagged and risk_band.upper() == auto_band:
+        db.add(event)
+        await db.flush()
+        case_obj, _ = await create_case_from_ml_event(
+            db,
+            org_id=require_org(auth),
+            event=event,
+            actor_id=str(getattr(auth, "user_id", "") or auth.user.id),
+            actor_email=getattr(auth, "email", None) or auth.user.email,
+            auto_created=True,
+        )
+        await db.commit()
+        created_case_id = str(case_obj.id)
+        created_case_number = case_obj.case_number
+    else:
+        background_tasks.add_task(_persist_scored_event, db, event)
 
     logger.info(
         "Scored live ML event id=%s org_id=%s dataset=%s band=%s flagged=%s latency_ms=%.2f",
@@ -239,6 +267,8 @@ async def score_live_event(
         mode=payload.mode,
         latency_ms=latency_ms,
         created_at=now.isoformat(),
+        case_id=created_case_id,
+        case_number=created_case_number,
     )
 
 
@@ -378,6 +408,22 @@ async def list_ml_alerts(
     )
     events = (await db.execute(rows_stmt)).scalars().all()
 
+    org_uuid = require_org(auth)
+    case_map: dict[uuid.UUID, Case] = {}
+    if events:
+        event_ids = [ev.id for ev in events]
+        linked_cases = (
+            await db.execute(
+                select(Case).where(
+                    Case.org_id == org_uuid,
+                    Case.ml_scored_event_id.in_(event_ids),
+                )
+            )
+        ).scalars().all()
+        for c in linked_cases:
+            if c.ml_scored_event_id is not None:
+                case_map[c.ml_scored_event_id] = c
+
     return {
         "items": [
             {
@@ -394,6 +440,8 @@ async def list_ml_alerts(
                 "top_reasons": ev.top_reasons_json,
                 "record_summary": ev.record_summary_json,
                 "created_at": ev.created_at.isoformat() if ev.created_at else None,
+                "case_id": str(case_map[ev.id].id) if ev.id in case_map else None,
+                "case_number": case_map[ev.id].case_number if ev.id in case_map else None,
             }
             for ev in events
         ],
@@ -403,21 +451,161 @@ async def list_ml_alerts(
     }
 
 
+@router.post("/alerts/{event_id}/case")
+async def create_case_from_alert(
+    event_id: str,
+    request: Request,
+    auth: WriteAuth,
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Promote a flagged ML scored event to an investigation Case (idempotent, org-scoped)."""
+    try:
+        ev_uuid = uuid.UUID(event_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Scored event not found.") from exc
+
+    org_uuid = require_org(auth)
+    org_id = str(org_uuid)
+    event = (
+        await db.execute(
+            select(MlScoredEvent).where(MlScoredEvent.id == ev_uuid, MlScoredEvent.org_id == org_id)
+        )
+    ).scalar_one_or_none()
+    if event is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Scored event not found.")
+
+    try:
+        case, created = await create_case_from_ml_event(
+            db,
+            org_id=org_uuid,
+            event=event,
+            actor_id=str(auth.user.id),
+            actor_email=auth.user.email,
+            correlation_id=getattr(request.state, "correlation_id", None),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+
+    await db.commit()
+    return {
+        "case_id": str(case.id),
+        "case_number": case.case_number,
+        "created": created,
+        "status": case.status,
+        "severity": case.severity,
+        "source": case.source,
+        "event_id": str(event.id),
+    }
+
+
 @router.get("/clusters")
 async def get_ml_clusters(
     auth: CurrentAuth,
     ml_client: Annotated[MLServiceClient, Depends(get_ml_client)],
+    db: Annotated[AsyncSession, Depends(get_db)],
     limit: int = Query(default=6, ge=1, le=20),
 ) -> dict[str, Any]:
-    """Fetch flagged mule/fraud account clusters from the ML service."""
-    require_org(auth)
+    """Fetch flagged mule/fraud account clusters from the ML service, annotated with linked case_id."""
+    org_uuid = require_org(auth)
     try:
-        return await ml_client.fetch_clusters(limit=limit)
+        data = await ml_client.fetch_clusters(limit=limit)
     except MLServiceUnavailableError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="ML service is offline; cannot load flagged account clusters.",
         ) from exc
+
+    clusters = list(data.get("clusters") or [])
+    cluster_ids: list[str] = []
+    for cl in clusters:
+        cid = derive_cluster_id(cl)
+        cl["cluster_id"] = cid
+        cluster_ids.append(cid)
+
+    case_map: dict[str, Case] = {}
+    if cluster_ids:
+        linked = (
+            await db.execute(
+                select(Case).where(Case.org_id == org_uuid, Case.cluster_id.in_(cluster_ids))
+            )
+        ).scalars().all()
+        for c in linked:
+            if c.cluster_id:
+                case_map[c.cluster_id] = c
+
+    for cl in clusters:
+        c = case_map.get(cl["cluster_id"])
+        cl["case_id"] = str(c.id) if c else None
+        cl["case_number"] = c.case_number if c else None
+
+    data["clusters"] = clusters
+    return data
+
+
+@router.post("/clusters/{cluster_id}/case")
+async def create_case_from_ml_cluster(
+    cluster_id: str,
+    request: Request,
+    auth: WriteAuth,
+    ml_client: Annotated[MLServiceClient, Depends(get_ml_client)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    payload: dict[str, Any] | None = Body(default=None),
+) -> dict[str, Any]:
+    """Create (or return existing) Case for a flagged mule cluster (idempotent, org-scoped)."""
+    org_uuid = require_org(auth)
+    existing = (
+        await db.execute(select(Case).where(Case.org_id == org_uuid, Case.cluster_id == cluster_id))
+    ).scalar_one_or_none()
+    if existing is not None:
+        return {
+            "case_id": str(existing.id),
+            "case_number": existing.case_number,
+            "created": False,
+            "status": existing.status,
+            "severity": existing.severity,
+            "source": existing.source,
+            "cluster_id": cluster_id,
+        }
+
+    cluster_obj: dict[str, Any] | None = None
+    if payload and payload.get("nodes"):
+        cluster_obj = dict(payload)
+        cluster_obj["cluster_id"] = cluster_id
+    else:
+        try:
+            data = await ml_client.fetch_clusters(limit=20)
+            for cl in data.get("clusters") or []:
+                if derive_cluster_id(cl) == cluster_id:
+                    cluster_obj = cl
+                    break
+        except MLServiceUnavailableError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="ML service is offline and no cluster payload was provided.",
+            ) from exc
+
+    if cluster_obj is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Cluster {cluster_id} not found.")
+
+    case, created = await create_case_from_cluster(
+        db,
+        org_id=org_uuid,
+        cluster_id=cluster_id,
+        cluster_payload=cluster_obj,
+        actor_id=str(auth.user.id),
+        actor_email=auth.user.email,
+        correlation_id=getattr(request.state, "correlation_id", None),
+    )
+    await db.commit()
+    return {
+        "case_id": str(case.id),
+        "case_number": case.case_number,
+        "created": created,
+        "status": case.status,
+        "severity": case.severity,
+        "source": case.source,
+        "cluster_id": cluster_id,
+    }
 
 
 @router.get("/schema")

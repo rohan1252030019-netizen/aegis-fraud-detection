@@ -4,8 +4,9 @@ from __future__ import annotations
 import asyncio
 import re
 import uuid
+from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
+from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query, Request
 import pandas as pd
 from pydantic import BaseModel
 from sqlalchemy import func, select
@@ -29,6 +30,7 @@ from app.services.investigation_store import (
     persist_investigation,
     to_timeline_entry,
 )
+from app.services.ml_case_service import generate_and_verify_ml_case_briefing
 from app.services.pipeline_orchestrator import pipeline_orchestrator
 from app.services.transaction_loader import load_account_subgraph_transactions
 from ml.behavioral.detector import BEHAVIORAL_FEATURES
@@ -52,6 +54,39 @@ class FeedbackPayload(BaseModel):
 
 class WhatIfPayload(BaseModel):
     ablations: list[str]  # e.g., ["TEMPORAL", "BEHAVIORAL", "GRAPH", "THREAT_MEMORY"]
+
+
+class CaseUpdatePayload(BaseModel):
+    status: str | None = None
+    priority: str | None = None
+    assigned_to: str | None = None
+    note: str | None = None
+
+
+class BriefingPayload(BaseModel):
+    custom_briefing_text: str | None = None
+
+
+def _case_to_dict(c: Case) -> dict:
+    return {
+        "id": str(c.id),
+        "case_number": c.case_number,
+        "title": c.title,
+        "description": c.description,
+        "status": c.status,
+        "priority": c.priority,
+        "final_decision": c.final_decision,
+        "source": getattr(c, "source", "ingestion") or "ingestion",
+        "severity": getattr(c, "severity", None),
+        "assigned_to": getattr(c, "assigned_to", None),
+        "ml_scored_event_id": str(c.ml_scored_event_id) if getattr(c, "ml_scored_event_id", None) else None,
+        "cluster_id": getattr(c, "cluster_id", None),
+        "evidence_json": getattr(c, "evidence_json", None),
+        "notes_json": list(getattr(c, "notes_json", None) or []),
+        "briefing_json": getattr(c, "briefing_json", None),
+        "created_at": c.created_at.isoformat() if c.created_at else None,
+        "updated_at": c.updated_at.isoformat() if getattr(c, "updated_at", None) else None,
+    }
 
 
 async def _load_case_for_org(db: AsyncSession, case_id: str, org_id) -> Case:
@@ -167,19 +202,7 @@ async def list_cases(
     items = (await db.execute(q.order_by(Case.created_at.desc()).offset((page - 1) * page_size).limit(page_size))).scalars().all()
 
     return {
-        "items": [
-            {
-                "id": str(c.id),
-                "case_number": c.case_number,
-                "title": c.title,
-                "description": c.description,
-                "status": c.status,
-                "priority": c.priority,
-                "final_decision": c.final_decision,
-                "created_at": c.created_at.isoformat() if c.created_at else None,
-            }
-            for c in items
-        ],
+        "items": [_case_to_dict(c) for c in items],
         "total": total,
         "page": page,
         "page_size": page_size,
@@ -201,17 +224,103 @@ async def list_investigation_jobs(
 @router.get("/cases/{case_id}")
 async def get_case(case_id: str, auth: CurrentAuth, db: AsyncSession = Depends(get_db)):
     case = await _load_case_for_org(db, case_id, require_org(auth))
+    return _case_to_dict(case)
 
-    return {
-        "id": str(case.id),
-        "case_number": case.case_number,
-        "title": case.title,
-        "description": case.description,
-        "status": case.status,
-        "priority": case.priority,
-        "final_decision": case.final_decision,
-        "created_at": case.created_at.isoformat() if case.created_at else None,
-    }
+
+@router.patch("/cases/{case_id}")
+async def update_case(
+    case_id: str,
+    payload: CaseUpdatePayload,
+    request: Request,
+    auth: WriteAuth,
+    db: AsyncSession = Depends(get_db),
+):
+    """Update status, priority, assignee, or append an investigation note (audit-logged)."""
+    org_id = require_org(auth)
+    case = await _load_case_for_org(db, case_id, org_id)
+
+    changes: dict = {}
+    if payload.status is not None and payload.status.strip():
+        norm_status = payload.status.strip().upper()
+        if norm_status not in {"OPEN", "INVESTIGATING", "ESCALATED", "RESOLVED", "CLOSED"}:
+            raise HTTPException(422, f"Unsupported case status: {payload.status}")
+        case.status = norm_status
+        changes["status"] = norm_status
+    if payload.priority is not None and payload.priority.strip():
+        norm_prio = payload.priority.strip().upper()
+        if norm_prio not in {"LOW", "MEDIUM", "HIGH", "CRITICAL"}:
+            raise HTTPException(422, f"Unsupported case priority: {payload.priority}")
+        case.priority = norm_prio
+        changes["priority"] = norm_prio
+    if payload.assigned_to is not None:
+        assignee = payload.assigned_to.strip() or None
+        case.assigned_to = assignee
+        changes["assigned_to"] = assignee
+    if payload.note is not None and payload.note.strip():
+        notes = list(case.notes_json or [])
+        notes.append({
+            "text": payload.note.strip(),
+            "author": auth.user.email,
+            "created_at": datetime.now(UTC).isoformat(),
+        })
+        case.notes_json = notes
+        changes["note_added"] = True
+
+    if changes:
+        await append_event(
+            db,
+            org_id=org_id,
+            actor_id=str(auth.user.id),
+            actor_email=auth.user.email,
+            action="CASE_UPDATED",
+            entity_type="CASE",
+            entity_id=case.case_number,
+            payload=changes,
+            correlation_id=getattr(request.state, "correlation_id", None),
+            description=f"Investigator updated case {case.case_number}.",
+        )
+        await db.commit()
+        await db.refresh(case)
+
+    return _case_to_dict(case)
+
+
+@router.post("/cases/{case_id}/briefing")
+async def generate_case_briefing(
+    case_id: str,
+    request: Request,
+    auth: WriteAuth,
+    db: AsyncSession = Depends(get_db),
+    payload: BriefingPayload | None = Body(default=None),
+):
+    """Generate and verify an investigation briefing for a case (Ollama or deterministic fallback)."""
+    org_id = require_org(auth)
+    case = await _load_case_for_org(db, case_id, org_id)
+
+    custom_text = payload.custom_briefing_text if payload else None
+    briefing_result = generate_and_verify_ml_case_briefing(case, custom_briefing_text=custom_text)
+    case.briefing_json = briefing_result
+
+    ver = briefing_result.get("verification", {})
+    await append_event(
+        db,
+        org_id=org_id,
+        actor_id=str(auth.user.id),
+        actor_email=auth.user.email,
+        action="CASE_BRIEFING_GENERATED",
+        entity_type="CASE",
+        entity_id=case.case_number,
+        payload={
+            "provider": briefing_result.get("provider"),
+            "overall_status": ver.get("overall_status"),
+            "verified_count": ver.get("verified_count"),
+            "rejected_count": ver.get("rejected_count"),
+        },
+        correlation_id=getattr(request.state, "correlation_id", None),
+        description=f"Generated and verified briefing for {case.case_number}.",
+    )
+    await db.commit()
+    return briefing_result
 
 
 @router.post("/cases/{case_id}/investigate/{account_id}")
