@@ -420,7 +420,7 @@ cp .env.example .env
 # Set DATABASE_URL=postgresql+asyncpg://aegis:PASSWORD@host:5432/aegis
 # Set CELERY_BROKER_URL=redis://host:6379/0
 # Set REDIS_URL=redis://host:6379/1
-# Set AUDIT_SIGNING_PRIVATE_KEY=<32-byte-hex-key>
+# Set AUDIT_SIGNING_KEY_PATH=C:/Users/<you>/.aegis/audit_ed25519.pem (see "Audit signing key" below)
 
 # 2. Apply database migrations
 python scripts/migrate_database.py
@@ -437,6 +437,29 @@ cd apps/web
 npm run build
 npm run start -- -p 3000
 ```
+
+### Audit signing key (Ed25519)
+
+The audit chain is always SHA-256 hash-linked, but Ed25519 signatures are only added when a signing key is configured. Without a key, `GET /api/v1/audit/verify` reports `signing.signing_configured: false`, `signed_events: 0`, and checkpoints are anchored but **unsigned** (`"signed": false`). The console labels them "unsigned" rather than claiming a signed seal.
+
+Generate the private key **outside the repository** and keep it out of git and the database:
+
+```powershell
+# Windows PowerShell — writes only to your profile, never to the repo.
+New-Item -ItemType Directory -Force "$env:USERPROFILE\.aegis" | Out-Null
+python -c "from cryptography.hazmat.primitives import serialization as s; from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey as K; open(r'%USERPROFILE%\.aegis\audit_ed25519.pem','wb').write(K.generate().private_bytes(s.Encoding.PEM, s.PrivateFormat.PKCS8, s.NoEncryption()))"
+```
+
+Then configure the gateway via gitignored `.env` / environment variables:
+
+```bash
+AUDIT_SIGNING_KEY_PATH=C:/Users/<you>/.aegis/audit_ed25519.pem
+AUDIT_SIGNING_KEY_ID=aegis-local-2026-01        # optional but recommended
+# For key rotation only: map of historical key_id -> public key PEM/b64 (JSON).
+AUDIT_PUBLIC_KEYS_PATH=C:/Users/<you>/.aegis/audit_public_keys.json
+```
+
+Restart the gateway and confirm `GET /api/v1/audit/verify` now reports `signing_configured: true`, new entries increment `signed_events`, and `POST /api/v1/audit/checkpoints` returns `"signed": true`. To rotate: stop signing with the old key, add its public key to `AUDIT_PUBLIC_KEYS_PATH`, then set a new `AUDIT_SIGNING_KEY_ID`/key. Never commit the private key, and never paste it into logs or the database.
 
 ### 3. Docker Compose Stack (`7` Services + Optional Prometheus Profile)
 

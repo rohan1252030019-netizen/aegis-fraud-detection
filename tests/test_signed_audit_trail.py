@@ -29,6 +29,7 @@ from app.services.audit_anchor import LocalFileAnchorBackend  # noqa: E402
 from app.services.audit_crypto import generate_ed25519_keypair  # noqa: E402
 from app.services.audit_log import (  # noqa: E402
     append_event,
+    checkpoint_to_dict,
     create_and_anchor_checkpoint,
     export_verification_manifest,
     verify_chain,
@@ -101,6 +102,7 @@ def test_ed25519_signing_key_rotation_and_tamper_detection(tmp_path: Path, monke
             )
             await db.commit()
             assert cp.to_seq == 2 and cp.key_id == kid1 and cp.signature
+            assert checkpoint_to_dict(cp)["signed"] is True
 
         # Rotate active signing key -> key_v2
         monkeypatch.setattr(settings, "AUDIT_SIGNING_PRIVATE_KEY_PEM", priv2)
@@ -238,3 +240,41 @@ def test_revocation_boundary_vs_blanket_policy():
     # Compromised key fails closed unconditionally regardless of timestamp
     rev_comp, _ = check_key_revocation("kid-compromised", signed_at=t_before, revocation_policy=policy)
     assert rev_comp is True
+
+
+def test_unsigned_checkpoint_is_reported_unsigned(tmp_path: Path, monkeypatch):
+    """Without a signing key the API must say so instead of implying a signed seal."""
+    monkeypatch.setattr(settings, "AUDIT_SIGNING_PRIVATE_KEY_PEM", "")
+    monkeypatch.setattr(settings, "AUDIT_SIGNING_KEY_PATH", "")
+    monkeypatch.setattr(settings, "AUDIT_SIGNING_KEY_ID", "")
+    monkeypatch.setattr(settings, "AUDIT_PUBLIC_KEYS_JSON", "")
+    monkeypatch.setattr(settings, "AUDIT_PUBLIC_KEYS_PATH", "")
+    monkeypatch.setattr(settings, "AUDIT_ANCHOR_BACKEND", "local_file")
+    monkeypatch.setattr(settings, "AUDIT_ANCHOR_PATH", str(tmp_path / "anchors"))
+
+    eng, factory = _factory(tmp_path)
+
+    async def _run():
+        async with factory() as db:
+            org = Organization(name="UnsignedBank", slug=f"ub-{uuid.uuid4().hex[:6]}")
+            db.add(org)
+            await db.flush()
+            await append_event(
+                db,
+                org_id=org.id,
+                actor_email="admin@unsigned.test",
+                action="AUTH_LOGIN",
+                entity_type="USER",
+            )
+            await db.commit()
+            cp = await create_and_anchor_checkpoint(db, org.id)
+            await db.commit()
+            data = checkpoint_to_dict(cp)
+            assert data["signature"] is None
+            assert data["key_id"] is None
+            assert data["signed"] is False
+
+    try:
+        asyncio.run(_run())
+    finally:
+        asyncio.run(eng.dispose())

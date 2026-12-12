@@ -42,6 +42,7 @@ export default function AuditPage() {
 
   const verify = verifyQuery.data;
   const status = auditChainStatus(verify?.status);
+  const signingConfigured = verify?.signing?.signing_configured;
   const loading = eventsQuery.isLoading || verifyQuery.isLoading || checkpointsQuery.isLoading;
 
   function refresh() {
@@ -56,7 +57,8 @@ export default function AuditPage() {
     setSealing(true);
     try {
       const res = await api.post("/audit/checkpoints");
-      setActionMsg(`Sealed signed checkpoint through seq #${res.data.to_seq ?? "unknown"}.`);
+      const kind = res.data?.signed === true ? "signed" : "unsigned";
+      setActionMsg(`Sealed ${kind} checkpoint through seq #${res.data.to_seq ?? "unknown"}.`);
       setConfirmSeal(false);
       refresh();
     } catch (err) {
@@ -239,6 +241,19 @@ export default function AuditPage() {
           {actionMsg}
         </div>
       )}
+      {verify?.signing?.signing_configured === false && (
+        <div className="flex items-start gap-2 rounded-md border border-warning/25 bg-warning/[0.06] p-3.5 text-sm text-foreground">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>
+            Ed25519 signing is not configured, so audit entries and checkpoints are stored{" "}
+            <strong>unsigned</strong>. Set{" "}
+            <code className="font-mono">AUDIT_SIGNING_KEY_PATH</code> (or{" "}
+            <code className="font-mono">AUDIT_SIGNING_PRIVATE_KEY_PEM</code>) to sign new records; see
+            the README for key generation. Existing unsigned checkpoints stay verifiable but carry no
+            cryptographic signature.
+          </span>
+        </div>
+      )}
 
       <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border shadow-xs lg:grid-cols-4">
         <div className="bg-card px-5 py-4">
@@ -348,8 +363,12 @@ export default function AuditPage() {
       <Dialog
         open={confirmSeal}
         onClose={() => setConfirmSeal(false)}
-        title="Seal a signed checkpoint?"
-        description="This records a checkpoint over the current verified chain tail. It is an audited, admin-only action."
+        title={signingConfigured ? "Seal a signed checkpoint?" : "Seal an unsigned checkpoint?"}
+        description={
+          signingConfigured
+            ? "This records a signed checkpoint over the current verified chain tail. It is an audited, admin-only action."
+            : "Ed25519 signing is not configured, so this checkpoint will be anchored but stored unsigned. It is still an audited, admin-only action."
+        }
         side="center"
         widthClassName="max-w-lg"
         footer={
