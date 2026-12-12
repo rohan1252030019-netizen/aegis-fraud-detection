@@ -162,7 +162,12 @@ def test_logout_revokes_access_and_refresh_tokens(tmp_path):
     asyncio.run(engine.dispose())
 
 
-def test_login_is_rate_limited_after_repeated_failures(tmp_path):
+def test_login_is_rate_limited_after_repeated_failures(tmp_path, monkeypatch):
+    # Pin the threshold/window so the test is independent of a developer's .env
+    # (which may raise the threshold above what fits in the window) and so it
+    # does not spend minutes running bcrypt for a 500-attempt local override.
+    monkeypatch.setattr(auth_module.settings, "LOGIN_RATE_LIMIT_ATTEMPTS", 3)
+    monkeypatch.setattr(auth_module.settings, "LOGIN_RATE_LIMIT_WINDOW_SECONDS", 60)
     engine, factory = _factory(tmp_path)
     email = "target@bank.example"
     _seed_user(factory, email, "RightPassword1!")
