@@ -112,7 +112,7 @@ class Settings(BaseSettings):
 
     # External ML Inference Service (src/api on port 8080)
     ML_SERVICE_URL: str = "http://127.0.0.1:8080"
-    ML_SERVICE_TIMEOUT_SECONDS: float = 1000.0
+    ML_SERVICE_TIMEOUT_SECONDS: float = 10.0
     ML_SCORE_RATE_LIMIT_PER_MINUTE: int = 300
     ML_AUTO_CASE_RISK_BAND: str | None = None  # e.g. "CRITICAL" to auto-create cases; None = off
 

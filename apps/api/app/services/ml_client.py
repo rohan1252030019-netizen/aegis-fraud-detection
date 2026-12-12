@@ -68,10 +68,13 @@ class MLServiceClient:
         params: dict[str, Any] | None = None,
         files: dict[str, Any] | None = None,
         data: dict[str, Any] | None = None,
-        timeout: float | None = None,
+        timeout: float | httpx.Timeout | None = None,
+        retries: int | None = None,
     ) -> dict[str, Any]:
         last_exc: Exception | None = None
-        for attempt in range(self.max_retries + 1):
+        max_retries = self.max_retries if retries is None else max(0, retries)
+        attempts = max_retries + 1
+        for attempt in range(attempts):
             try:
                 client = self._get_client()
                 response = await client.request(
@@ -107,10 +110,10 @@ class MLServiceClient:
                     method,
                     path,
                     attempt + 1,
-                    self.max_retries + 1,
+                    attempts,
                     type(exc).__name__,
                 )
-                if attempt < self.max_retries:
+                if attempt + 1 < attempts:
                     await asyncio.sleep(0.1 * (2**attempt))
             except httpx.HTTPError as exc:
                 raise MLServiceUnavailableError(f"ML service HTTP error: {type(exc).__name__}") from exc
@@ -120,8 +123,13 @@ class MLServiceClient:
         ) from last_exc
 
     async def health_check(self) -> dict[str, Any]:
-        """Check ML service health and loaded dataset models."""
-        return await self._request("GET", "/health")
+        """Check ML service health and loaded dataset models (fail fast when offline)."""
+        return await self._request(
+            "GET",
+            "/health",
+            timeout=min(2.0, self.timeout_seconds) if self.timeout_seconds else 2.0,
+            retries=0,
+        )
 
     async def score_transaction(
         self,
@@ -156,6 +164,7 @@ class MLServiceClient:
                 "top_k": top_k,
                 "explain": explain,
             },
+            retries=1,
         )
 
     async def score_account_onboarding(
@@ -184,11 +193,12 @@ class MLServiceClient:
             "GET",
             "/replay-samples",
             params={"dataset": dataset, "limit": limit},
+            retries=0,
         )
 
     async def fetch_schema(self, dataset: str) -> dict[str, Any]:
         """Fetch expected CSV schema and sample row for a dataset."""
-        return await self._request("GET", "/schema", params={"dataset": dataset})
+        return await self._request("GET", "/schema", params={"dataset": dataset}, retries=0)
 
     async def score_batch(
         self,
@@ -212,12 +222,12 @@ class MLServiceClient:
             params={"dataset": dataset},
             files={"file": (filename or "batch.csv", file_bytes, "text/csv")},
             data=form_data,
-            timeout=max(self.timeout_seconds, 300.0),
+            timeout=httpx.Timeout(max(self.timeout_seconds, 300.0), connect=5.0),
         )
 
     async def fetch_clusters(self, limit: int = 6) -> dict[str, Any]:
         """Fetch flagged mule/fraud clusters from the ML service."""
-        return await self._request("GET", "/clusters", params={"limit": limit})
+        return await self._request("GET", "/clusters", params={"limit": limit}, retries=0)
 
 
 _default_client: MLServiceClient | None = None
