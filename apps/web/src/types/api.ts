@@ -344,6 +344,8 @@ export interface DriftSummary {
   reason?: string;
   v21?: Record<string, unknown>;
   feature_set?: string;
+  cached?: boolean;
+  cache_age_seconds?: number;
 }
 
 export interface AuditEventItem {
@@ -373,6 +375,13 @@ export interface AuditCheckpoint {
   [key: string]: unknown;
 }
 
+export interface AuditSigningStatus {
+  signing_configured: boolean;
+  active_key_id?: string | null;
+  trusted_key_ids?: string[];
+  algorithm?: string | null;
+}
+
 export interface AuditVerifyResult {
   status: string;
   events?: number;
@@ -380,6 +389,7 @@ export interface AuditVerifyResult {
   checkpoints_verified?: number;
   broken_at?: number | null;
   reason?: string;
+  signing?: AuditSigningStatus;
   [key: string]: unknown;
 }
 
