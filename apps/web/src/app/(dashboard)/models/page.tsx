@@ -237,9 +237,18 @@ export default function ModelIntelligencePage() {
                     : "secondary"
               }
             >
-              {driftQuery.isLoading ? "checking" : formatDriftStatus(drift)}
+              {driftQuery.isLoading
+                ? "computing drift…"
+                : driftQuery.isError
+                  ? "drift unavailable — retry"
+                  : formatDriftStatus(drift)}
             </Badge>
             {drift?.reason && <span className="text-muted-foreground">{drift.reason}</span>}
+            {drift?.cached && typeof drift.cache_age_seconds === "number" && (
+              <span className="text-muted-foreground">
+                cached {Math.round(drift.cache_age_seconds)}s ago
+              </span>
+            )}
           </div>
           {typeof drift?.max_psi === "number" && (
             <span className="font-mono text-muted-foreground">

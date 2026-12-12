@@ -353,6 +353,11 @@ _DRIFT_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
 _DRIFT_CACHE_TTL_SECONDS = 600.0
 
 
+def invalidate_drift_cache(org_id: Any) -> None:
+    """Drop a tenant's cached drift result (called after ingestion adds rows)."""
+    _DRIFT_CACHE.pop(str(org_id), None)
+
+
 def _compute_drift_payload(rows: list[tuple[Any, ...]]) -> dict[str, Any]:
     df = pd.DataFrame(
         [
@@ -399,7 +404,11 @@ async def get_model_drift(auth: DossierAuth, db: AsyncSession = Depends(get_db))
     now = time.monotonic()
     cached = _DRIFT_CACHE.get(cache_key)
     if cached and (now - cached[0]) < _DRIFT_CACHE_TTL_SECONDS:
-        return cached[1]
+        return {
+            **cached[1],
+            "cached": True,
+            "cache_age_seconds": round(now - cached[0], 1),
+        }
 
     rows = (
         await db.execute(
@@ -425,5 +434,6 @@ async def get_model_drift(auth: DossierAuth, db: AsyncSession = Depends(get_db))
         }
 
     payload = await asyncio.to_thread(_compute_drift_payload, rows)
+    payload["cached"] = False
     _DRIFT_CACHE[cache_key] = (time.monotonic(), payload)
     return payload

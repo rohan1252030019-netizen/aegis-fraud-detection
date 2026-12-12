@@ -506,6 +506,12 @@ async def run_ingestion_pipeline(
         )
         await db.commit()
 
+    # New transactions change the baseline/recent windows, so drop the cached
+    # tenant drift result rather than serving it for the full TTL.
+    from app.api.v1.system_health import invalidate_drift_cache
+
+    invalidate_drift_cache(org_id)
+
     return {
         "status": "success",
         "filename": filename,

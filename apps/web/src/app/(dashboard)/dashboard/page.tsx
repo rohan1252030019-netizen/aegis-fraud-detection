@@ -335,9 +335,13 @@ export default function DashboardPage() {
                 Drift requires an administrator role. The registry list is enforced server-side.
               </p>
             ) : drift.isLoading ? (
-              <Skeleton className="h-10 w-full" />
+              <p className="text-xs text-muted-foreground">
+                Computing drift (first calculation scans recent tenant transactions)…
+              </p>
             ) : drift.isError ? (
-              <p className="text-xs text-warning">Drift status could not be loaded.</p>
+              <p className="text-xs text-warning">
+                Drift is still computing or unavailable. Use Refresh to retry.
+              </p>
             ) : (
               <Field
                 label="Drift"
