@@ -229,32 +229,50 @@ AEGIS executes twelve end-to-end investigation pipeline stages orchestrated asyn
 
 ### 1. Local Development (Lightweight / Zero-Config)
 
-```bash
-# 1. Create and activate virtual environment
-python -m venv .venv
-.venv\Scripts\activate  # Windows
-# source .venv/bin/activate  # Linux/macOS
+AEGIS deliberately uses **two Python environments**. Do not merge them: the ML pins (`requirements.txt`, Python 3.12) and the gateway pins (`apps/api/requirements.txt`, Python 3.13) resolve to different FastAPI, SQLAlchemy, pandas, and numpy versions.
 
-# 2. Install dependencies
-pip install -e apps/api
-pip install -r apps/api/requirements.txt
+| Component | Interpreter | Dependencies |
+| :--- | :--- | :--- |
+| ML pipeline + `src/api` (:8080) | `.venv` Python 3.12 | `requirements.txt` |
+| Gateway `apps/api` (:8000) | system Python 3.13 | `apps/api/requirements.txt` |
+| Web console (:3000) | Node.js 20+ | `apps/web/package.json` |
 
-# 3. Initialize database (Alembic automatic migration)
-python scripts/migrate_database.py
+```powershell
+# 0. One-time: create the ML venv with uv (.venv has NO pip; `uv pip` is the installer)
+uv venv .venv --python 3.12
+uv pip install --python .venv\Scripts\python.exe -r requirements.txt
 
-# 4. Provision initial administrator
-python scripts/create_user.py \
-    --email admin@aegis.local \
-    --full-name "Lead Investigator" \
-    --org "Financial Intelligence Unit" \
-    --role ADMIN
+# 1. One-time: gateway dependencies in the system Python 3.13 environment
+python -m pip install -r apps\api\requirements.txt
+# NEVER install apps/api/requirements.txt into .venv: it downgrades the ML stack.
 
-# 5. Start API Gateway (runs on port 8000 with leased in-process worker)
-cd apps/api
+# 2. One-time: web env file (gitignored, never commit it)
+Copy-Item apps\web\.env.example apps\web\.env.local
+# Next.js reads apps/web/.env.local, NOT the repository-root .env.
+# If the API is not on http://<current-host>:8000, set NEXT_PUBLIC_API_URL there.
+
+# 3. Initialize database and provision an administrator (gateway interpreter)
+python scripts\migrate_database.py
+python scripts\create_user.py --email admin@aegis.local --full-name "Lead Investigator" --org "Financial Intelligence Unit" --role ADMIN
+
+# 4. Recommended: start ML (:8080), gateway (:8000), and web (:3000) together
+.\scripts\dev.ps1
+```
+
+`.\scripts\run_local.ps1` also starts all three services in separate windows. Running only the gateway makes every `/api/v1/ml/*` route return `503` because the ML service is offline.
+
+Manual start (same split):
+
+```powershell
+# ML service — .venv Python 3.12
+.\.venv\Scripts\python.exe -m uvicorn src.api.app:app --host 127.0.0.1 --port 8080
+
+# Gateway — system Python 3.13, NOT .venv
+cd apps\api
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 
-# 6. Start Web Console (runs on port 3000)
-cd apps/web
+# Web console
+cd apps\web
 npm install
 npm run dev
 ```
