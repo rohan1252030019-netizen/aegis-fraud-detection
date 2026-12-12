@@ -73,6 +73,7 @@ def _notify(callback: ProgressCallback | None, stage: str, percent: int, label: 
 
 async def _stream_csv(
     db: AsyncSession,
+    job: IngestionJob,
     org_id: Any,
     path: str,
     total_bytes: int,
@@ -94,7 +95,12 @@ async def _stream_csv(
     )})
     accounts = {"created": 0, "updated": 0}
     quality_points = 0.0
+    bytes_read = 0
     preprocessor = DataQualityPipeline()
+
+    def record_bytes(position: int) -> None:
+        nonlocal bytes_read
+        bytes_read = position
 
     def read_clean_chunk(chunks):
         raw = next(chunks, None)
@@ -144,7 +150,7 @@ async def _stream_csv(
 
     # An unnamed SQLite database spills to a temporary file and is removed on
     # close. Account screening does not keep every identifier in API memory.
-    with closing(sqlite3.connect("", check_same_thread=False)) as signals, closing(iter_csv_chunks(path, chunk_size)) as chunks:
+    with closing(sqlite3.connect("", check_same_thread=False)) as signals, closing(iter_csv_chunks(path, chunk_size, record_bytes)) as chunks:
         signals.execute("CREATE TABLE account_activity (account TEXT PRIMARY KEY, outbound INTEGER, inbound INTEGER)")
         signals.execute("CREATE TABLE seen_transactions (id TEXT PRIMARY KEY, chunk_number INTEGER)")
         chunk_number = 0
@@ -178,8 +184,6 @@ async def _stream_csv(
             report.sample_errors.extend(part.sample_errors[: max(0, 5 - len(report.sample_errors))])
             report.rejection_reasons.extend(part.rejection_reasons[: max(0, 20 - len(report.rejection_reasons))])
             quality_points += max(0.0, part.quality_score * part.records_received - repeated * 110)
-            _notify(progress, "PERSISTING", 20, f"Validated {report.records_received:,} CSV rows; writing transactions...")
-
             eligible = clean if max_rows <= 0 else clean.head(max(0, max_rows - totals["eligible"]))
             written = await persist_transactions(db, org_id, eligible, batch_size=batch_size)
             totals.update({key: written[key] for key in totals})
@@ -189,11 +193,35 @@ async def _stream_csv(
             for key in accounts:
                 accounts[key] += changed[key]
 
+            percent = 15 + int(14 * min(1.0, bytes_read / max(1, total_bytes)))
+            _notify(
+                progress, "PERSISTING", percent,
+                f"Validated {report.records_received:,} CSV rows; wrote {totals['inserted']:,} new transactions...",
+            )
+
             if not clean.empty:
                 await asyncio.to_thread(count_activity, signals, clean)
                 context = await asyncio.to_thread(retain_rows, context, clean, context_limit)
 
         accounts_total = signals.execute("SELECT count(*) FROM account_activity").fetchone()[0]
+        if report.records_received and report.schema_findings.get("valid", False):
+            report.schema_findings["row_count"] = report.records_received
+            report.quality_score = round(quality_points / report.records_received, 1)
+            report.quality_grade = next(
+                grade for minimum, grade in ((90, "EXCELLENT"), (75, "GOOD"), (50, "MARGINAL"), (0, "POOR"))
+                if report.quality_score >= minimum
+            )
+            report.summary = (
+                f"Processed {report.records_received} records: {report.records_valid} valid, "
+                f"{report.records_rejected} rejected. Data Quality Score: {report.quality_score}% ({report.quality_grade})."
+            )
+        if not context.empty and report.schema_findings.get("valid", False):
+            # The CSV write is atomic through the first pass. Release the
+            # writer before rescanning the file for investigation evidence.
+            job.total_records = report.records_received
+            job.valid_records = report.records_valid
+            job.quality_score = report.quality_score
+            await db.commit()
         if len(context) < report.records_valid and effective_analysis_limit():
             _notify(progress, "SCREENING", 30, "Ranking accounts by incoming and outgoing CSV activity...")
 
@@ -211,6 +239,7 @@ async def _stream_csv(
             if candidates:
                 _notify(progress, "SCREENING", 32, "Collecting transactions for shortlisted accounts...")
                 targeted = pd.DataFrame()
+                bytes_read = 0
 
                 def collect_history(clean: pd.DataFrame, chunk_number: int) -> pd.DataFrame:
                     matching = clean["sender_account_id"].isin(candidates) | clean["receiver_account_id"].isin(candidates)
@@ -226,26 +255,17 @@ async def _stream_csv(
                         incident = incident.loc[keep]
                     return retain_rows(targeted, incident, context_limit)
 
-                with closing(iter_csv_chunks(path, chunk_size)) as history:
+                with closing(iter_csv_chunks(path, chunk_size, record_bytes)) as history:
                     chunk_number = 0
                     while (result := await asyncio.to_thread(read_clean_chunk, history)) is not None:
                         chunk_number += 1
                         clean, _ = result
                         if not clean.empty:
                             targeted = await asyncio.to_thread(collect_history, clean, chunk_number)
+                        percent = 32 + int(5 * min(1.0, bytes_read / max(1, total_bytes)))
+                        _notify(progress, "SCREENING", percent, "Collecting transactions for shortlisted accounts...")
                 context = pd.concat([targeted, context], ignore_index=True).drop_duplicates("transaction_id").head(context_limit)
 
-    if report.records_received and report.schema_findings.get("valid", False):
-        report.schema_findings["row_count"] = report.records_received
-        report.quality_score = round(quality_points / report.records_received, 1)
-        report.quality_grade = next(
-            grade for minimum, grade in ((90, "EXCELLENT"), (75, "GOOD"), (50, "MARGINAL"), (0, "POOR"))
-            if report.quality_score >= minimum
-        )
-        report.summary = (
-            f"Processed {report.records_received} records: {report.records_valid} valid, "
-            f"{report.records_rejected} rejected. Data Quality Score: {report.quality_score}% ({report.quality_grade})."
-        )
     if not context.empty:
         context = context.drop(columns="_sample_key").sort_values("timestamp").reset_index(drop=True)
     return context, report, {**totals, "max_rows": max_rows, "batch_size": batch_size}, accounts, candidates, accounts_total
@@ -277,7 +297,7 @@ async def run_ingestion_pipeline(
     accounts_total = 0
     if csv_path is not None:
         clean_df, report, persist_meta, account_meta, candidates, accounts_total = await _stream_csv(
-            db, org_id, csv_path, total_bytes, proxy_ja3, progress
+            db, job, org_id, csv_path, total_bytes, proxy_ja3, progress
         )
     else:
         preprocessor = DataQualityPipeline()
@@ -386,6 +406,7 @@ async def run_ingestion_pipeline(
                 None,
                 None,
                 batch_ctx,
+                org_id=str(org_id),
             )
             profile = inv.get("risk_profile", {})
             score = profile.get("composite_score", 0.0)

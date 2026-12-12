@@ -11,6 +11,19 @@ from src.features.ieee_cis_features import (
 )
 
 
+def test_new_device_policy_does_not_accumulate_unknown_device_history():
+    raw = pd.DataFrame({
+        "TransactionDT": [1, 2, 3, 4], "TransactionAmt": [10, 11, 12, 13],
+        "DeviceType": [None, None, "mobile", "mobile"],
+        "DeviceInfo": [None, None, "known", "known"],
+    })
+    legacy, _, _ = add_ieee_cis_point_in_time_features(raw)
+    updated, _, _ = add_ieee_cis_point_in_time_features(raw, ignore_unknown_device_history=True)
+    assert legacy.loc[1, "device_prior_tx_count"] == 1
+    assert updated["device_prior_tx_count"].iloc[:2].isna().all()
+    assert updated["device_prior_tx_count"].iloc[2:].tolist() == [0, 1]
+
+
 def test_ieee_cis_features_and_train_only_graph():
     df = pd.DataFrame(
         {

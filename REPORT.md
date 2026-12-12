@@ -13,6 +13,8 @@
 
 ## 2. Cross-Dataset & Cross-Model Results (`reports/model_comparison.csv`)
 
+> PaySim test metrics were recomputed on 955,744 held-out rows using the existing artifacts and the 0.05 serving threshold. Validation prevalence was 0.0586%, and test prevalence was 0.4196%. PaySim results reflect synthetic simulator artifacts. IBM AML derived tables remain historical and need a complete rerun.
+
 > **Important Note on PR-AUC:** Precision-Recall AUC depends directly on the evaluation set's positive class prevalence (`eval_prevalence`). **PR-AUC is not comparable across datasets with different prevalence** (`0.2044%` on IBM AML HI-Small vs `3.4804%` on IEEE-CIS). Compare models within the same dataset and prevalence column.
 
 | Dataset | Model | Device | Eval Prevalence | PR-AUC | ROC-AUC | Recall @ 1% FPR | Precision@1000 | F1 | ECE | Threshold |
@@ -20,9 +22,9 @@
 | `baf` | `xgboost` | `cuda` | `0.014746` | **0.1984** | 0.8954 | **0.2507** | **0.3070** | **0.2838** | 0.0032 | 0.1125 |
 | `baf` | `lightgbm` | `cpu` | `0.014746` | 0.1981 | **0.8958** | 0.2080 | **0.3070** | 0.2801 | **0.0031** | 0.0955 |
 | `baf` | `logistic_regression` | `cpu` | `0.014746` | 0.1715 | 0.8844 | 0.2129 | 0.2770 | 0.2510 | 0.0042 | 0.1071 |
-| `paysim` (`realtime`) | `lightgbm` | `cpu` | `0.004196` | **0.9980** | **0.9991** | **0.9983** | **1.0000** | 0.0084 | 0.0000 | 0.0000 |
-| `paysim` (`realtime`) | `xgboost` | `cuda` | `0.004196` | 0.9958 | 0.9979 | 0.9958 | **1.0000** | 0.0084 | 0.0000 | 0.0000 |
-| `paysim` (`realtime`) | `logistic_regression` | `cpu` | `0.004196` | 0.0555 | 0.8939 | 0.1080 | 0.2460 | **0.1283** | 0.0037 | 0.0100 |
+| `paysim` (`realtime`) | `lightgbm` | `cpu` | 0.004196 | 0.9980 | 0.9991 | 0.9983 | 1.0000 | 0.9989 | 0.0000 | 0.0500 |
+| `paysim` (`realtime`) | `xgboost` | `cuda` | 0.004196 | 0.9958 | 0.9979 | 0.9958 | 1.0000 | 0.9979 | 0.0000 | 0.0500 |
+| `paysim` (`realtime`) | `logistic_regression` | `cpu` | 0.004196 | 0.0555 | 0.8939 | 0.1080 | 0.2460 | 0.0000 | 0.0037 | 0.0500 |
 | `ieee_cis` | `lightgbm` | `cpu` | `0.034804` | **0.5163** | 0.8977 | **0.4450** | **0.8630** | **0.4270** | 0.0039 | 0.0762 |
 | `ieee_cis` | `xgboost` | `cuda` | `0.034804` | 0.4939 | 0.8910 | 0.4252 | 0.8550 | 0.4216 | 0.0029 | 0.0940 |
 | `ieee_cis` | `catboost` | `gpu` | `0.034804` | 0.4671 | **0.9017** | 0.3847 | 0.8050 | 0.3842 | **0.0027** | 0.0883 |

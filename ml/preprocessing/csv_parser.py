@@ -11,7 +11,7 @@ from __future__ import annotations
 import csv
 import io
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from typing import Any, Optional
 import pandas as pd
 
@@ -137,14 +137,19 @@ def robust_read_csv(
     return _read_csv(stream, nrows=nrows, dtype=dtype)
 
 
-def iter_csv_chunks(path: str, chunksize: int) -> Iterator[pd.DataFrame]:
+def iter_csv_chunks(
+    path: str, chunksize: int, on_read: Callable[[int], None] | None = None
+) -> Iterator[pd.DataFrame]:
     with open(path, "rb") as stream:
         reader = _read_csv(stream, chunksize=chunksize, dtype=str)
         if isinstance(reader, pd.DataFrame):
             yield reader
         else:
             with reader:
-                yield from reader
+                for chunk in reader:
+                    if on_read is not None:
+                        on_read(stream.tell())
+                    yield chunk
 
 
 def _read_csv(stream: io.IOBase, **options: Any):

@@ -12,7 +12,7 @@
 - **Out-of-Scope:** Fully automated account freezes or SAR filing without human analyst review; direct production deployment on UPI/NEFT/RTGS bank rails without domain recalibration.
 
 ## Training & Evaluation Data
-- **BAF (`data/raw/baf/`):** 6M rows across `Base` + `Variants I–V`; temporal split on `month` (`0..5` train, `6` val, `7` test; `eval_prevalence = 0.014746`).
+- **BAF (`data/raw/baf/`):** The champion is trained on `Base` with a temporal split on `month` (`0..5` train, `6` val, `7` test; `eval_prevalence = 0.014746`). `Variants I–V` are held out for shift evaluation.
 - **PaySim (`data/raw/paysim/`):** 6,362,620 rows; `isFlaggedFraud` dropped; headline `realtime` mode uses pre-decision features only (`oldbalanceOrg`, `oldbalanceDest`, `full_drain_flag`, `type`, `amount`, `step`-based velocity/pass-through) and excludes `newbalance*`; chronological `70/15/15` split on `step` (`eval_prevalence = 0.004196`).
 - **IEEE-CIS (`data/raw/ieee_cis/`):** 590,540 joined train rows (`434` columns + train-only NetworkX entity graph); chronological `70/15/15` split on `TransactionDT` (`eval_prevalence = 0.034804`).
 - **IBM AML `HI-Small` (`data/raw/ibm_aml/`):** Full `HI-Small` (`5,078,345` continuous chronological rows, no strided subsampling); chronological `70/15/15` split on `timestamp_sec` (`eval_prevalence = 0.002044`).

@@ -64,6 +64,8 @@ export function writeAuthSession(session: {
   window.localStorage.setItem(AUTH_TOKEN_KEY, session.access_token);
   if (session.refresh_token) {
     window.localStorage.setItem(AUTH_REFRESH_KEY, session.refresh_token);
+  } else {
+    window.localStorage.removeItem(AUTH_REFRESH_KEY);
   }
 
   const profile: AuthUser | null = session.user
@@ -72,6 +74,8 @@ export function writeAuthSession(session: {
 
   if (profile) {
     window.localStorage.setItem(AUTH_USER_KEY, JSON.stringify(profile));
+  } else {
+    window.localStorage.removeItem(AUTH_USER_KEY);
   }
   writeMarkerCookie(true);
   window.dispatchEvent(new CustomEvent("aegis:auth-changed"));

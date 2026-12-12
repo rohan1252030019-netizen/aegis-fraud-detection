@@ -26,6 +26,30 @@ LOADER_OPTIONAL_COLUMNS: tuple[str, ...] = (
 )
 
 
+async def load_direct_transactions(
+    db: AsyncSession, org_id: UUID, account_id: str, limit: int
+) -> list[Transaction]:
+    """Merge two bounded index reads, deduplicating transfers to the same account."""
+    candidates = []
+    for participant in (Transaction.sender_account_id, Transaction.receiver_account_id):
+        matches = (
+            select(Transaction.id, Transaction.timestamp)
+            .where(Transaction.org_id == org_id, participant == account_id)
+            .order_by(Transaction.timestamp.desc())
+            .limit(limit)
+            .subquery()
+        )
+        candidates.append(select(matches.c.id, matches.c.timestamp))
+    combined = candidates[0].union(candidates[1]).subquery()
+    query = (
+        select(Transaction)
+        .join(combined, Transaction.id == combined.c.id)
+        .order_by(combined.c.timestamp.desc())
+        .limit(limit)
+    )
+    return list((await db.scalars(query)).all())
+
+
 def _rows_to_frame(rows: list[Transaction]) -> pd.DataFrame:
     if not rows:
         return pd.DataFrame(
@@ -89,19 +113,7 @@ async def load_account_subgraph_transactions(
     )
 
     # 1. Direct transactions touching the investigated account (newest first)
-    direct_stmt = (
-        select(Transaction)
-        .where(
-            Transaction.org_id == org_uuid,
-            or_(
-                Transaction.sender_account_id == account_id,
-                Transaction.receiver_account_id == account_id,
-            ),
-        )
-        .order_by(Transaction.timestamp.desc())
-        .limit(limit)
-    )
-    direct_rows = list((await db.execute(direct_stmt)).scalars().all())
+    direct_rows = await load_direct_transactions(db, org_uuid, account_id, limit)
     by_id: dict[str, Transaction] = {str(r.id): r for r in direct_rows}
 
     # 2. 1-hop counterparty neighborhood transactions for graph topology (cycles, bridges)

@@ -255,7 +255,7 @@ class ThreatMemoryStore:
             for rec in self.records:
                 # Tenant isolation check:
                 # Allowed if rec is global seed (org_id is None) or belongs to effective_org
-                if rec.org_id is not None and effective_org is not None and str(rec.org_id) != str(effective_org):
+                if rec.org_id is not None and str(rec.org_id) != str(effective_org):
                     continue
                 # Quarantine check:
                 if rec.verification_status != "VERIFIED" and not include_unverified:
@@ -334,7 +334,7 @@ class ThreatMemoryStore:
         with self._lock:
             for rec in self.records:
                 rec_org = str(rec.org_id) if rec.org_id else None
-                if rec.pattern_id == pattern_id and (effective_org is None or rec_org == effective_org):
+                if rec.pattern_id == pattern_id and rec_org == effective_org:
                     rec.verification_status = "VERIFIED"
                     self._save()
                     return True
@@ -345,7 +345,7 @@ class ThreatMemoryStore:
         with self._lock:
             visible_records = [
                 r for r in self.records
-                if r.org_id is None or effective_org is None or str(r.org_id) == effective_org
+                if r.org_id is None or str(r.org_id) == effective_org
             ]
             return {
                 "total_records": len(self.records),
@@ -375,7 +375,7 @@ class ThreatMemoryStore:
                 r for r in self.records
                 if r.verification_status == "VERIFIED"
                 and r.origin != SYNTHETIC_SEED
-                and (effective_org is None or r.org_id is None or str(r.org_id) == effective_org)
+                and (r.org_id is None or str(r.org_id) == effective_org)
             ]
         if not pool or sample_size <= 0:
             return []

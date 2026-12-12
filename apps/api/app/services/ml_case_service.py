@@ -302,8 +302,11 @@ def _try_ollama_briefing(case: Case, evidence: dict[str, Any]) -> tuple[str | No
         )
         resp = httpx.post(
             f"{settings.OLLAMA_BASE_URL.rstrip('/')}/api/generate",
-            json={"model": settings.LLM_MODEL, "prompt": prompt, "stream": False},
-            timeout=5.0,
+            json={
+                "model": settings.LLM_MODEL, "prompt": prompt, "stream": False,
+                "options": {"num_predict": 160},
+            },
+            timeout=httpx.Timeout(settings.OLLAMA_GENERATION_TIMEOUT_SECONDS, connect=1.5),
         )
         if resp.status_code == 200:
             text = str(resp.json().get("response") or "").strip()

@@ -168,6 +168,10 @@ def test_api_workflow_routes_and_investigation_lifecycle(tmp_path: Path, monkeyp
             assert r.status_code == 200 and isinstance(r.json()["items"], list)
             r = client.get("/api/v1/graph/subgraph/ACC_HUB", headers=h)
             assert r.status_code == 200 and len(r.json()["nodes"]) >= 2
+            r = client.get("/api/v1/graph/subgraph/ACC_LEAF_0?limit=1", headers=h)
+            assert r.status_code == 200
+            assert r.json()["truncated"] is True
+            assert r.json()["edges"] == [{"source": "ACC_LEAF_0", "target": "ACC_COLLECT", "amount": 47000.0}]
 
             # cases
             r = client.get("/api/v1/cases", headers=h)

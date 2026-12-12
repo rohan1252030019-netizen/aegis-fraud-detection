@@ -50,12 +50,12 @@ def check_redis_broker() -> dict:
     url = settings.effective_celery_broker_url
     try:
         client = Redis.from_url(url, socket_connect_timeout=0.35, socket_timeout=0.35)
-        pong = bool(client.ping())
-        client.close()
-        return {"status": "CONNECTED" if pong else "UNAVAILABLE", "url": url}
+        try:
+            return {"status": "CONNECTED" if client.ping() else "UNAVAILABLE"}
+        finally:
+            client.close()
     except Exception as exc:  # noqa: BLE001
         return {
             "status": "UNAVAILABLE",
-            "url": url,
-            "error": f"{type(exc).__name__}: {exc}",
+            "error": type(exc).__name__,
         }

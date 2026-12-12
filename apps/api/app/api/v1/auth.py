@@ -11,7 +11,9 @@ Security baseline:
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import asyncio
 import hashlib
+import secrets
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -40,6 +42,7 @@ router = APIRouter()
 
 _login_limiter = RateLimiter(namespace="login")
 _refresh_limiter = RateLimiter(namespace="refresh")
+_dummy_password_hash = get_password_hash(secrets.token_hex(24))
 
 
 class RefreshRequest(BaseModel):
@@ -146,8 +149,13 @@ async def login(
     db: AsyncSession = Depends(get_db),
 ):
     key = _rate_key(request, body.username)
+    ip_key = f"ip:{_client_host(request)}"
     corr_id = _corr_id(request)
-    if _is_rate_limited(key):
+    if _is_rate_limited(key) or _login_limiter.is_limited(
+        ip_key,
+        max_attempts=settings.LOGIN_RATE_LIMIT_ATTEMPTS * 4,
+        window_seconds=settings.LOGIN_RATE_LIMIT_WINDOW_SECONDS,
+    ):
         await append_event(
             db,
             org_id=None,
@@ -173,8 +181,12 @@ async def login(
     result = await db.execute(select(User).where(User.email == body.username))
     user = result.scalar_one_or_none()
 
-    if not user or not verify_password(body.password, user.hashed_password):
+    valid_password = await asyncio.to_thread(
+        verify_password, body.password, user.hashed_password if user else _dummy_password_hash
+    )
+    if not user or not valid_password:
         _record_failure(key)
+        _record_failure(ip_key)
         await append_event(
             db,
             org_id=user.org_id if user else None,
@@ -193,6 +205,7 @@ async def login(
 
     if not user.is_active:
         _record_failure(key)
+        _record_failure(ip_key)
         await append_event(
             db,
             org_id=user.org_id,
@@ -485,6 +498,8 @@ async def update_user_role(
     ).scalar_one_or_none()
     if target is None:
         raise HTTPException(status_code=404, detail="User not found")
+    if target.role == UserRole.SUPER_ADMIN.value and auth.role != UserRole.SUPER_ADMIN.value:
+        raise HTTPException(status_code=403, detail="Only SUPER_ADMIN may modify a SUPER_ADMIN user.")
     if auth.user and target.id == auth.user.id and payload.role not in {UserRole.ADMIN, UserRole.SUPER_ADMIN}:
         raise HTTPException(status_code=400, detail="Administrators cannot demote themselves.")
 
@@ -523,6 +538,8 @@ async def update_user_status(
     ).scalar_one_or_none()
     if target is None:
         raise HTTPException(status_code=404, detail="User not found")
+    if target.role == UserRole.SUPER_ADMIN.value and auth.role != UserRole.SUPER_ADMIN.value:
+        raise HTTPException(status_code=403, detail="Only SUPER_ADMIN may modify a SUPER_ADMIN user.")
     if auth.user and target.id == auth.user.id and not payload.is_active:
         raise HTTPException(status_code=400, detail="Administrators cannot disable their own account.")
 

@@ -349,6 +349,9 @@ async def claim_job_lease(
                 InvestigationJobRecord.cancel_requested.is_(False),
                 claimable_filter,
             )
+            # The session closes after this update. Let SQL compare lease
+            # timestamps, including SQLite dates loaded without timezone info.
+            .execution_options(synchronize_session=False)
             .values(
                 status=JOB_STATUS_RUNNING,
                 worker_id=worker_id,
@@ -841,18 +844,20 @@ async def status_counts(org_id: UUID | str | None = None, session_factory=None) 
         return {str(status): int(count) for status, count in rows}
 
 
-async def queue_diagnostics(session_factory=None) -> dict[str, Any]:
+async def queue_diagnostics(session_factory=None, *, org_id: UUID | None = None) -> dict[str, Any]:
     """Return real database-authoritative queue, lease, outbox, and DLQ counts."""
     factory = session_factory or AsyncSessionLocal
     now = datetime.now(timezone.utc)
     async with factory() as db:
-        all_counts = await status_counts(None, session_factory=factory)
+        all_counts = await status_counts(org_id, session_factory=factory)
+        jobs_scope = [] if org_id is None else [InvestigationJobRecord.org_id == org_id]
+        outbox_scope = [] if org_id is None else [JobOutbox.org_id == org_id]
         pending_outbox = int(
             (
                 await db.execute(
                     select(func.count())
                     .select_from(JobOutbox)
-                    .where(JobOutbox.status == "PENDING")
+                    .where(JobOutbox.status == "PENDING", *outbox_scope)
                 )
             ).scalar_one()
         )
@@ -865,6 +870,7 @@ async def queue_diagnostics(session_factory=None) -> dict[str, Any]:
                         InvestigationJobRecord.status == JOB_STATUS_RUNNING,
                         InvestigationJobRecord.lease_expires_at.is_not(None),
                         InvestigationJobRecord.lease_expires_at >= now,
+                        *jobs_scope,
                     )
                 )
             ).scalar_one()
@@ -878,6 +884,7 @@ async def queue_diagnostics(session_factory=None) -> dict[str, Any]:
                         InvestigationJobRecord.status == JOB_STATUS_RUNNING,
                         InvestigationJobRecord.lease_expires_at.is_not(None),
                         InvestigationJobRecord.lease_expires_at < now,
+                        *jobs_scope,
                     )
                 )
             ).scalar_one()
@@ -887,7 +894,7 @@ async def queue_diagnostics(session_factory=None) -> dict[str, Any]:
                 await db.execute(
                     select(func.count())
                     .select_from(InvestigationJobRecord)
-                    .where(InvestigationJobRecord.dead_lettered.is_(True))
+                    .where(InvestigationJobRecord.dead_lettered.is_(True), *jobs_scope)
                 )
             ).scalar_one()
         )

@@ -291,6 +291,8 @@ class AegisPipelineOrchestrator:
         progress_callback: Any = None,
         cancellation_check: Any = None,
         context: Optional[PipelineContext] = None,
+        *,
+        org_id: str | None = None,
     ) -> dict[str, Any]:
         """
         Runs the complete, multi-layer verified detection pipeline for an account.
@@ -549,7 +551,7 @@ class AegisPipelineOrchestrator:
         t0 = time.monotonic()
         t_start_iso = datetime.now(timezone.utc).isoformat()
         query_sig = [behav_evidence.extracted_features.get(k, 0.0) for k in behav_evidence.extracted_features]
-        t_matches = self.threat_memory.search_similar_patterns(query_sig, top_k=2)
+        t_matches = self.threat_memory.search_similar_patterns(query_sig, top_k=2, org_id=org_id)
         hist_scores = [
             m["historical_risk"] * m["similarity_score"]
             for m in t_matches

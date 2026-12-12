@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import CurrentAuth, require_org
@@ -10,6 +10,7 @@ from app.db.database import get_db
 from app.models.audit import Alert, Case
 from app.models.enums import AlertStatus, RiskLevel
 from app.models.transaction import Account, Transaction
+from app.services.transaction_loader import load_direct_transactions
 
 router = APIRouter()
 
@@ -102,16 +103,9 @@ async def get_subgraph(
     db: AsyncSession = Depends(get_db),
     limit: int = Query(100, ge=1, le=500),
 ):
-    q = select(Transaction).where(
-        Transaction.org_id == require_org(auth),
-        or_(
-            Transaction.sender_account_id == account_id,
-            Transaction.receiver_account_id == account_id,
-        ),
-    ).order_by(Transaction.timestamp.desc())
-
-    # Fetch limit + 1 to detect bounded truncation
-    fetched = (await db.execute(q.limit(limit + 1))).scalars().all()
+    org_id = require_org(auth)
+    # Fetch limit + 1 to detect bounded truncation.
+    fetched = await load_direct_transactions(db, org_id, account_id, limit + 1)
     truncated = len(fetched) > limit
     txs = fetched[:limit]
 
@@ -128,7 +122,7 @@ async def get_subgraph(
         })
 
     acc_q = select(Account).where(
-        Account.org_id == require_org(auth),
+        Account.org_id == org_id,
         Account.account_id.in_(list(accounts_set)),
     )
 

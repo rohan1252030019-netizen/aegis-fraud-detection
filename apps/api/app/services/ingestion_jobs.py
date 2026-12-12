@@ -15,7 +15,9 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import uuid
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -31,6 +33,7 @@ from app.services.ingestion_pipeline import (
 )
 
 TERMINAL_STATUSES = {"COMPLETED", "FAILED", "CANCELLED"}
+logger = logging.getLogger(__name__)
 
 
 def _utc_now() -> str:
@@ -49,6 +52,7 @@ class IngestionJobManager:
     def __init__(self) -> None:
         self._jobs: dict[str, dict[str, Any]] = {}
         self._tasks: dict[str, asyncio.Task] = {}
+        self._reservations: dict[str, int] = {}
         # One heavy ingestion at a time keeps RAM and CPU bounded on a single
         # API node. Additional jobs stay QUEUED and report that state honestly.
         # The lock is created per event loop so tests and multi-loop hosts can
@@ -62,6 +66,25 @@ class IngestionJobManager:
             self._run_lock = asyncio.Lock()
             self._run_lock_loop = loop
         return self._run_lock
+
+    @contextmanager
+    def reserve_slot(self, org_id: Any):
+        org = str(org_id)
+        active_orgs = [state["org_id"] for state in self._jobs.values() if state["status"] not in TERMINAL_STATUSES]
+        available = (
+            len(active_orgs) + sum(self._reservations.values()) < settings.INGESTION_MAX_ACTIVE_JOBS
+            and active_orgs.count(org) + self._reservations.get(org, 0) < settings.INGESTION_MAX_ACTIVE_JOBS_PER_ORG
+        )
+        if not available:
+            yield False
+            return
+        self._reservations[org] = self._reservations.get(org, 0) + 1
+        try:
+            yield True
+        finally:
+            self._reservations[org] -= 1
+            if self._reservations[org] == 0:
+                del self._reservations[org]
 
     def register(
         self,
@@ -308,15 +331,23 @@ class IngestionJobManager:
         except asyncio.CancelledError:
             await self._fail(job_uuid, state, "Ingestion job cancelled.", None)
             raise
-        except Exception as exc:  # noqa: BLE001 - surfaced to the poller and DB
+        except Exception:  # noqa: BLE001 - surfaced to the poller and DB
+            logger.exception("Ingestion job %s failed", job_id)
+            message = "Ingestion failed during processing. Check the gateway logs for this job."
             await self._fail(
                 job_uuid,
                 state,
-                f"{type(exc).__name__}: {exc}",
-                {"message": f"{type(exc).__name__}: {exc}", "error_code": "INGESTION_FAILED"},
+                message,
+                {"message": message, "error_code": "INGESTION_FAILED"},
             )
         finally:
             self._tasks.pop(job_id, None)
+            finished = [
+                key for key, job_state in self._jobs.items()
+                if key not in self._tasks and job_state["status"] in TERMINAL_STATUSES
+            ]
+            for key in finished[:-128]:
+                self._jobs.pop(key, None)
             try:
                 source.unlink(missing_ok=True)
             except OSError:

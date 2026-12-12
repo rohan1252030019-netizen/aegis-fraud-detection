@@ -3,11 +3,29 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { CreateCaseAction } from "@/components/ml/CreateCaseAction";
 import { MlCaseEvidencePanel } from "@/components/cases/MlCaseEvidencePanel";
+import { EvidenceFusionPanel } from "@/components/cases/EvidenceFusionPanel";
 
 vi.mock("@/hooks/api", () => ({
   useUpdateCase: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useGenerateCaseBriefing: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
+
+it("renders exclusion reasons from completed investigations and accepts legacy layer names", () => {
+  render(<EvidenceFusionPanel data={{
+    account_id: "QA_ACCOUNT",
+    risk_profile: { missing_layers: ["threat_memory"] },
+    intelligence_v2: {
+      excluded_layers: [
+        { layer: "temporal_transformer", reason: "NOT_PROMOTED" },
+        "contextual",
+      ],
+    },
+  }} />);
+
+  expect(screen.getByText("Temporal transformer · NOT_PROMOTED")).toBeTruthy();
+  expect(screen.getByText("Contextual signals")).toBeTruthy();
+  expect(screen.getByText("Threat memory · signal missing")).toBeTruthy();
+});
 
 describe("CreateCaseAction", () => {
   it("disables Create case when event is not flagged", () => {

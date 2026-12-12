@@ -1,11 +1,12 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import axios from "axios";
 import { usePathname } from "next/navigation";
 import { Menu, Search } from "lucide-react";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { QuickFindDialog } from "@/components/ui/QuickFindDialog";
-import { isDemoMode } from "@/lib/api";
+import { BASE_URL, isDemoMode } from "@/lib/api";
 import { navTitleForPath } from "@/lib/nav";
 import { useAuth } from "@/hooks/useAuth";
 import { roleLabel } from "@/lib/roles";
@@ -15,7 +16,6 @@ interface NavbarProps {
   onOpenMobileMenu: () => void;
 }
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 type ApiState = "checking" | "ready" | "degraded" | "offline";
 
@@ -65,9 +65,12 @@ export function Navbar({ onOpenMobileMenu }: NavbarProps) {
     let active = true;
     const probe = async () => {
       try {
-        const res = await fetch(`${API_BASE}/health/ready`, { cache: "no-store" });
+        const res = await axios.get(`${BASE_URL}/health/ready`, {
+          timeout: 5000,
+          validateStatus: () => true,
+        });
         if (!active) return;
-        setApiState(res.ok ? "ready" : "degraded");
+        setApiState(res.status >= 200 && res.status < 300 ? "ready" : "degraded");
       } catch {
         if (active) setApiState("offline");
       }

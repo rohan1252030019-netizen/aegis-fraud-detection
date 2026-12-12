@@ -35,7 +35,7 @@ export function EvidenceFusionPanel({ data }: { data: any }) {
   const missingLayers: string[] = Array.from(
     new Set<string>([...(risk?.missing_layers ?? []), ...(v2?.missing_layers ?? [])])
   );
-  const excludedLayers: string[] = v2?.excluded_layers ?? [];
+  const excludedLayers = readExcludedLayers(v2?.excluded_layers);
 
   const hasLayers = Object.keys(layerContributions).length > 0;
 
@@ -174,7 +174,11 @@ export function EvidenceFusionPanel({ data }: { data: any }) {
           />
         </div>
 
-        <LayerChips title="Missing layers (signal missing)" layers={missingLayers} />
+        <LayerChips
+          title="Missing layers (signal missing)"
+          layers={missingLayers.map((layer) => ({ layer }))}
+          missing
+        />
         <LayerChips title="Excluded layers" layers={excludedLayers} />
 
         {v2 && (
@@ -242,7 +246,18 @@ function Field({
   );
 }
 
-function LayerChips({ title, layers }: { title: string; layers: string[] }) {
+type LayerChip = { layer: string; reason?: string };
+
+function readExcludedLayers(value: unknown): LayerChip[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry) => {
+    if (typeof entry === "string" && entry) return [{ layer: entry }];
+    if (typeof entry?.layer !== "string" || !entry.layer) return [];
+    return [{ layer: entry.layer, reason: typeof entry.reason === "string" ? entry.reason : undefined }];
+  });
+}
+
+function LayerChips({ title, layers, missing = false }: { title: string; layers: LayerChip[]; missing?: boolean }) {
   return (
     <div className="rounded-md border border-border/50 bg-muted/20 p-2.5">
       <p className="flex items-center gap-1.5 text-2xs text-muted-foreground">
@@ -251,13 +266,13 @@ function LayerChips({ title, layers }: { title: string; layers: string[] }) {
       </p>
       <div className="mt-1 flex flex-wrap gap-1">
         {layers.length > 0 ? (
-          layers.map((layer) => (
+          layers.map(({ layer, reason }) => (
             <span
               key={layer}
               className="rounded border border-risk-unknown/30 bg-risk-unknown/10 px-1.5 py-0.5 font-mono text-2xs text-risk-unknown"
-              title={evidenceState("MISSING").description}
+              title={missing ? evidenceState("MISSING").description : reason}
             >
-              {layerLabel(layer)} · signal missing
+              {layerLabel(layer)}{missing ? " · signal missing" : reason ? ` · ${reason}` : ""}
             </span>
           ))
         ) : (

@@ -306,12 +306,15 @@ async def score_batch_csv(
         row_completeness = np.where(has_hist, 1.0, 0.5).astype(np.float32)
     elif dataset == "ieee_cis":
         work_df = predictor._fill_missing_columns(work_df)
-        feat_df, _, _ = add_ieee_cis_point_in_time_features(work_df)
+        feat_df, _, _ = add_ieee_cis_point_in_time_features(
+            work_df, ignore_unknown_device_history=getattr(predictor.preprocessor, "ignore_unknown_device_history", False),
+        )
         feat_df, _, _, _ = fit_apply_ieee_entity_graph(feat_df, feat_df.iloc[:0], feat_df.iloc[:0])
         has_card = (feat_df["card_prior_tx_count"] > 0).astype(np.float32)
         has_dev = (feat_df["device_prior_tx_count"] > 0).astype(np.float32)
         row_completeness = (0.5 + 0.25 * has_card + 0.25 * has_dev).astype(np.float32)
     elif dataset == "ibm_aml":
+        work_df = predictor._fill_missing_columns(work_df)
         feat_df, _, _ = add_ibm_aml_tabular_features(work_df)
         has_hist = (feat_df["from_prior_tx_count"] > 0) | (feat_df["to_prior_in_count"] > 0)
         row_completeness = np.where(has_hist, 1.0, 0.5).astype(np.float32)

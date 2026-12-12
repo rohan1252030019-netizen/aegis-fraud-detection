@@ -5,10 +5,23 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import time
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
+
+# Keep numerical libraries from creating one worker per reported CPU core by
+# default. On memory-limited Windows hosts that can make the API fail during
+# import (OpenBLAS allocation errors), which leaves every UI request timing out.
+# Operators can still choose explicit thread counts in the process environment.
+for _thread_env in (
+    "OPENBLAS_NUM_THREADS",
+    "OMP_NUM_THREADS",
+    "MKL_NUM_THREADS",
+    "NUMEXPR_NUM_THREADS",
+):
+    os.environ.setdefault(_thread_env, "1")
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
@@ -86,8 +99,9 @@ def create_app() -> FastAPI:
         title="AEGIS API",
         description="A Biomimetic Multi-Layer Framework for Financial Fraud & Mule Detection",
         version=settings.APP_VERSION,
-        docs_url="/docs",
-        redoc_url="/redoc",
+        docs_url=None if settings.is_production else "/docs",
+        redoc_url=None if settings.is_production else "/redoc",
+        openapi_url=None if settings.is_production else "/openapi.json",
         lifespan=lifespan,
     )
 

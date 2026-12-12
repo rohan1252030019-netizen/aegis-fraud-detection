@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import argparse
+import subprocess
+from uuid import uuid4
 from pathlib import Path
 from typing import Any
 
@@ -51,28 +53,22 @@ ROOT = Path(__file__).resolve().parents[1]
 logger = get_logger("aegis.train")
 
 
-def _merge_partial_metrics(
-    reports_dir: Path,
-    dataset: str,
-    new_payload: dict[str, Any],
-    is_partial: bool,
-) -> dict[str, Any]:
-    out_path = reports_dir / f"{dataset}_metrics.json"
-    if not is_partial or not out_path.is_file():
-        return new_payload
-    import json
-
-    existing = json.loads(out_path.read_text(encoding="utf-8"))
-    merged_models = dict(existing.get("models", {}))
-    merged_models.update(new_payload.get("models", {}))
-    existing["models"] = merged_models
-    best_name = max(
-        merged_models.keys(),
-        key=lambda k: float(merged_models[k].get("test", {}).get("pr_auc", 0.0)),
-    )
-    existing["best_model"] = best_name
-    existing["resources"] = new_payload.get("resources", existing.get("resources"))
-    return existing
+def _stage_config(cfg: dict[str, Any], partial: bool) -> dict[str, Any]:
+    cfg = dict(cfg)
+    run_id = uuid4().hex
+    try:
+        result = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, timeout=5,
+            check=True,
+        )
+        commit = result.stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        commit = None
+    cfg["_run_provenance"] = {"run_id": run_id, "git_commit": commit, "partial_run": partial}
+    if partial:
+        for key, default in (("models_dir", "models"), ("reports_dir", "reports")):
+            cfg[key] = str(Path(cfg.get(key, default)) / "partial" / run_id)
+    return cfg
 
 
 def _load_config(config_path: Path) -> dict[str, Any]:
@@ -180,8 +176,8 @@ def _train_tabular_suite(
                 "artifact_path": str(artifact_path.relative_to(ROOT)),
             }
 
-            if test_metrics["pr_auc"] > best_pr_auc:
-                best_pr_auc = test_metrics["pr_auc"]
+            if val_metrics["pr_auc"] > best_pr_auc:
+                best_pr_auc = val_metrics["pr_auc"]
                 best_model_name = m_name
                 best_bundle = bundle
                 best_thresh = thresh
@@ -215,6 +211,7 @@ def _train_tabular_suite(
 
 
 def run_baf_stage(cfg: dict[str, Any], models_override: list[str] | None = None) -> dict[str, Any]:
+    cfg = _stage_config(cfg, models_override is not None)
     seed = int(cfg.get("seed", 42))
     seed_everything(seed)
     tracker = MemoryTracker()
@@ -298,7 +295,7 @@ def run_baf_stage(cfg: dict[str, Any], models_override: list[str] | None = None)
             **hardware_summary(ROOT),
         },
     }
-    payload = _merge_partial_metrics(reports_dir, "baf", payload, models_override is not None)
+    payload.update(cfg["_run_provenance"])
     save_metrics_json(payload, reports_dir / "baf_metrics.json")
     update_comparison_tables(reports_dir)
     release_memory()
@@ -310,6 +307,7 @@ def run_paysim_stage(
     models_override: list[str] | None = None,
     mode_override: str | None = None,
 ) -> dict[str, Any]:
+    cfg = _stage_config(cfg, models_override is not None)
     seed = int(cfg.get("seed", 42))
     seed_everything(seed)
     tracker = MemoryTracker()
@@ -368,9 +366,10 @@ def run_paysim_stage(
         },
     }
     if mode == "post_hoc_audit":
+        payload.update(cfg["_run_provenance"])
         save_metrics_json(payload, reports_dir / "paysim_post_hoc_audit.json")
     else:
-        payload = _merge_partial_metrics(reports_dir, "paysim", payload, models_override is not None)
+        payload.update(cfg["_run_provenance"])
         save_metrics_json(payload, reports_dir / "paysim_metrics.json")
         update_comparison_tables(reports_dir)
     release_memory()
@@ -378,6 +377,7 @@ def run_paysim_stage(
 
 
 def run_ieee_cis_stage(cfg: dict[str, Any], models_override: list[str] | None = None) -> dict[str, Any]:
+    cfg = _stage_config(cfg, models_override is not None)
     seed = int(cfg.get("seed", 42))
     seed_everything(seed)
     tracker = MemoryTracker()
@@ -388,7 +388,7 @@ def run_ieee_cis_stage(cfg: dict[str, Any], models_override: list[str] | None = 
     split_cfg = cfg["split"]
 
     df = load_ieee_cis(raw_dir=raw_dir, cache_dir=cache_dir)
-    feat_df, num_cols, cat_cols = add_ieee_cis_point_in_time_features(df)
+    feat_df, num_cols, cat_cols = add_ieee_cis_point_in_time_features(df, ignore_unknown_device_history=True)
     del df
     release_memory()
 
@@ -410,11 +410,18 @@ def run_ieee_cis_stage(cfg: dict[str, Any], models_override: list[str] | None = 
     y_val = va_df["isFraud"].to_numpy(dtype=np.int64)
     y_test = te_df["isFraud"].to_numpy(dtype=np.int64)
 
-    preprocessor = TabularPreprocessor(all_num_cols, cat_cols, "isFraud", scale_numeric=True)
+    preprocessor = TabularPreprocessor(
+        all_num_cols, cat_cols, "isFraud", scale_numeric=True, ignore_unknown_device_history=True,
+    )
     x_train = preprocessor.fit_transform(tr_df)
     x_val = preprocessor.transform(va_df)
     x_test = preprocessor.transform(te_df)
     drift_rows = compute_drift_report(tr_df, te_df, (graph_cols + num_cols[:14]))
+    train_cards = tr_df["card1"].dropna().unique()
+    test_cards = te_df["card1"]
+    known_card = test_cards.notna().to_numpy()
+    seen_card = test_cards.isin(train_cards).to_numpy()
+    unseen_card = known_card & ~seen_card
     del tr_df, va_df, te_df
     release_memory()
 
@@ -428,13 +435,22 @@ def run_ieee_cis_stage(cfg: dict[str, Any], models_override: list[str] | None = 
         "models": suite["models"],
         "shap_top_features": suite["shap_top_features"],
         "drift_top_features": drift_rows[:10],
+        "test_card1_overlap": {
+            "seen_card_rows": int(seen_card.sum()),
+            "unseen_card_rows": int(unseen_card.sum()),
+            "missing_card_rows": int((~known_card).sum()),
+            "seen_share_of_known": float(seen_card.sum() / known_card.sum()) if known_card.any() else None,
+            "unseen_card_metrics": compute_classification_metrics(
+                y_test[unseen_card], suite["best_test_prob"][unseen_card], threshold=suite["best_thresh"],
+            ) if unseen_card.any() else None,
+        },
         "resources": {
             "peak_rss_gb": round(mem_stats["peak_rss_gb"], 3),
             "peak_vram_gb": round(mem_stats["peak_vram_gb"], 3),
             **hardware_summary(ROOT),
         },
     }
-    payload = _merge_partial_metrics(reports_dir, "ieee_cis", payload, models_override is not None)
+    payload.update(cfg["_run_provenance"])
     save_metrics_json(payload, reports_dir / "ieee_cis_metrics.json")
     update_comparison_tables(reports_dir)
     release_memory()
@@ -442,6 +458,7 @@ def run_ieee_cis_stage(cfg: dict[str, Any], models_override: list[str] | None = 
 
 
 def run_ibm_aml_stage(cfg: dict[str, Any], models_override: list[str] | None = None) -> dict[str, Any]:
+    cfg = _stage_config(cfg, models_override is not None)
     seed = int(cfg.get("seed", 42))
     seed_everything(seed)
     tracker = MemoryTracker()
@@ -554,7 +571,7 @@ def run_ibm_aml_stage(cfg: dict[str, Any], models_override: list[str] | None = N
             "artifact_path": str((models_dir / "gnn_sage_gat.pt").relative_to(ROOT)),
         }
 
-        if float(gnn_res["test"]["roc_auc"]) > 0.55:
+        if float(gnn_res["val"]["roc_auc"]) > 0.55:
             ensemble_res = fit_calibrated_stacker(
                 val_scores={"tabular_best": suite["best_val_prob"], "gnn_link": gnn_res["val_probs"]},
                 y_val=y_val,
@@ -594,7 +611,7 @@ def run_ibm_aml_stage(cfg: dict[str, Any], models_override: list[str] | None = N
             **hardware_summary(ROOT),
         },
     }
-    payload = _merge_partial_metrics(reports_dir, "ibm_aml", payload, models_override is not None)
+    payload.update(cfg["_run_provenance"])
     save_metrics_json(payload, reports_dir / "ibm_aml_metrics.json")
     update_comparison_tables(reports_dir)
     release_memory()

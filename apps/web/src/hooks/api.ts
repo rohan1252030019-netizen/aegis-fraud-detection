@@ -338,7 +338,7 @@ export function useScoreBatchCsv() {
         await api.post<MlBatchScoreResponse>("/ml/score-batch", form, {
           params: { dataset: payload.dataset },
           headers: { "Content-Type": "multipart/form-data" },
-          timeout: 120_000,
+          timeout: 300_000,
         })
       ).data;
     },
@@ -432,7 +432,7 @@ export function useGenerateCaseBriefing() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (caseId: string) =>
-      (await api.post<CaseBriefingResult>(`/cases/${caseId}/briefing`, {})).data,
+      (await api.post<CaseBriefingResult>(`/cases/${caseId}/briefing`, {}, { timeout: 60_000 })).data,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["cases", orgId] });
     },

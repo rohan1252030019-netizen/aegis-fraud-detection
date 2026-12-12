@@ -368,6 +368,7 @@ export interface AuditCheckpoint {
   head_hash: string;
   anchor_backend?: string;
   key_id?: string | null;
+  signed?: boolean;
   created_at?: string | null;
   [key: string]: unknown;
 }

@@ -193,7 +193,7 @@ class OllamaIntelligenceClient:
     ) -> dict[str, Any]:
         """
         Queries local Ollama (Llama 3) for an investigator narrative brief.
-        If Ollama takes longer than 6s, fails SSRF checks, or is unavailable,
+        If Ollama times out, fails SSRF checks, or is unavailable,
         falls back cleanly to deterministic synthesis.
         """
         system_prompt = (
@@ -223,7 +223,9 @@ class OllamaIntelligenceClient:
                         "num_predict": 100,  # Fast generation limit
                     },
                 }
-                timeout = httpx.Timeout(connect=1.5, read=6.0, write=2.0, pool=1.0)
+                timeout = httpx.Timeout(
+                    connect=1.5, read=settings.OLLAMA_GENERATION_TIMEOUT_SECONDS, write=2.0, pool=1.0
+                )
                 with httpx.Client(timeout=timeout, follow_redirects=False, trust_env=False) as client:
                     with client.stream("POST", target_url, json=payload, headers=headers) as resp:
                         resp.raise_for_status()

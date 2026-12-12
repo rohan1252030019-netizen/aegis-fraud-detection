@@ -67,7 +67,8 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
-      <body className="bg-background text-foreground antialiased font-sans">
+      {/* Browser extensions can attach attributes to the body before hydration. */}
+      <body className="bg-background text-foreground antialiased font-sans" suppressHydrationWarning>
         <QueryProvider>{children}</QueryProvider>
       </body>
     </html>

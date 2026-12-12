@@ -231,12 +231,12 @@ class InvestigationJobManager:
     async def recover_interrupted_jobs(self) -> Dict[str, Any]:
         return await recover_interrupted_jobs()
 
-    async def diagnostics(self) -> Dict[str, Any]:
-        backend, info = self.resolve_execution_backend()
-        q = await queue_diagnostics()
+    async def diagnostics(self, org_id: uuid.UUID | None = None) -> Dict[str, Any]:
+        backend, info = await asyncio.to_thread(self.resolve_execution_backend)
+        q = await queue_diagnostics(org_id=org_id) if org_id is not None else {}
         return {
             "active_backend": backend,
-            "broker_probe": info.get("broker") or check_redis_broker(),
+            "broker_probe": info.get("broker") or await asyncio.to_thread(check_redis_broker),
             **q,
         }
 

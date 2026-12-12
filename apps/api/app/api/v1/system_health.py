@@ -1,6 +1,10 @@
 """AEGIS - Operational System Health, Model Registry, Lifecycle & Drift API."""
 from __future__ import annotations
 
+import asyncio
+import time
+from typing import Any
+
 from fastapi import APIRouter, Depends, HTTPException
 import pandas as pd
 from pydantic import BaseModel
@@ -8,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.core.dependencies import AdminAuth, CurrentAuth, DossierAuth, require_org
+from app.core.dependencies import DOSSIER_ROLES, AdminAuth, CurrentAuth, DossierAuth, SuperAdminAuth, require_org
 from app.db.database import AsyncSessionLocal, check_database, get_db
 from app.models.transaction import Transaction
 from app.services.audit_crypto import signing_status
@@ -46,18 +50,18 @@ async def get_pipeline_health(auth: CurrentAuth):
     models = model_registry.get_all()
     registry_health = model_registry.health()
     ollama_online = ollama_client.is_available()
-    queue_diag = await investigation_manager.diagnostics()
+    queue_diag = await investigation_manager.diagnostics(auth.org_id)
     job_counts = await investigation_manager.list_jobs(auth.org_id, limit=5) if auth.org_id else []
     sig_info = signing_status()
 
-    if auth.org_id is not None:
+    if auth.org_id is not None and auth.role in DOSSIER_ROLES:
         async with AsyncSessionLocal() as db:
             audit_chain = await verify_chain(db, auth.org_id)
             checkpoints = await list_checkpoints(db, auth.org_id, limit=10)
     else:
         audit_chain = {
             "status": "NOT_APPLICABLE",
-            "reason": "Caller has no organization; audit chains are tenant-scoped.",
+            "reason": "Audit-chain verification requires a tenant and audit access.",
         }
         checkpoints = []
 
@@ -217,7 +221,7 @@ async def list_registered_models(
 async def approve_registered_model(
     model_key: str,
     payload: ModelActionPayload,
-    auth: AdminAuth,
+    auth: SuperAdminAuth,
     db: AsyncSession = Depends(get_db),
 ):
     org_id = auth.org_id
@@ -267,7 +271,7 @@ async def approve_registered_model(
 async def activate_registered_model(
     model_key: str,
     payload: ModelActionPayload,
-    auth: AdminAuth,
+    auth: SuperAdminAuth,
     db: AsyncSession = Depends(get_db),
 ):
     org_id = auth.org_id
@@ -315,7 +319,7 @@ async def activate_registered_model(
 async def rollback_registered_model(
     model_key: str,
     payload: ModelActionPayload,
-    auth: AdminAuth,
+    auth: SuperAdminAuth,
     db: AsyncSession = Depends(get_db),
 ):
     try:
@@ -345,43 +349,27 @@ async def rollback_registered_model(
     return lifecycle_to_dict(rec)
 
 
-@router.get("/models/drift")
-async def get_model_drift(auth: DossierAuth, db: AsyncSession = Depends(get_db)):
-    """Compute live behavioral feature drift (PSI + KS) between older and recent tenant activity."""
-    org_id = require_org(auth)
-    txs = (
-        await db.execute(
-            select(Transaction)
-            .where(Transaction.org_id == org_id)
-            .order_by(Transaction.timestamp.asc())
-            .limit(10000)
-        )
-    ).scalars().all()
-    if len(txs) < 40:
-        return {
-            "status": "INSUFFICIENT_DATA",
-            "transactions_evaluated": len(txs),
-            "features": {},
-            "alerts": [],
-            "reason": "Need at least 40 tenant transactions to split baseline vs recent windows.",
-        }
+_DRIFT_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
+_DRIFT_CACHE_TTL_SECONDS = 600.0
 
+
+def _compute_drift_payload(rows: list[tuple[Any, ...]]) -> dict[str, Any]:
     df = pd.DataFrame(
         [
             {
-                "transaction_id": t.transaction_id,
-                "sender_account_id": t.sender_account_id,
-                "receiver_account_id": t.receiver_account_id,
-                "amount": float(t.amount),
-                "timestamp": t.timestamp.isoformat() if t.timestamp else "",
+                "transaction_id": tx_id,
+                "sender_account_id": sender,
+                "receiver_account_id": receiver,
+                "amount": float(amount),
+                "timestamp": ts.isoformat() if ts else "",
             }
-            for t in txs
+            for tx_id, sender, receiver, amount, ts in rows
         ]
     )
     mid = len(df) // 2
     base_slice, cur_slice = df.iloc[:mid], df.iloc[mid:]
-    base_accs = sorted(set(base_slice["sender_account_id"].astype(str)))[:150]
-    cur_accs = sorted(set(cur_slice["sender_account_id"].astype(str)))[:150]
+    base_accs = sorted(set(base_slice["sender_account_id"].astype(str)))[:50]
+    cur_accs = sorted(set(cur_slice["sender_account_id"].astype(str)))[:50]
 
     base_feats = pd.DataFrame([behavioral_detector.extract_features(a, base_slice) for a in base_accs])
     cur_feats = pd.DataFrame([behavioral_detector.extract_features(a, cur_slice) for a in cur_accs])
@@ -400,4 +388,42 @@ async def get_model_drift(auth: DossierAuth, db: AsyncSession = Depends(get_db))
             "reason": type(exc).__name__,
         }
         payload["feature_set"] = "BEHAVIORAL_ONLY"
+    return payload
+
+
+@router.get("/models/drift")
+async def get_model_drift(auth: DossierAuth, db: AsyncSession = Depends(get_db)):
+    """Compute live behavioral feature drift (PSI + KS) between older and recent tenant activity."""
+    org_id = require_org(auth)
+    cache_key = str(org_id)
+    now = time.monotonic()
+    cached = _DRIFT_CACHE.get(cache_key)
+    if cached and (now - cached[0]) < _DRIFT_CACHE_TTL_SECONDS:
+        return cached[1]
+
+    rows = (
+        await db.execute(
+            select(
+                Transaction.transaction_id,
+                Transaction.sender_account_id,
+                Transaction.receiver_account_id,
+                Transaction.amount,
+                Transaction.timestamp,
+            )
+            .where(Transaction.org_id == org_id)
+            .order_by(Transaction.timestamp.asc())
+            .limit(4000)
+        )
+    ).all()
+    if len(rows) < 40:
+        return {
+            "status": "INSUFFICIENT_DATA",
+            "transactions_evaluated": len(rows),
+            "features": {},
+            "alerts": [],
+            "reason": "Need at least 40 tenant transactions to split baseline vs recent windows.",
+        }
+
+    payload = await asyncio.to_thread(_compute_drift_payload, rows)
+    _DRIFT_CACHE[cache_key] = (time.monotonic(), payload)
     return payload

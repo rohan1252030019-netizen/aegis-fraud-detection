@@ -100,6 +100,7 @@ export default function CasesPage() {
   const [showExportModal, setShowExportModal] = useState(false);
 
   const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const pollGeneration = useRef(0);
   const elapsedTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
@@ -110,6 +111,7 @@ export default function CasesPage() {
   }, []);
 
   function clearTimers() {
+    pollGeneration.current += 1;
     if (pollTimerRef.current) {
       clearInterval(pollTimerRef.current);
       pollTimerRef.current = null;
@@ -177,6 +179,7 @@ export default function CasesPage() {
     }
 
     clearTimers();
+    const generation = pollGeneration.current;
     setInvestigating(true);
     setError("");
     setFeedbackSuccess("");
@@ -193,13 +196,18 @@ export default function CasesPage() {
       const startRes = await api.post(
         `/cases/${caseId}/investigate/${encodeURIComponent(resolvedAccount)}`
       );
+      if (generation !== pollGeneration.current) return;
       const initialJob: InvestigationJob = startRes.data;
       setActiveJob(initialJob);
 
       const jobId = initialJob.job_id;
+      let pollInFlight = false;
       pollTimerRef.current = setInterval(async () => {
+        if (pollInFlight || generation !== pollGeneration.current) return;
+        pollInFlight = true;
         try {
           const pollRes = await api.get(`/cases/investigations/${jobId}`);
+          if (generation !== pollGeneration.current) return;
           const job: InvestigationJob = pollRes.data;
           setActiveJob(job);
 
@@ -216,12 +224,16 @@ export default function CasesPage() {
             setInvestigating(false);
           }
         } catch (pollErr) {
+          if (generation !== pollGeneration.current) return;
           clearTimers();
           setError(getErrorMessage(pollErr));
           setInvestigating(false);
+        } finally {
+          pollInFlight = false;
         }
       }, 300);
     } catch (err) {
+      if (generation !== pollGeneration.current) return;
       clearTimers();
       setError(getErrorMessage(err));
       setInvestigating(false);
@@ -244,9 +256,10 @@ export default function CasesPage() {
     try {
       await api.post(`/cases/${caseId}/feedback`, {
         decision,
+        account_id: investigationData?.account_id || targetAccountId.trim() || undefined,
         notes: `Investigator recorded ${decision} after reviewing tiered evidence and SHAP drivers.`,
       });
-      setFeedbackSuccess(`Case decision recorded: ${decision}. Threat memory updated.`);
+      setFeedbackSuccess(`Case decision recorded: ${decision}. Feedback queued for review.`);
       void loadCases();
     } catch (err) {
       setError(getErrorMessage(err));

@@ -17,8 +17,15 @@ export function ApiModeBanner() {
       const detail = (event as CustomEvent<{ message?: string }>).detail;
       setError(detail?.message || "The live AEGIS API is unavailable.");
     }
+    function onApiOk() {
+      setError(null);
+    }
     window.addEventListener("aegis:api-error", onApiError);
-    return () => window.removeEventListener("aegis:api-error", onApiError);
+    window.addEventListener("aegis:api-ok", onApiOk);
+    return () => {
+      window.removeEventListener("aegis:api-error", onApiError);
+      window.removeEventListener("aegis:api-ok", onApiOk);
+    };
   }, []);
 
   if (DEMO_MODE) {

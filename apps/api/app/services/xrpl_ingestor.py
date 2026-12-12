@@ -74,6 +74,7 @@ def score_xrpl_account(
     orch: AegisPipelineOrchestrator | None = None,
     graph_v2_context: dict[str, Any] | None = None,
     p0_config: P0Config | None = None,
+    org_id: str | None = None,
 ) -> dict[str, Any]:
     """Score an XRPL account keeping Temporal + Graph Intelligence PRIMARY and flagging Champion ML separately.
 
@@ -99,7 +100,7 @@ def score_xrpl_account(
     ) if not df.empty else 0
 
     sig_vec = list(behav_ev.feature_vector) if hasattr(behav_ev, "feature_vector") else [0.0] * 8
-    t_matches = engine.threat_memory.search_similar_patterns(sig_vec, top_k=3) if len(sig_vec) == 8 else []
+    t_matches = engine.threat_memory.search_similar_patterns(sig_vec, top_k=3, org_id=org_id) if len(sig_vec) == 8 else []
     hist_score = max([float(m["historical_risk"]) for m in t_matches], default=0.0)
 
     # Combine Temporal + Graph V2 as PRIMARY domain anchor for XRPL payments
@@ -496,7 +497,9 @@ class XrplIngestionService:
                 sub_df, _ = await load_account_subgraph_transactions(db, org_id, acc_id)
                 scoring_df = sub_df if not sub_df.empty else poll_res.clean_df
                 g2_ctx = pipeline_orchestrator.graph_v2.build_context(scoring_df)
-                inv = score_xrpl_account(acc_id, scoring_df, orch=pipeline_orchestrator, graph_v2_context=g2_ctx)
+                inv = score_xrpl_account(
+                    acc_id, scoring_df, orch=pipeline_orchestrator, graph_v2_context=g2_ctx, org_id=str(org_id)
+                )
 
                 await persist_investigation(db, org_id, inv)
                 await apply_investigation_risk_to_account(db, org_id, acc_id, inv)

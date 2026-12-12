@@ -102,41 +102,44 @@ export function buildDossierCsv({ data, caseNumber }: DossierInput): string {
     ["Classification", data.risk_profile?.classification || "not reported"],
     ["Confidence", `${Math.round((data.risk_profile?.confidence || 0) * 100)}%`],
     ["Total Execution Time (ms)", String(data.total_execution_ms ?? "not reported")],
+    ["Briefing Provider", data.investigation_brief?.provider ?? "not reported"],
+    ["Briefing Model", data.investigation_brief?.model ?? "not reported"],
+    ["Investigation Briefing", data.investigation_brief?.narrative ?? "not reported"],
     [],
     ["SECTION 1: RULE-BASED EVIDENCE VERIFICATION"],
     ["Check Name", "Status", "Invariant Details"],
     ...(data.formal_verification?.checks || []).map((c: any) => [
-      sanitizeCsvCell(c.check_name),
-      sanitizeCsvCell(c.status),
-      sanitizeCsvCell(c.details || ""),
+      c.check_name,
+      c.status,
+      c.details || "",
     ]),
     [],
     ["SECTION 2: SHAP FEATURE ATTRIBUTION (EXPLAINABILITY)"],
     ["Feature Name", "Contribution Weight", "Impact"],
     ...(data.explainability?.contributions || []).map((c: any) => [
-      sanitizeCsvCell(c.feature),
-      sanitizeCsvCell(c.contribution),
-      sanitizeCsvCell(c.contribution > 0 ? "Elevates risk index" : "Reduces risk index"),
+      c.feature,
+      c.contribution,
+      c.contribution > 0 ? "Elevates risk index" : "Reduces risk index",
     ]),
     [],
     ["SECTION 3: THREAT MEMORY SYNDICATE CORROBORATION"],
     ["Pattern ID", "Similarity Score", "Topology", "Historical Resolution", "Analyst Notes"],
     ...(data.threat_memory_matches || []).map((m: any) => [
-      sanitizeCsvCell(m.pattern_id),
-      sanitizeCsvCell(`${Math.round(m.similarity_score * 100)}%`),
-      sanitizeCsvCell(m.topology_description || ""),
-      sanitizeCsvCell(m.confirmed_status),
-      sanitizeCsvCell(m.analyst_notes || ""),
+      m.pattern_id,
+      `${Math.round(m.similarity_score * 100)}%`,
+      m.topology_description || "",
+      m.confirmed_status,
+      m.analyst_notes || "",
     ]),
     [],
     ["SECTION 4: PIPELINE EXECUTION TRACE"],
     ["Stage", "Status", "Duration (ms)", "Input Records", "Output Records"],
     ...(data.pipeline_trace || []).map((s: any) => [
-      sanitizeCsvCell(s.stage),
-      sanitizeCsvCell(s.status),
-      sanitizeCsvCell(s.duration_ms ?? "not reported"),
-      sanitizeCsvCell(s.input_count ?? "not reported"),
-      sanitizeCsvCell(s.output_count ?? "not reported"),
+      s.stage,
+      s.status,
+      s.duration_ms ?? "not reported",
+      s.input_count ?? "not reported",
+      s.output_count ?? "not reported",
     ]),
   ];
 
@@ -187,6 +190,7 @@ export function buildDossierHtml({ data, caseNumber }: DossierInput): string {
 
     <h2>1. Local Intelligence Brief</h2>
     <div class="brief-box">
+      <strong>Provider:</strong> ${escapeHtml(data.investigation_brief?.provider || "not reported")}<br/>
       <strong>Model:</strong> ${escapeHtml(data.investigation_brief?.model || "not reported")}<br/><br/>
       ${escapeHtml(data.investigation_brief?.narrative || "No narrative available.")}
     </div>
@@ -362,6 +366,8 @@ export function buildSarPrintHtml({ data, caseNumber }: DossierInput): string {
 
   <h2>1. Local Intelligence Executive Summary</h2>
   <div class="box">
+    <strong>Provider:</strong> ${escapeHtml(data.investigation_brief?.provider || "not reported")}<br/>
+    <strong>Model:</strong> ${escapeHtml(data.investigation_brief?.model || "not reported")}<br/><br/>
     ${escapeHtml(data.investigation_brief?.narrative || "No narrative available.")}
   </div>
 

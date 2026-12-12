@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { RiskBadge } from "@/components/ui/RiskBadge";
 import { useGenerateCaseBriefing, useUpdateCase } from "@/hooks/api";
 import type { CaseItem } from "@/types/api";
+import { getErrorMessage } from "@/lib/api";
 import { AlertTriangle, CheckCircle2, FileText, ShieldCheck, Sparkles, XCircle } from "lucide-react";
 
 interface MlCaseEvidencePanelProps {
@@ -54,7 +55,7 @@ export function MlCaseEvidencePanel({ caseItem, onCaseUpdated }: MlCaseEvidenceP
       onCaseUpdated(updated);
       setActionMsg("Case status and assignment saved.");
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Failed to update case.");
+      setActionError(getErrorMessage(err));
     }
   }
 
@@ -72,7 +73,7 @@ export function MlCaseEvidencePanel({ caseItem, onCaseUpdated }: MlCaseEvidenceP
       setNoteText("");
       setActionMsg("Investigation note added.");
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Failed to add note.");
+      setActionError(getErrorMessage(err));
     }
   }
 
@@ -82,7 +83,7 @@ export function MlCaseEvidencePanel({ caseItem, onCaseUpdated }: MlCaseEvidenceP
       const result = await briefingMutation.mutateAsync(caseItem.id);
       onCaseUpdated({ ...caseItem, briefing_json: result });
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Failed to generate briefing.");
+      setActionError(getErrorMessage(err));
     }
   }
 

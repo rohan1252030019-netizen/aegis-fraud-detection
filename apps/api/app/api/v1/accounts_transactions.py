@@ -45,57 +45,64 @@ async def _queue_background_ingestion(
     from app.models.audit import IngestionJob
     from app.services.ingestion_jobs import ingestion_job_manager, job_dir
 
-    job = IngestionJob(
-        org_id=org_id,
-        filename=filename,
-        file_type=ext.upper(),
-        file_size_bytes=total_bytes,
-        status="QUEUED",
-        total_records=0,
-        valid_records=0,
-        quality_score=None,
-    )
-    db.add(job)
-    await db.flush()
+    with ingestion_job_manager.reserve_slot(org_id) as available:
+        if not available:
+            raise HTTPException(
+                status_code=429,
+                detail={"message": "The ingestion queue is full. Retry after an active upload finishes.",
+                        "error_code": "INGESTION_QUEUE_FULL"},
+            )
+        job = IngestionJob(
+            org_id=org_id,
+            filename=filename,
+            file_type=ext.upper(),
+            file_size_bytes=total_bytes,
+            status="QUEUED",
+            total_records=0,
+            valid_records=0,
+            quality_score=None,
+        )
+        db.add(job)
+        await db.flush()
 
-    source_path = job_dir() / f"{job.id}.{ext}"
-    def copy_upload() -> None:
-        with source_path.open("wb") as destination:
-            shutil.copyfileobj(file.file, destination, length=1024 * 1024)
+        source_path = job_dir() / f"{job.id}.{ext}"
+        def copy_upload() -> None:
+            with source_path.open("wb") as destination:
+                shutil.copyfileobj(file.file, destination, length=1024 * 1024)
 
-    try:
-        await file.seek(0)
-        await asyncio.to_thread(copy_upload)
-        await db.commit()
-    except Exception:
-        source_path.unlink(missing_ok=True)
-        raise
+        try:
+            await file.seek(0)
+            await asyncio.to_thread(copy_upload)
+            await db.commit()
+        except Exception:
+            source_path.unlink(missing_ok=True)
+            raise
 
-    snapshot = ingestion_job_manager.register(
-        job_id=str(job.id),
-        org_id=org_id,
-        filename=filename,
-        file_size_bytes=total_bytes,
-        source_path=str(source_path),
-        extension=ext,
-        actor_id=str(auth.user.id),
-        actor_email=auth.user.email,
-        proxy_ja3=proxy_ja3,
-    )
-    return JSONResponse(
-        status_code=202,
-        content={
-            "status": "QUEUED",
-            "job_id": str(job.id),
-            "filename": filename,
-            "file_size_bytes": total_bytes,
-            "progress": snapshot["progress"] if snapshot else 0,
-            "message": (
-                "Dataset accepted. Large uploads are ingested and analyzed in the "
-                "background; poll this job for real progress and results."
-            ),
-        },
-    )
+        snapshot = ingestion_job_manager.register(
+            job_id=str(job.id),
+            org_id=org_id,
+            filename=filename,
+            file_size_bytes=total_bytes,
+            source_path=str(source_path),
+            extension=ext,
+            actor_id=str(auth.user.id),
+            actor_email=auth.user.email,
+            proxy_ja3=proxy_ja3,
+        )
+        return JSONResponse(
+            status_code=202,
+            content={
+                "status": "QUEUED",
+                "job_id": str(job.id),
+                "filename": filename,
+                "file_size_bytes": total_bytes,
+                "progress": snapshot["progress"] if snapshot else 0,
+                "message": (
+                    "Dataset accepted. Large uploads are ingested and analyzed in the "
+                    "background; poll this job for real progress and results."
+                ),
+            },
+        )
 
 
 @router.get("/accounts")

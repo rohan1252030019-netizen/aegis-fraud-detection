@@ -23,7 +23,21 @@ def _entity_keys(df: pd.DataFrame) -> pd.DataFrame:
     return keys
 
 
-def add_ieee_cis_point_in_time_features(df: pd.DataFrame) -> tuple[pd.DataFrame, list[str], list[str]]:
+def unknown_device_mask(df: pd.DataFrame) -> pd.Series:
+    missing = []
+    for field in ("DeviceType", "DeviceInfo"):
+        if field in df:
+            missing.append(df[field].isna() | df[field].isin(["", "?", "__MISSING__"]))
+        else:
+            missing.append(pd.Series(True, index=df.index))
+    if not any(field in df for field in ("DeviceType", "DeviceInfo")) and "device_entity" in df:
+        return df["device_entity"].eq("D:?_?")
+    return missing[0] & missing[1]
+
+
+def add_ieee_cis_point_in_time_features(
+    df: pd.DataFrame, *, ignore_unknown_device_history: bool = False
+) -> tuple[pd.DataFrame, list[str], list[str]]:
     """Compute strictly past-only card/device velocity features along TransactionDT."""
     out = df.sort_values("TransactionDT", kind="mergesort").reset_index(drop=True)
     keys = _entity_keys(out)
@@ -49,6 +63,8 @@ def add_ieee_cis_point_in_time_features(df: pd.DataFrame) -> tuple[pd.DataFrame,
 
     dev_grp = out.groupby("device_entity", sort=False, observed=False)
     out["device_prior_tx_count"] = dev_grp.cumcount().to_numpy(dtype=np.float32)
+    if ignore_unknown_device_history:
+        out.loc[unknown_device_mask(out), "device_prior_tx_count"] = np.nan
 
     exclude = {
         "TransactionID",

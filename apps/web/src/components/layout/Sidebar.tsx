@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { Activity, LogOut, X } from "lucide-react";
 import { AegisLogo } from "@/components/ui/AegisLogo";
 import { api } from "@/lib/api";
@@ -12,7 +12,7 @@ import {
   navItemsForRole,
   type NavGroup,
 } from "@/lib/nav";
-import { useAuth, clearAuthSession } from "@/hooks/useAuth";
+import { AUTH_REFRESH_KEY, useAuth, clearAuthSession } from "@/hooks/useAuth";
 import { APP_VERSION } from "@/lib/version";
 import { roleLabel } from "@/lib/roles";
 
@@ -22,7 +22,6 @@ interface SidebarProps {
 
 export function Sidebar({ onCloseMobile }: SidebarProps) {
   const pathname = usePathname();
-  const router = useRouter();
   const auth = useAuth();
   const [health, setHealth] = useState<{ status?: string; degraded_services?: string[] } | null>(null);
   const [healthLoaded, setHealthLoaded] = useState(false);
@@ -195,15 +194,16 @@ export function Sidebar({ onCloseMobile }: SidebarProps) {
             aria-label="Sign out"
             onClick={async () => {
               try {
-                await api.post("/auth/logout", {});
+                await api.post("/auth/logout", {
+                  refresh_token: window.localStorage.getItem(AUTH_REFRESH_KEY) ?? undefined,
+                });
               } catch {
                 // Local sign-out still proceeds if the API is unreachable.
               }
               clearAuthSession();
               // Hard navigation so the React Query cache and any in-memory
               // state from the previous identity are discarded.
-              router.replace("/login");
-              router.refresh();
+              window.location.replace("/login");
             }}
             className="cursor-pointer rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           >

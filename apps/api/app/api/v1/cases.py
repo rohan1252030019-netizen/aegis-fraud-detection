@@ -5,6 +5,7 @@ import asyncio
 import re
 import uuid
 from datetime import UTC, datetime
+from typing import Literal
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query, Request
 import pandas as pd
@@ -46,7 +47,7 @@ _ACCOUNT_RE = re.compile(r"(ACC_[A-Za-z0-9_]+)")
 
 
 class FeedbackPayload(BaseModel):
-    decision: str  # "TRUE_POSITIVE", "FALSE_POSITIVE", "NEEDS_REVIEW"
+    decision: Literal["TRUE_POSITIVE", "FALSE_POSITIVE", "NEEDS_REVIEW"]
     notes: str = ""
     analyst_name: str = "Senior AML Investigator"
     account_id: str | None = None
@@ -183,6 +184,7 @@ def build_feedback_record(
         analyst_notes=f"{analyst_name}: {notes}".strip(": "),
         origin="INVESTIGATOR_FEEDBACK",
         source_case=case.case_number,
+        org_id=str(case.org_id) if case.org_id is not None else None,
     )
 
 
@@ -298,7 +300,9 @@ async def generate_case_briefing(
     case = await _load_case_for_org(db, case_id, org_id)
 
     custom_text = payload.custom_briefing_text if payload else None
-    briefing_result = generate_and_verify_ml_case_briefing(case, custom_briefing_text=custom_text)
+    briefing_result = await asyncio.to_thread(
+        generate_and_verify_ml_case_briefing, case, custom_briefing_text=custom_text
+    )
     case.briefing_json = briefing_result
 
     ver = briefing_result.get("verification", {})
@@ -440,7 +444,7 @@ async def run_investigation(
         db, org_id, account_id, max_rows=settings.INVESTIGATION_MAX_TX_ROWS
     )
 
-    results = await asyncio.to_thread(orchestrator.run_account_investigation, account_id, df)
+    results = await asyncio.to_thread(orchestrator.run_account_investigation, account_id, df, org_id=str(org_id))
     results["case_id"] = case_id
     results["subgraph_scope"] = subgraph_meta
     record = await persist_investigation(db, org_id, results, case_id=case_id)
@@ -537,9 +541,10 @@ async def submit_case_feedback(
         "decision": payload.decision,
         "status": case.status,
         "threat_memory_updated": True,
+        "threat_memory_status": record.verification_status,
         "pattern_id": record.pattern_id,
         "feature_signature": record.feature_signature,
-        "message": "Analyst feedback persisted to Threat Memory successfully.",
+        "message": "Analyst feedback was stored in quarantine for review.",
     }
 
 
@@ -562,7 +567,7 @@ async def run_what_if_analysis(
         db, org_id, account_id, max_rows=settings.WHATIF_MAX_TX_ROWS
     )
 
-    base = await asyncio.to_thread(orchestrator.run_account_investigation, account_id, df)
+    base = await asyncio.to_thread(orchestrator.run_account_investigation, account_id, df, org_id=str(org_id))
     base_score = base["risk_profile"]["composite_score"]
 
     # Compute counterfactual score by zeroing out ablated components

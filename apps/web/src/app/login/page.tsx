@@ -1,18 +1,15 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { AlertTriangle } from "lucide-react";
 import { AegisLogo } from "@/components/ui/AegisLogo";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { writeAuthSession } from "@/hooks/useAuth";
-
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+import { BASE_URL } from "@/lib/api";
 
 export default function LoginPage() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -54,7 +51,7 @@ export default function LoginPage() {
         access_token: data.access_token,
         refresh_token: data.refresh_token,
       });
-      router.replace("/dashboard");
+      window.location.replace("/dashboard");
     } catch (err: any) {
       setError(
         err?.message === "Failed to fetch"

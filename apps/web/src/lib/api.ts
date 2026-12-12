@@ -1,4 +1,5 @@
 import axios, { AxiosResponse, InternalAxiosRequestConfig } from "axios";
+import { clearAuthSession } from "@/hooks/useAuth";
 import {
   MOCK_OVERVIEW_METRICS,
   MOCK_ALERTS,
@@ -21,7 +22,7 @@ import {
   DEMO_PIPELINE_HEALTH,
 } from "./demoMocks";
 
-const BASE_URL =
+export const BASE_URL =
   process.env.NEXT_PUBLIC_API_URL ||
   (typeof window !== "undefined"
     ? `http://${window.location.hostname}:8000`
@@ -40,7 +41,7 @@ export function isDemoMode(): boolean {
 export const api = axios.create({
   baseURL: `${BASE_URL}/api/v1`,
   headers: { "Content-Type": "application/json" },
-  timeout: 30000,
+  timeout: 60000,
 });
 
 api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
@@ -281,8 +282,7 @@ async function refreshAccessToken(): Promise<string | null> {
 
 function clearSessionAndRedirect(): void {
   if (typeof window === "undefined") return;
-  localStorage.removeItem("aegis_token");
-  localStorage.removeItem("aegis_refresh_token");
+  clearAuthSession();
   if (!redirectingToLogin && window.location.pathname !== "/login") {
     redirectingToLogin = true;
     window.location.replace("/login?reason=session_expired");
@@ -295,9 +295,13 @@ function clearSessionAndRedirect(): void {
 api.interceptors.response.use(
   (response: AxiosResponse) => {
     redirectingToLogin = false;
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("aegis:api-ok"));
+    }
     return response;
   },
   async (error: any) => {
+    if (axios.isCancel(error)) return Promise.reject(error);
     const originalConfig = error?.config;
     const url = originalConfig?.url || "";
     const status = error.response?.status;
@@ -316,6 +320,9 @@ api.interceptors.response.use(
       if (newToken) {
         originalConfig.headers = originalConfig.headers || {};
         originalConfig.headers.Authorization = `Bearer ${newToken}`;
+        if (url === "/auth/logout") {
+          originalConfig.data = { refresh_token: localStorage.getItem("aegis_refresh_token") ?? undefined };
+        }
         return api.request(originalConfig);
       }
       clearSessionAndRedirect();
@@ -328,10 +335,9 @@ api.interceptors.response.use(
       error.code === "ERR_NETWORK" ||
       error.code === "ECONNABORTED" ||
       error.code === "ECONNREFUSED" ||
-      status === 404 ||
       status >= 500;
 
-    if (DEMO_MODE && isNetworkError) {
+    if (DEMO_MODE && (isNetworkError || status === 404)) {
       const method = (originalConfig?.method || "get").toLowerCase();
       const mockData = getMockResponse(url, method);
 
@@ -358,7 +364,11 @@ api.interceptors.response.use(
     if (error && typeof error === "object") {
       error.message = message;
     }
-    if (typeof window !== "undefined") {
+    if (
+      typeof window !== "undefined" &&
+      isNetworkError &&
+      !originalConfig?.suppressGlobalError
+    ) {
       window.dispatchEvent(
         new CustomEvent("aegis:api-error", { detail: { url, message, status } })
       );

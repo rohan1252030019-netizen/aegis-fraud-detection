@@ -206,12 +206,14 @@ async def execute_claimed_job(
                 _fail_stage(stage_name, meta.get("error", "Stage failed"))
 
         runner = pipeline_fn or pipeline_orchestrator.run_account_investigation
+        tenant_context = {"org_id": str(record.org_id)} if pipeline_fn is None else {}
         result = await asyncio.to_thread(
             runner,
             record.account_id,
             df,
             progress_callback=stage_callback,
             cancellation_check=lambda: cancel_flag,
+            **tenant_context,
         )
 
         # Refresh ownership & cancel state right after heavy compute
@@ -469,7 +471,7 @@ async def execute_batch_scoring(
         await pipeline_orchestrator.sync_with_lifecycle_db(db)
         for acc_id in selected:
             df, _ = await load_account_subgraph_transactions(db, org_uuid, acc_id)
-            inv = await asyncio.to_thread(pipeline_orchestrator.run_account_investigation, acc_id, df)
+            inv = await asyncio.to_thread(pipeline_orchestrator.run_account_investigation, acc_id, df, org_id=org_id)
             await persist_investigation(db, org_uuid, inv)
             await apply_investigation_risk_to_account(db, org_uuid, acc_id, inv)
             results.append({

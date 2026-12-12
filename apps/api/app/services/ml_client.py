@@ -212,7 +212,7 @@ class MLServiceClient:
             params={"dataset": dataset},
             files={"file": (filename or "batch.csv", file_bytes, "text/csv")},
             data=form_data,
-            timeout=120.0,
+            timeout=max(self.timeout_seconds, 300.0),
         )
 
     async def fetch_clusters(self, limit: int = 6) -> dict[str, Any]:

@@ -40,14 +40,14 @@ from fastapi import (
 )
 from pydantic import BaseModel, Field
 from sqlalchemy import asc, desc, func, select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 logger = logging.getLogger("aegis.api.ml_live")
 
 router = APIRouter()
 
 # Per-org sliding-window rate limiter for POST /ml/score
-_RATE_WINDOW_SECONDS = 60.0
+_RATE_WINDOW_SECONDS = 6.0
 _rate_buckets: dict[str, deque[float]] = defaultdict(deque)
 
 
@@ -126,10 +126,10 @@ class MlScoreResponse(BaseModel):
     case_number: str | None = None
 
 
-async def _persist_scored_event(db: AsyncSession, event: MlScoredEvent) -> None:
+async def _persist_scored_event(factory: async_sessionmaker[AsyncSession], event: MlScoredEvent) -> None:
     try:
-        db.add(event)
-        await db.commit()
+        async with factory.begin() as db:
+            db.add(event)
     except Exception:
         logger.exception("Failed background persistence for MlScoredEvent id=%s", event.id)
 
@@ -137,7 +137,7 @@ async def _persist_scored_event(db: AsyncSession, event: MlScoredEvent) -> None:
 @router.post("/score", response_model=MlScoreResponse)
 async def score_live_event(
     payload: MlScoreRequest,
-    auth: CurrentAuth,
+    auth: WriteAuth,
     background_tasks: BackgroundTasks,
     db: Annotated[AsyncSession, Depends(get_db)],
     ml_client: Annotated[MLServiceClient, Depends(get_ml_client)],
@@ -240,7 +240,7 @@ async def score_live_event(
         created_case_id = str(case_obj.id)
         created_case_number = case_obj.case_number
     else:
-        background_tasks.add_task(_persist_scored_event, db, event)
+        background_tasks.add_task(_persist_scored_event, async_sessionmaker(db.bind), event)
 
     logger.info(
         "Scored live ML event id=%s org_id=%s dataset=%s band=%s flagged=%s latency_ms=%.2f",
@@ -629,7 +629,7 @@ async def get_batch_schema(
 
 
 async def _persist_batch_flagged_events(
-    db: AsyncSession,
+    factory: async_sessionmaker[AsyncSession],
     *,
     org_id: str,
     created_by: str | None,
@@ -641,8 +641,8 @@ async def _persist_batch_flagged_events(
 ) -> None:
     try:
         now = datetime.now(UTC)
-        for row in flagged_rows[:500]:
-            db.add(
+        async with factory.begin() as db:
+            db.add_all([
                 MlScoredEvent(
                     id=uuid.uuid4(),
                     org_id=org_id,
@@ -663,16 +663,15 @@ async def _persist_batch_flagged_events(
                     },
                     created_by=created_by,
                     created_at=now,
-                )
-            )
-        await db.commit()
+                ) for row in flagged_rows[:500]
+            ])
     except Exception:
         logger.exception("Failed background persistence for batch flagged events org_id=%s", org_id)
 
 
 @router.post("/score-batch")
 async def score_batch_upload(
-    auth: CurrentAuth,
+    auth: WriteAuth,
     background_tasks: BackgroundTasks,
     db: Annotated[AsyncSession, Depends(get_db)],
     ml_client: Annotated[MLServiceClient, Depends(get_ml_client)],
@@ -727,7 +726,7 @@ async def score_batch_upload(
     if flagged_rows:
         background_tasks.add_task(
             _persist_batch_flagged_events,
-            db,
+            async_sessionmaker(db.bind),
             org_id=org_id,
             created_by=str(auth.user.id),
             dataset=dataset,

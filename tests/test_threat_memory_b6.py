@@ -64,6 +64,7 @@ def _frame() -> pd.DataFrame:
 
 
 class _Case:
+    org_id = "aegis-test-org"
     def __init__(self, case_number="CASE-20260101-0001", title="Mule account ACC_FEEDBACK_1"):
         self.case_number = case_number
         self.title = title

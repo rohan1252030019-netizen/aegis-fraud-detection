@@ -16,7 +16,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import text
+from sqlalchemy import event, text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -87,11 +87,31 @@ def build_async_engine(url: str, *, echo: bool | None = None) -> AsyncEngine:
             "timeout": settings.DB_CONNECT_TIMEOUT_SECONDS,
             "command_timeout": settings.DB_COMMAND_TIMEOUT_SECONDS,
         }
-    return create_async_engine(
+    async_engine = create_async_engine(
         resolved,
         echo=settings.DB_ECHO if echo is None else echo,
         **opts,
     )
+    if (
+        is_sqlite_url(resolved)
+        and async_engine.url.database not in {None, "", ":memory:"}
+        and async_engine.url.query.get("mode") != "memory"
+    ):
+        event.listen(async_engine.sync_engine, "connect", _enable_sqlite_wal)
+    return async_engine
+
+
+def _enable_sqlite_wal(connection: Any, _record: Any) -> None:
+    """Keep status and authentication reads available during bulk writes."""
+    cursor = connection.cursor()
+    try:
+        cursor.execute("PRAGMA journal_mode")
+        if cursor.fetchone()[0].lower() != "wal":
+            cursor.execute("PRAGMA journal_mode=WAL")
+            if cursor.fetchone()[0].lower() != "wal":
+                raise RuntimeError("Could not enable SQLite WAL for the local database")
+    finally:
+        cursor.close()
 
 
 DATABASE_URL = resolve_sqlite_url(settings.DATABASE_URL)

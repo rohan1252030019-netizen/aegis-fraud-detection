@@ -15,9 +15,12 @@ def add_ibm_aml_tabular_features(df: pd.DataFrame) -> tuple[pd.DataFrame, list[s
     out["amount_paid_log1p"] = np.log1p(np.maximum(amt_paid, 0.0)).astype(np.float32)
     out["amount_recv_log1p"] = np.log1p(np.maximum(amt_recv, 0.0)).astype(np.float32)
     out["recv_to_paid_ratio"] = np.clip(amt_recv / (amt_paid + 1e-3), 0.0, 100.0).astype(np.float32)
-    out["currency_mismatch_flag"] = (
-        out["payment_currency"].astype(str) != out["receiving_currency"].astype(str)
-    ).astype(np.float32)
+    if "payment_currency" in out.columns and "receiving_currency" in out.columns:
+        out["currency_mismatch_flag"] = (
+            out["payment_currency"].astype(str) != out["receiving_currency"].astype(str)
+        ).astype(np.float32)
+    else:
+        out["currency_mismatch_flag"] = np.zeros(len(out), dtype=np.float32)
     out["hour_of_day"] = ((ts / 3600.0) % 24.0).astype(np.float32)
 
     from_grp = out.groupby("from_account", sort=False, observed=False)

@@ -75,6 +75,7 @@ function asText(value: unknown): string {
 export default function ModelIntelligencePage() {
   const perms = usePermissions();
   const allowed = perms.ready && perms.canAdmin;
+  const canGovern = perms.role === "SUPER_ADMIN";
 
   const modelsQuery = useModels(allowed);
   const driftQuery = useModelDrift(allowed);
@@ -98,7 +99,7 @@ export default function ModelIntelligencePage() {
   }
 
   async function runLifecycleAction() {
-    if (!pending) return;
+    if (!pending || !canGovern) return;
     setError("");
     setActionMsg("");
     setSubmitting(true);
@@ -131,7 +132,7 @@ export default function ModelIntelligencePage() {
       <div className="space-y-6">
         <PageHeader
           title="Model Intelligence &amp; Lifecycle"
-          description="Registry reads and lifecycle mutations require an administrator role."
+          description="Administrators can read the registry. Global lifecycle changes require a super administrator."
         />
         <Card>
           <CardContent className="flex items-start gap-3 p-6 text-sm text-muted-foreground">
@@ -348,13 +349,13 @@ export default function ModelIntelligencePage() {
                 )}
 
                 <div className="flex flex-wrap items-center gap-2 border-t border-border/40 pt-2">
-                  <Button variant="outline" size="sm" onClick={() => setPending({ model, action: "approve" })}>
+                  <Button variant="outline" size="sm" disabled={!canGovern} onClick={() => setPending({ model, action: "approve" })}>
                     Approve
                   </Button>
-                  <Button variant="outline" size="sm" onClick={() => setPending({ model, action: "activate" })}>
+                  <Button variant="outline" size="sm" disabled={!canGovern} onClick={() => setPending({ model, action: "activate" })}>
                     Activate
                   </Button>
-                  <Button variant="ghost" size="sm" onClick={() => setPending({ model, action: "rollback" })}>
+                  <Button variant="ghost" size="sm" disabled={!canGovern} onClick={() => setPending({ model, action: "rollback" })}>
                     Roll back
                   </Button>
                   {model.lifecycle?.is_active && (

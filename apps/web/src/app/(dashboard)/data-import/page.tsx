@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { api, getErrorMessage, isDemoMode } from "@/lib/api";
 import { PIPELINE_STAGES } from "@/lib/pipelineStages";
 import { PageHeader } from "@/components/ui/page-header";
@@ -101,6 +101,9 @@ export default function DataImportPage() {
   const [error, setError] = useState<string | null>(null);
   const [resultMetrics, setResultMetrics] = useState<PipelineExecutionMetrics | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const pollingRef = useRef<AbortController | null>(null);
+
+  useEffect(() => () => pollingRef.current?.abort(), []);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const schemaRef = useRef<HTMLDivElement | null>(null);
 
@@ -415,20 +418,24 @@ export default function DataImportPage() {
     setValidationResult(null);
   }
 
-  async function pollIngestionJob(jobId: string, fallbackName: string) {
+  async function pollIngestionJob(jobId: string, fallbackName: string, signal: AbortSignal) {
     // The backend reports real stage/progress. This client wait is only a
     // safety net; it never fabricates completion.
     const deadline = Date.now() + 60 * 60 * 1000;
     let consecutivePollErrors = 0;
     while (Date.now() < deadline) {
       await new Promise((resolve) => setTimeout(resolve, 1500));
+      if (signal.aborted) return;
       let res;
       try {
         res = await api.get(`/upload/jobs/${encodeURIComponent(jobId)}`, {
-          timeout: 30000,
-        });
+          timeout: 60000,
+          signal,
+          suppressGlobalError: true,
+        } as Record<string, unknown>);
         consecutivePollErrors = 0;
       } catch (err: unknown) {
+        if (signal.aborted) return;
         const status = (err as { response?: { status?: number } })?.response?.status;
         // Retry transient network/timeout/5xx hiccups during heavy 100 MB ingestion
         if (!status || status >= 500) {
@@ -502,6 +509,9 @@ export default function DataImportPage() {
       return;
     }
 
+    pollingRef.current?.abort();
+    const controller = new AbortController();
+    pollingRef.current = controller;
     setUploading(true);
     setProgress(10);
     setStageText("Uploading dataset...");
@@ -523,8 +533,10 @@ export default function DataImportPage() {
         res = await api.post("/upload", formData, {
           headers: { "Content-Type": "multipart/form-data" },
           timeout: 300000,
+          signal: controller.signal,
         });
       } catch (uploadErr: any) {
+        if (controller.signal.aborted) return;
         if (uploadErr.response?.data?.detail) {
           throw uploadErr;
         }
@@ -571,12 +583,13 @@ export default function DataImportPage() {
         setStageText(
           res.data.message || "Queued for background ingestion..."
         );
-        await pollIngestionJob(res.data.job_id, file.name);
+        await pollIngestionJob(res.data.job_id, file.name, controller.signal);
       } else {
         setProgress(100);
         applyIngestionSuccess(res.data, file.name);
       }
     } catch (err: any) {
+      if (controller.signal.aborted) return;
       if (err.response?.data?.detail) {
         const detail = err.response.data.detail;
         if (typeof detail === "object" && !Array.isArray(detail)) {
@@ -603,8 +616,13 @@ export default function DataImportPage() {
       }
     } finally {
       clearInterval(progressTimer);
-      setUploading(false);
-      setStageText(null);
+      if (pollingRef.current === controller) {
+        pollingRef.current = null;
+        if (!controller.signal.aborted) {
+          setUploading(false);
+          setStageText(null);
+        }
+      }
     }
   }
 

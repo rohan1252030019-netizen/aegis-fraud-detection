@@ -14,6 +14,17 @@ from src.evaluation.metrics import (
 from src.features.temporal_encoders import TabularPreprocessor
 
 
+def test_training_target_encoding_uses_only_prior_labels():
+    train = pd.DataFrame({"cat": ["a", "a", "b", "a"], "y": [1, 0, 1, 0]})
+    changed = train.assign(y=[1, 0, 0, 1])
+    encoder = TabularPreprocessor([], ["cat"], "y", scale_numeric=False)
+    original = encoder.fit_transform(train)
+    modified = encoder.fit_transform(changed)
+    np.testing.assert_array_equal(original["cat__te"][:3], modified["cat__te"][:3])
+    assert original["cat__te"].iloc[3] != modified["cat__te"].iloc[3]
+    assert encoder.transform(pd.DataFrame({"cat": ["unseen"]}))["cat__te"].iloc[0] == 0.5
+
+
 def test_chronological_split_has_no_future_leakage():
     df = pd.DataFrame(
         {

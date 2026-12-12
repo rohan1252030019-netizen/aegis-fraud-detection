@@ -776,6 +776,7 @@ def checkpoint_to_dict(cp: AuditCheckpoint) -> dict[str, Any]:
         "checkpoint_hash": cp.checkpoint_hash,
         "key_id": cp.key_id,
         "signature": cp.signature,
+        "signed": bool(cp.signature and cp.key_id),
         "anchor_backend": cp.anchor_backend,
         "anchor_reference": cp.anchor_reference,
         "anchored_at": _utc_iso(cp.anchored_at) if cp.anchored_at else None,

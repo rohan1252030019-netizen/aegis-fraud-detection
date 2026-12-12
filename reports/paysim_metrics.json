@@ -44,17 +44,17 @@
         "roc_auc": 0.893910452996656,
         "recall_at_1pct_fpr": 0.10798004987531172,
         "precision_at_1000": 0.246,
-        "threshold": 0.010036870135190496,
-        "f1": 0.12833426599515016,
-        "precision": 0.2546262028127313,
-        "recall": 0.085785536159601,
+        "threshold": 0.05,
+        "f1": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
         "brier": 0.0041671729980816115,
         "ece": 0.003696444635108937,
         "confusion_matrix": {
-          "tn": 950727,
-          "fp": 1007,
-          "fn": 3666,
-          "tp": 344
+          "tn": 951734,
+          "fp": 0,
+          "fn": 4010,
+          "tp": 0
         },
         "calibration_curve": {
           "prob_true": [
@@ -119,17 +119,17 @@
         "roc_auc": 0.999126655770931,
         "recall_at_1pct_fpr": 0.9982543640897755,
         "precision_at_1000": 1.0,
-        "threshold": 0.0,
-        "f1": 0.008356307970584129,
-        "precision": 0.004195684199953125,
-        "recall": 1.0,
+        "threshold": 0.05,
+        "f1": 0.9988768251591165,
+        "precision": 0.9997501873594804,
+        "recall": 0.9980049875311721,
         "brier": 1.3506831894403406e-05,
         "ece": 1.4465820503963876e-05,
         "confusion_matrix": {
-          "tn": 0,
-          "fp": 951734,
-          "fn": 0,
-          "tp": 4010
+          "tn": 951733,
+          "fp": 1,
+          "fn": 8,
+          "tp": 4002
         },
         "calibration_curve": {
           "prob_true": [
@@ -200,17 +200,17 @@
         "roc_auc": 0.9978802992518703,
         "recall_at_1pct_fpr": 0.9957605985037407,
         "precision_at_1000": 1.0,
-        "threshold": 0.0,
-        "f1": 0.008356307970584129,
-        "precision": 0.004195684199953125,
-        "recall": 1.0,
-        "brier": 1.9463132911702928e-05,
-        "ece": 2.0771645658151653e-05,
+        "threshold": 0.05,
+        "f1": 0.9978757965762839,
+        "precision": 1.0,
+        "recall": 0.9957605985037407,
+        "brier": 1.9463141908661827e-05,
+        "ece": 2.0771651507582738e-05,
         "confusion_matrix": {
-          "tn": 0,
-          "fp": 951734,
-          "fn": 0,
-          "tp": 4010
+          "tn": 951734,
+          "fp": 0,
+          "fn": 17,
+          "tp": 3993
         },
         "calibration_curve": {
           "prob_true": [
@@ -225,7 +225,7 @@
           ],
           "prob_pred": [
             0.0,
-            0.23096,
+            0.23095,
             0.39442,
             0.42089,
             0.56639,
@@ -380,5 +380,20 @@
     "free_disk_gb": 59.19,
     "cache_gb": 1.055,
     "models_gb": 0.007
+  },
+  "test_reevaluation": {
+    "date": "2026-12-11",
+    "split": "cache/paysim/replay_test.parquet",
+    "procedure": "Scored the existing artifacts on the held-out replay split at the deployed 0.05 threshold floor. Original validation metrics and training metadata are historical.",
+    "previous_reported_test_thresholds": {
+      "lightgbm": 0.0,
+      "xgboost": 0.0,
+      "logistic_regression": 0.010036870135190496
+    },
+    "artifact_sha256": {
+      "lightgbm": "8bd7b1b4bbe01fcaab84e93fe11807ae44508d8e3bd99c7683629bc9d2ea04de",
+      "xgboost": "e30fe5b3493a99c158171e7c2cc8041dc77f43a73f6f916921ab5f249547e478",
+      "logistic_regression": "78465197a6fde26933fcab40fb947dad2c81650b9e3c948e7ca32cfdda6dff7b"
+    }
   }
 }

@@ -100,7 +100,11 @@ def test_rbac_user_management_403_auditing_upload_traversal_and_analytics(tmp_pa
                     full_name="Viewer Sec",
                     role=UserRole.VIEWER.value,
                 )
-                db.add_all([admin, viewer])
+                super_admin = User(
+                    org_id=org.id, email="super@sec.test", hashed_password=admin.hashed_password,
+                    full_name="Super Admin Sec", role=UserRole.SUPER_ADMIN.value,
+                )
+                db.add_all([admin, viewer, super_admin])
                 db.add(Account(org_id=org.id, account_id="ACC_A1", risk_level="CRITICAL", composite_risk_score=91.0))
                 db.add(Account(org_id=org.id, account_id="ACC_A2", risk_level="LOW", composite_risk_score=10.0))
                 db.add(
@@ -114,11 +118,12 @@ def test_rbac_user_management_403_auditing_upload_traversal_and_analytics(tmp_pa
                     )
                 )
                 await db.commit()
-                return org.id, admin.id, viewer.id
+                return org.id, admin.id, viewer.id, super_admin.id
 
-        org_id, admin_id, viewer_id = asyncio.run(_seed())
+        org_id, admin_id, viewer_id, super_admin_id = asyncio.run(_seed())
         admin_tok = create_access_token({"sub": str(admin_id), "org_id": str(org_id), "role": "ADMIN", "email": "admin@sec.test"})
         viewer_tok = create_access_token({"sub": str(viewer_id), "org_id": str(org_id), "role": "VIEWER", "email": "viewer@sec.test"})
+        super_tok = create_access_token({"sub": str(super_admin_id), "org_id": str(org_id)})
 
         with client:
             # 1. VIEWER blocked from audit and user management -> emits audited 403 AUTHZ_DENIED!
@@ -127,6 +132,12 @@ def test_rbac_user_management_403_auditing_upload_traversal_and_analytics(tmp_pa
 
             r403_users = client.get("/api/v1/auth/users", headers={"Authorization": f"Bearer {viewer_tok}"})
             assert r403_users.status_code == 403
+            for action, body in (("role", {"role": "VIEWER"}), ("status", {"is_active": False})):
+                denied = client.patch(
+                    f"/api/v1/auth/users/{super_admin_id}/{action}",
+                    headers={"Authorization": f"Bearer {admin_tok}"}, json=body,
+                )
+                assert denied.status_code == 403
 
             # 2. Upload path traversal blocked cleanly with HTTP 400
             bad_upload = client.post(
@@ -176,9 +187,15 @@ def test_rbac_user_management_403_auditing_upload_traversal_and_analytics(tmp_pa
             # 5. Model lifecycle endpoint refuses unverified temporal_transformer
             m_list = client.get("/api/v1/models", headers={"Authorization": f"Bearer {admin_tok}"})
             assert m_list.status_code == 200
-            bad_act = client.post(
+            denied_act = client.post(
                 "/api/v1/models/temporal_transformer/approve",
                 headers={"Authorization": f"Bearer {admin_tok}"},
+                json={"version": "1.0.0"},
+            )
+            assert denied_act.status_code == 403
+            bad_act = client.post(
+                "/api/v1/models/temporal_transformer/approve",
+                headers={"Authorization": f"Bearer {super_tok}"},
                 json={"version": "1.0.0"},
             )
             assert bad_act.status_code == 400

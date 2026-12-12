@@ -5,6 +5,7 @@ import logging
 import os
 
 from app.core.security import get_password_hash
+from app.core.config import settings
 from app.models.enums import UserRole
 from app.models.user import Organization, User
 from sqlalchemy import select
@@ -18,7 +19,7 @@ DEV_SEED_PASSWORD = os.getenv("AEGIS_DEV_SEED_PASSWORD", "AegisLocal#2026")
 
 async def seed_dev_user_if_enabled(session: AsyncSession) -> bool:
     """Create the dev-only investigator@aegis.local user ONLY when ENV=dev."""
-    if os.getenv("ENV", "").strip().lower() != "dev":
+    if settings.is_production or os.getenv("ENV", "").strip().lower() != "dev":
         return False
 
     existing_user = (

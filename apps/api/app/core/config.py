@@ -37,9 +37,9 @@ class Settings(BaseSettings):
     DB_POOL_SIZE: int = 10
     DB_MAX_OVERFLOW: int = 20
     DB_POOL_RECYCLE_SECONDS: int = 1800
-    DB_POOL_TIMEOUT_SECONDS: int = 30
-    DB_CONNECT_TIMEOUT_SECONDS: int = 10
-    DB_COMMAND_TIMEOUT_SECONDS: int = 60
+    DB_POOL_TIMEOUT_SECONDS: int = 60
+    DB_CONNECT_TIMEOUT_SECONDS: int = 30
+    DB_COMMAND_TIMEOUT_SECONDS: int = 120
     DB_ECHO: bool = False
 
     # Ingestion / analysis limits. 0 means "no explicit limit" (the 250 MB
@@ -58,6 +58,8 @@ class Settings(BaseSettings):
     INGESTION_DETECTION_CONTEXT_ROWS: int = 10_000
     INGESTION_ANALYSIS_MAX_ACCOUNTS: int = 10
     INGESTION_JOB_DIR: str = "ingestion_jobs"
+    INGESTION_MAX_ACTIVE_JOBS: int = 8
+    INGESTION_MAX_ACTIVE_JOBS_PER_ORG: int = 3
     # /upload/validate only needs the header plus enough rows to inspect. The web
     # client uploads at most this many bytes and declares the real size in the
     # X-AEGIS-File-Size header, so validating a 250 MB file does not require a
@@ -68,9 +70,9 @@ class Settings(BaseSettings):
 
     # Login & token refresh brute-force protection (Redis-backed when configured,
     # with thread-safe in-process fallback).
-    LOGIN_RATE_LIMIT_ATTEMPTS: int = 5
+    LOGIN_RATE_LIMIT_ATTEMPTS: int = 30
     LOGIN_RATE_LIMIT_WINDOW_SECONDS: int = 60
-    REFRESH_RATE_LIMIT_ATTEMPTS: int = 30
+    REFRESH_RATE_LIMIT_ATTEMPTS: int = 120
     REFRESH_RATE_LIMIT_WINDOW_SECONDS: int = 60
 
     REDIS_HOST: str = "localhost"
@@ -86,8 +88,8 @@ class Settings(BaseSettings):
     CELERY_RESULT_BACKEND: str = ""
     INVESTIGATION_LEASE_SECONDS: int = 120
     INVESTIGATION_HEARTBEAT_SECONDS: int = 15
-    INVESTIGATION_SOFT_TIMEOUT_SECONDS: int = 180
-    INVESTIGATION_HARD_TIMEOUT_SECONDS: int = 240
+    INVESTIGATION_SOFT_TIMEOUT_SECONDS: int = 300
+    INVESTIGATION_HARD_TIMEOUT_SECONDS: int = 420
     INVESTIGATION_MAX_RETRIES: int = 3
     INVESTIGATION_RETRY_BASE_SECONDS: float = 2.0
 
@@ -110,8 +112,8 @@ class Settings(BaseSettings):
 
     # External ML Inference Service (src/api on port 8080)
     ML_SERVICE_URL: str = "http://127.0.0.1:8080"
-    ML_SERVICE_TIMEOUT_SECONDS: float = 10.0
-    ML_SCORE_RATE_LIMIT_PER_MINUTE: int = 60
+    ML_SERVICE_TIMEOUT_SECONDS: float = 1000.0
+    ML_SCORE_RATE_LIMIT_PER_MINUTE: int = 300
     ML_AUTO_CASE_RISK_BAND: str | None = None  # e.g. "CRITICAL" to auto-create cases; None = off
 
     SECRET_KEY: str = DEFAULT_SECRET_KEY
@@ -130,6 +132,7 @@ class Settings(BaseSettings):
     LLM_PROVIDER: str = "none"
     LLM_MODEL: str = "llama3"
     OLLAMA_BASE_URL: str = "http://localhost:11434"
+    OLLAMA_GENERATION_TIMEOUT_SECONDS: float = 120.0
     LLM_ALLOWED_HOSTS: list[str] | str = ["localhost", "127.0.0.1", "::1"]
     LLM_ALLOW_PRIVATE_NETWORKS: bool = False
     LLM_MAX_RESPONSE_BYTES: int = 65536
@@ -198,7 +201,7 @@ class Settings(BaseSettings):
 
     @property
     def is_production(self) -> bool:
-        return self.ENVIRONMENT == "production"
+        return self.ENVIRONMENT.strip().lower() == "production"
 
     def redis_url(self, db: int | None = None) -> str:
         target_db = self.REDIS_DB if db is None else db

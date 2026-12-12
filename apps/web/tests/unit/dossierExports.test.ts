@@ -5,6 +5,7 @@ import {
   buildDossierJson,
   buildDossierMarkdown,
   buildDossierText,
+  buildSarPrintHtml,
 } from "@/lib/dossierExports";
 
 const fullInput = {
@@ -30,6 +31,32 @@ const fullInput = {
 const sparseInput = { caseNumber: "", data: { account_id: "ACC1" } };
 
 describe("dossier export builders", () => {
+  it("escapes raw evidence fields once, including commas and quotes", () => {
+    const csv = buildDossierCsv({
+      ...sparseInput,
+      data: { ...sparseInput.data, formal_verification: { checks: [{
+        check_name: "Ledger check", status: "VERIFIED", details: 'Amount, "confirmed"',
+      }] } },
+    });
+    expect(csv).toContain('"Ledger check","VERIFIED","Amount, ""confirmed"""');
+  });
+
+  it("includes the briefing and its source in every export format", () => {
+    const input = {
+      ...fullInput,
+      data: {
+        ...fullInput.data,
+        investigation_brief: { model: "llama3", provider: "Ollama (Llama 3 Local)", narrative: "Evidence briefing." },
+      },
+    };
+    for (const build of [buildDossierCsv, buildDossierHtml, buildDossierJson, buildDossierMarkdown, buildDossierText, buildSarPrintHtml]) {
+      const report = build(input);
+      expect(report).toContain("Evidence briefing.");
+      expect(report).toContain("Ollama (Llama 3 Local)");
+      expect(report).toContain("llama3");
+    }
+  });
+
   it("labels the composite score as an unvalidated risk index", () => {
     expect(buildDossierText(fullInput)).toContain("UNVALIDATED_RISK_INDEX");
     expect(buildDossierMarkdown(fullInput)).toContain("Score Type");

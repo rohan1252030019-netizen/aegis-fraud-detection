@@ -75,6 +75,8 @@ class FraudPredictor:
         self.preprocessor = payload["preprocessor"]
         self.bundle: dict[str, Any] = payload["bundle"]
         self.threshold: float = float(payload.get("threshold", 0.5))
+        if self.dataset == "paysim":
+            self.threshold = max(0.05, self.threshold)
         self.feature_names: list[str] = list(payload.get("feature_names", []))
         est = self.bundle.get("model")
         if est is not None and type(est).__name__.startswith("XGB"):

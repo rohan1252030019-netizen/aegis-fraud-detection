@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 from pathlib import Path
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -75,6 +76,8 @@ def test_docker_files_and_compose_static_integrity():
     assert "service_healthy" in compose_text
 
     # Validate compose YAML if docker compose CLI is available
+    if shutil.which("docker") is None:
+        return
     docker = subprocess.run(["docker", "--version"], capture_output=True, text=True)
     if docker.returncode == 0:
         cfg = subprocess.run(

@@ -153,6 +153,7 @@ def require_roles(*allowed: str):
 
 
 WriteAuth = Annotated[AuthContext, Depends(require_roles(*WRITE_ROLES))]
+SuperAdminAuth = Annotated[AuthContext, Depends(require_roles(UserRole.SUPER_ADMIN.value))]
 DossierAuth = Annotated[AuthContext, Depends(require_roles(*DOSSIER_ROLES))]
 AdminAuth = Annotated[
     AuthContext,

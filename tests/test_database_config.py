@@ -5,6 +5,8 @@ import asyncio
 import sys
 from pathlib import Path
 
+from sqlalchemy import text
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "apps" / "api"))
@@ -62,11 +64,45 @@ def test_database_description_does_not_leak_credentials():
     assert "db.example" in description
 
 
-def test_database_health_round_trip():
-    health = asyncio.run(database.check_database())
+def test_sqlite_read_remains_available_during_large_uncommitted_write(tmp_path):
+    async def check_concurrency():
+        engine = database.build_async_engine(f"sqlite+aiosqlite:///{tmp_path.as_posix()}/ingest.db")
+        try:
+            async with engine.begin() as setup:
+                await setup.execute(text("CREATE TABLE upload_rows (body BLOB NOT NULL)"))
+            async with engine.begin() as writer:
+                assert await writer.scalar(text("PRAGMA journal_mode")) == "wal"
+                await writer.execute(text("PRAGMA cache_size = 10"))
+                await writer.execute(text("BEGIN"))
+                await writer.execute(text(
+                    "WITH RECURSIVE rows(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM rows WHERE n<256) "
+                    "INSERT INTO upload_rows SELECT zeroblob(4096) FROM rows"
+                ))
+                async with engine.connect() as reader:
+                    count = await asyncio.wait_for(
+                        reader.scalar(text("SELECT count(*) FROM upload_rows")), timeout=2
+                    )
+                    assert count == 0
+            async with engine.connect() as reader:
+                assert await reader.scalar(text("SELECT count(*) FROM upload_rows")) == 256
+        finally:
+            await engine.dispose()
+
+    asyncio.run(check_concurrency())
+
+
+def test_database_health_round_trip(tmp_path):
+    async def check_health():
+        engine = database.build_async_engine(f"sqlite+aiosqlite:///{tmp_path.as_posix()}/health.db")
+        try:
+            return await database.check_database(engine)
+        finally:
+            await engine.dispose()
+
+    health = asyncio.run(check_health())
     assert health["status"] == "CONNECTED", health
     assert health["latency_ms"] >= 0
-    assert health["dialect"] in {"sqlite", "postgresql"}
+    assert health["dialect"] == "sqlite"
 
 
 def test_every_table_compiles_on_both_dialects():

@@ -25,9 +25,9 @@ export function RiskIndexDisclosure() {
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <Info className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span>
-          Unvalidated risk index: composite scores are evidence-weighted indexes, not calibrated fraud probabilities.
-          Fusion abstentions appear as{" "}
-          <span className="font-mono text-2xs text-foreground">ABSTAIN_HUMAN_REVIEW</span>.
+          <strong className="font-semibold text-foreground">How to read risk scores.</strong>{" "}
+          Composite scores summarize evidence on a 0–100 scale for prioritizing investigations.
+          Fraud probabilities require separate calibration. When AEGIS abstains, an analyst reviews the case.
         </span>
         <Link
           href="/models"

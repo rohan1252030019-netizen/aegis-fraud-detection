@@ -7,7 +7,7 @@ import { Navbar } from "@/components/layout/Navbar";
 import { ApiModeBanner } from "@/components/layout/ApiModeBanner";
 import { RiskIndexDisclosure } from "@/components/layout/RiskIndexDisclosure";
 import { isDemoMode } from "@/lib/api";
-import { AUTH_TOKEN_KEY, cacheAuthUser } from "@/hooks/useAuth";
+import { AUTH_TOKEN_KEY, cacheAuthUser, clearAuthSession } from "@/hooks/useAuth";
 import { useMe } from "@/hooks/api";
 
 export default function DashboardLayout({
@@ -24,7 +24,7 @@ export default function DashboardLayout({
       setAuthorized(true);
       return;
     }
-    // The proxy normally redirects first; this covers a cleared localStorage.
+    clearAuthSession();
     router.replace("/login");
   }, [router]);
 
