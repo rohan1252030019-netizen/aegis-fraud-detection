@@ -1,0 +1,104 @@
+# AEGIS v3 — Release and Rollback Guide
+
+Status: **DRAFT**. No v3 release has been cut. This document defines the only
+conditions under which one may be cut, and how to undo it.
+
+## 1. Versioning
+
+- The v2 line remains tagged and shippable; v3 is developed on its own branch.
+- v3 releases use `v3.0.0-alpha.N` until every mandatory phase is `VERIFIED`.
+- A phase that is `BLOCKED` does not block a release **only if** its feature flag
+  is off by default and the UI reports it as unavailable, not as working.
+- The application version string is changed in exactly one place and surfaced by
+  `/health`; it must not claim v3 while running v2 code.
+
+## 2. Profiles and flags
+
+Every v3 capability is off by default on the `core` profile.
+
+| Flag | Default | Enables | Absent-runtime behaviour |
+| :--- | :--- | :--- | :--- |
+| `EVENT_OUTBOX_ENABLED` | `false` | Outbox rows on domain writes | Nothing; tables idle |
+| `OUTBOX_CONSUMER_ENABLED` | `false` | stream-lite consumer | Backlog grows visibly |
+| `KAFKA_ENABLED` | `false` | Kafka transport | Outbox remains the transport |
+| `REDIS_FEATURES_ENABLED` | `false` | Online feature reads | Batch features |
+| `TIMESCALE_READS_ENABLED` | `false` | Time-series endpoints | OLTP queries, or 503 |
+| `NEO4J_PROJECTION_ENABLED` | `false` | Durable graph | In-process graph |
+| `CLICKHOUSE_ANALYTICS_ENABLED` | `false` | Analytical endpoints | 503 with reason |
+
+Profiles: `core` (default), `stream-lite`, `stream`, `analytics`, `graph`.
+Starting a profile without its services is a configuration error and must fail
+at startup with a named missing dependency, not at request time.
+
+## 3. Migrations
+
+- Expand → backfill → shadow read → cutover → contract. No destructive migration
+  in the same release as the feature that needs it.
+- Every Alembic revision has a tested `downgrade()`.
+- SQLite must pass after every revision; Postgres-only DDL is guarded by dialect.
+- Backfills are chunked, resumable, tenant-scoped, and write progress rows.
+- A backup is taken before cutover and its restore is verified, not assumed.
+
+## 4. Rollback runbook
+
+### Outbox (Phase 1)
+1. `EVENT_OUTBOX_ENABLED=false`, `OUTBOX_CONSUMER_ENABLED=false`.
+2. Leave tables in place; no data loss. Downgrade drops them only on an explicit
+   cleanup release after the rollback window.
+
+### Timescale (Phase 2)
+1. `TIMESCALE_READS_ENABLED=false`; OLTP remains the source of truth.
+2. Drop continuous aggregates, then the hypertable, only after a backup.
+
+### Redis features (Phase 3)
+1. `REDIS_FEATURES_ENABLED=false`; scoring falls back to batch features.
+2. Delete the namespace with a bounded scan (never `KEYS *`).
+
+### Neo4j (Phase 4)
+1. `NEO4J_PROJECTION_ENABLED=false`; in-process graph resumes.
+2. Neo4j is a projection; it can be rebuilt from the outbox.
+
+### ClickHouse (Phase 5)
+1. `CLICKHOUSE_ANALYTICS_ENABLED=false`; analytics endpoints return 503.
+2. Tables may stay; replay rebuilds them.
+
+### Broken release
+1. Deploy the previous tag; flags default off, so no schema knowledge is needed.
+2. If a migration ran, run its `downgrade()` only after the backup check.
+3. Never roll back by editing data by hand.
+
+## 5. Release checklist
+
+- [ ] `ruff`, `pytest`, `tsc`, `eslint`, `vitest`, `next build` green on the
+      supported profile; results recorded with the commit.
+- [ ] Playwright smoke on `localhost` and `127.0.0.1`, including a wrong-schema
+      CSV that returns 422 without crashing the UI.
+- [ ] No secrets, `.env`, database, cache, model binary, or uploaded data in the
+      commit; `git ls-files` reviewed.
+- [ ] Every schema change has an upgrade and a downgrade.
+- [ ] Every new endpoint has a tenant-isolation test.
+- [ ] Every new dependency is pinned and audited.
+- [ ] Evidence files exist for every claimed metric.
+- [ ] Rollback runbook updated for anything shipping in this release.
+- [ ] Known limitations updated; unresolved items are stated, not hidden.
+- [ ] Servers started for testing are stopped; temp artifacts removed.
+
+## 6. Readiness verdict rubric
+
+| Verdict | Meaning |
+| :--- | :--- |
+| READY | Mandatory phases VERIFIED on the reference hardware; rollback proven |
+| READY FOR CONTROLLED PILOT | Core path VERIFIED; optional stores BLOCKED but flag-off and honest |
+| NOT READY | Any mandatory phase unverified, or any claim unsupported by evidence |
+
+The verdict is written at the end of `docs/v3/REPOSITORY_AUDIT.md` and must cite
+the evidence it rests on. “Not ready” with a precise blocker list is a valid,
+successful outcome.
+
+## 7. What a v3 release may never do
+
+- Freeze an account, block a payment, or move money automatically.
+- Present synthetic or demo data as live.
+- Claim a compliance certification or approvability.
+- Publish a metric without an evidence file.
+- Hide a degraded or unavailable subsystem behind empty charts.

@@ -1,0 +1,141 @@
+# AEGIS v3 — Target Architecture
+
+Status: **DESIGN** (nothing in this document is implemented or benchmarked yet)
+Companion: `REPOSITORY_AUDIT.md`, `IMPLEMENTATION_TRACKER.md`
+
+## 1. Principles
+
+1. **Additive, never a rewrite.** The v2 CSV/replay path, RBAC, audit chain, threat
+   memory, SHAP, Transformer, Isolation Forest, graph correlation and Ollama stay.
+2. **Flag-gated.** Every new store or consumer has an explicit enable flag. Absence
+   of Kafka/Neo4j/ClickHouse degrades to a documented path, not a 500.
+3. **Reversible.** Every schema change has a tested downgrade; every cutover has a
+   backout.
+4. **Honest.** No compliance certification, no copied metrics, no synthetic data
+   presented as live. Stale and unavailable states are visible in the UI.
+5. **Laptop-first.** A 16 GB Windows machine with a 6 GB RTX 4050 must be able to run
+   the core loop without the full distributed stack.
+
+## 2. Profiles
+
+| Profile | Services | Purpose |
+| :--- | :--- | :--- |
+| `core` (default) | Gateway + SQLite/Postgres + Redis + ML service + web | Existing v2 behaviour, no new dependencies |
+| `stream-lite` | core + outbox consumer + Redis feature store | Continuous state without Kafka |
+| `stream` | stream-lite + Kafka/Redpanda | Durable event backbone |
+| `analytics` | stream + TimescaleDB + ClickHouse | Time-series + columnar analytics |
+| `graph` | analytics + Neo4j | Durable entity graph |
+
+The `core` profile must remain green at all times. `analytics` and `graph` are
+optional and are not claimed as verified until their checks run on real services.
+
+## 3. Logical architecture
+
+```
+CSV / API / simulator
+        │  (existing writes, same transaction)
+        ▼
+  domain tables ──────────────► outbox(event_envelope)
+        │                              │
+        │                              ├── outbox consumer (stream-lite)
+        │                              │       ├── Redis online features
+        │                              │       ├── investigation state machine
+        │                              │       └── projections
+        │                              │
+        │                              └── Kafka producer (stream profile)
+        │                                      ├── Timescale writer
+        │                                      ├── ClickHouse writer
+        │                                      └── Neo4j projector
+        ▼
+  existing REST/UI ◄──── read models / analytics endpoints (flag-gated)
+```
+
+The outbox is the seam. It lets v3 be built and replayed with **zero** new
+infrastructure, then attach Kafka without changing producers.
+
+## 4. Event envelope
+
+One versioned envelope for every state change:
+
+| Field | Type | Rule |
+| :--- | :--- | :--- |
+| `event_id` | UUID string | producer-generated; idempotency key |
+| `event_type` | string | `domain.entity.action`, e.g. `transaction.ingested` |
+| `event_version` | int ≥ 1 | schema version; unknown versions are dead-lettered |
+| `occurred_at` | aware UTC datetime | naive datetimes rejected |
+| `org_id` | string | required; every consumer re-validates tenancy |
+| `aggregate_type` / `aggregate_id` | string | the entity the event is about |
+| `correlation_id` | string? | request/trace correlation |
+| `causation_id` | string? | the event that caused this one |
+| `producer` | string | service name, not a user email |
+| `payload` | object | schema-validated per `event_type` + version |
+
+Delivery is **at-least-once**. Consumers must be idempotent by `event_id`.
+Ordering is per aggregate, not global. Poison messages go to a dead-letter table
+with the validation error, never silently dropped.
+
+## 5. State and stores
+
+- **Postgres/SQLite (OLTP):** existing tables + outbox + consumer checkpoints +
+  dead letters. Remains the source of truth for cases and audit.
+- **Redis:** online feature keys `aegis:feat:{org}:{entity}:v{n}` with TTL, atomic
+  `HINCRBY`/script updates, and a freshness timestamp. Never the only copy.
+- **TimescaleDB:** `transactions` hypertable by `occurred_at`, compression and
+  retention policies, continuous aggregates for entity velocity.
+- **ClickHouse:** append-only event/score tables, `ReplacingMergeTree` by event id,
+  tenant/time sort keys for analytics.
+- **Neo4j:** account/device/beneficiary/transaction projection; idempotent `MERGE`
+  by stable keys; tenant property on every node and relationship.
+
+## 6. Investigation state machine
+
+States: `OPEN → TRIAGED → INVESTIGATING → ESCALATED → CLOSED` with explicit
+`REOPENED`. Transitions append evidence and audit rows; they never freeze accounts
+or move money. A transition is either analyst-driven or policy-driven with a
+recorded policy id. Restart recovery uses leases, not in-memory state.
+
+## 7. Failure semantics
+
+| Failure | Behaviour |
+| :--- | :--- |
+| Kafka down | Producer buffers in outbox; UI shows backlog, not “live” |
+| Redis down | Feature reads report stale/unavailable; scoring falls back to batch features |
+| Timescale down | OLTP queries keep serving; time-series endpoints return 503 with reason |
+| Neo4j down | Graph endpoints fall back to the in-process detector |
+| ClickHouse down | Analytics endpoints return 503; no empty chart pretending zero |
+| Poison event | Dead-letter row + metric + alert; consumer continues |
+| Replay storm | Idempotent writes; bounded consumer concurrency; backpressure visible |
+
+## 8. Migration strategy (expand → backfill → cutover → contract)
+
+1. **Expand:** add outbox + new tables/columns, keep old reads/writes.
+2. **Dual-write:** domain write + outbox row in one transaction.
+3. **Backfill:** chunked, resumable, idempotent copy into the new store.
+4. **Shadow read:** compare old vs new for a fixed fixture; publish parity evidence.
+5. **Cutover:** flip the read flag; keep the old path for one release.
+6. **Contract:** remove the old path only after the rollback window.
+
+Every step has a downgrade. SQLite dev/tests must pass at every step.
+
+## 9. Security model
+
+- Tenant (`org_id`) is mandatory on events and re-checked by every consumer.
+- Producers/consumers authenticate to the broker; no ambient trust.
+- Event schemas are validated; unknown versions are rejected, not coerced.
+- Replay/projection rebuild/admin actions emit audit events.
+- Secrets stay in the environment or a secret store; never in the repo, logs, or
+  event payloads.
+- No auto-freeze, no money movement. Those remain outside the system’s authority.
+
+## 10. Observability
+
+Required metrics: ingest rate, outbox backlog and age, consumer lag, feature
+freshness, projection lag, dead-letter count, error rate, p50/p95 latency.
+Health endpoints must distinguish `ok`, `degraded`, and `unavailable`, with a reason.
+
+## 11. Non-goals and non-claims
+
+- Not a certified compliance product. No SOC 2 / PCI / regulatory claim.
+- Not a real-time payment authorizer. It scores and investigates; humans decide.
+- No performance number is valid until `docs/v3/evidence/` contains the raw run
+  on named hardware with a named dataset.
