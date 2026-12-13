@@ -691,9 +691,11 @@ def evaluate_aegis_signals(
     accounts = list(ground_truth)
     for idx, acc in enumerate(accounts):
         if context is not None:
-            res = orchestrator.run_account_investigation(acc, df, context=context)
+            res = orchestrator.run_account_investigation(
+                acc, df, context=context, use_llm=False
+            )
         else:
-            res = orchestrator.run_account_investigation(acc, df)
+            res = orchestrator.run_account_investigation(acc, df, use_llm=False)
 
         risk = res.get("risk_profile") or {}
         layers = risk.get("layer_scores") or {}

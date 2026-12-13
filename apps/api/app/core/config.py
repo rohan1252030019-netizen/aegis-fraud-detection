@@ -132,7 +132,7 @@ class Settings(BaseSettings):
     LLM_PROVIDER: str = "none"
     LLM_MODEL: str = "llama3"
     OLLAMA_BASE_URL: str = "http://localhost:11434"
-    OLLAMA_GENERATION_TIMEOUT_SECONDS: float = 120.0
+    OLLAMA_GENERATION_TIMEOUT_SECONDS: float = 45.0
     LLM_ALLOWED_HOSTS: list[str] | str = ["localhost", "127.0.0.1", "::1"]
     LLM_ALLOW_PRIVATE_NETWORKS: bool = False
     LLM_MAX_RESPONSE_BYTES: int = 65536

@@ -190,6 +190,8 @@ class OllamaIntelligenceClient:
         top_shap_factors: list[str],
         threat_memory_matches: list[dict[str, Any]],
         formal_verification_status: str,
+        *,
+        use_llm: bool = True,
     ) -> dict[str, Any]:
         """
         Queries local Ollama (Llama 3) for an investigator narrative brief.
@@ -211,7 +213,7 @@ class OllamaIntelligenceClient:
             f"Explain key risk."
         )
 
-        if self.is_available():
+        if use_llm and self.is_available():
             try:
                 target_url, headers = self._build_pinned_request_target("/api/generate")
                 payload = {

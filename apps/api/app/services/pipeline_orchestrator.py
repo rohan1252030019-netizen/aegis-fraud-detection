@@ -293,6 +293,7 @@ class AegisPipelineOrchestrator:
         context: Optional[PipelineContext] = None,
         *,
         org_id: str | None = None,
+        use_llm: bool = True,
     ) -> dict[str, Any]:
         """
         Runs the complete, multi-layer verified detection pipeline for an account.
@@ -634,6 +635,7 @@ class AegisPipelineOrchestrator:
             top_shap_factors=explanation.top_risk_drivers,
             threat_memory_matches=t_matches,
             formal_verification_status=verif_report.overall_status,
+            use_llm=use_llm,
         )
 
         # Step 10b: Verify the LLM narrative against the ledger, then gate the dossier.

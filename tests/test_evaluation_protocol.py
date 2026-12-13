@@ -168,3 +168,31 @@ def test_evaluation_never_trains_or_writes_a_deployed_artifact(tmp_path, monkeyp
     assert stored["primary_method"] in stored["methods"]
     # The evaluation-only refit is explicitly labelled, not passed off as deployed.
     assert any("train-window refit" in name for name in stored["methods"])
+
+
+def test_llm_narration_can_be_disabled_without_network(monkeypatch):
+    """Offline evaluation must never touch Ollama, even when it is configured."""
+    from ml.llm.client import OllamaIntelligenceClient
+
+    client = OllamaIntelligenceClient(
+        base_url="http://127.0.0.1:11434", allow_private_networks=True
+    )
+
+    def _network_forbidden(*args, **kwargs):  # pragma: no cover - regression guard
+        raise AssertionError("offline evaluation attempted an LLM network call")
+
+    monkeypatch.setattr(client, "is_available", _network_forbidden)
+    monkeypatch.setattr(client, "_build_pinned_request_target", _network_forbidden)
+
+    brief = client.generate_investigation_brief(
+        account_id="A1",
+        composite_score=90.0,
+        risk_level="CRITICAL",
+        classification="MULE",
+        evidence_descriptions=["tx-1"],
+        top_shap_factors=["velocity"],
+        threat_memory_matches=[],
+        formal_verification_status="VERIFIED",
+        use_llm=False,
+    )
+    assert brief["provider"] == "Deterministic Grounded Synthesis"
