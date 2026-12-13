@@ -31,7 +31,7 @@ class FakeOrchestrator:
         self.ollama_client = FakeOllama()
         self.stages = stages
 
-    def run_account_investigation(self, account_id, df):
+    def run_account_investigation(self, account_id, df, **kwargs):
         return {
             "risk_profile": {"composite_score": 90.0, "risk_level": "CRITICAL"},
             "total_execution_ms": 12.5,
