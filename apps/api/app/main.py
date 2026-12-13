@@ -23,16 +23,16 @@ for _thread_env in (
 ):
     os.environ.setdefault(_thread_env, "1")
 
-from fastapi import FastAPI, HTTPException, Request, Response
-from fastapi.exceptions import RequestValidationError
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi import FastAPI, HTTPException, Request, Response  # noqa: E402
+from fastapi.exceptions import RequestValidationError  # noqa: E402
+from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
+from fastapi.responses import FileResponse, JSONResponse  # noqa: E402
 
-import app.models
-from app.api.v1 import api_router
-from app.core.config import settings, validate_runtime_settings
-from app.core.ja3 import extract_trusted_ja3_hash
-from app.core.observability import (
+import app.models  # noqa: E402
+from app.api.v1 import api_router  # noqa: E402
+from app.core.config import settings, validate_runtime_settings  # noqa: E402
+from app.core.ja3 import extract_trusted_ja3_hash  # noqa: E402
+from app.core.observability import (  # noqa: E402
     ACTIVE_LEASES_GAUGE,
     DB_CONNECTED_GAUGE,
     HTTP_ERRORS_TOTAL,
@@ -44,12 +44,12 @@ from app.core.observability import (
     correlation_id_ctx,
     render_prometheus_metrics,
 )
-from app.core.security import decode_token
-from app.db.database import AsyncSessionLocal, check_database, init_db
-from app.services.audit_log import append_event
-from app.services.job_store import queue_diagnostics
-from app.worker.celery_app import check_redis_broker
-from ml.registry import ModelRegistry
+from app.core.security import decode_token  # noqa: E402
+from app.db.database import AsyncSessionLocal, check_database, init_db  # noqa: E402
+from app.services.audit_log import append_event  # noqa: E402
+from app.services.job_store import queue_diagnostics  # noqa: E402
+from app.worker.celery_app import check_redis_broker  # noqa: E402
+from ml.registry import ModelRegistry  # noqa: E402
 
 configure_structured_logging(settings.LOG_FORMAT)
 logger = logging.getLogger("aegis.startup")

@@ -82,7 +82,11 @@ async def anchor_audit_checkpoint(
     auth: AdminAuth,
     db: AsyncSession = Depends(get_db),
 ):
-    """Seal and externally anchor a signed checkpoint over the verified chain tail."""
+    """Seal and externally anchor a checkpoint over the verified chain tail.
+
+    The checkpoint is cryptographically signed only when an Ed25519 key is
+    configured; otherwise it is anchored but reported as unsigned.
+    """
     org_id = require_org(auth)
     try:
         cp = await create_and_anchor_checkpoint(db, org_id)
