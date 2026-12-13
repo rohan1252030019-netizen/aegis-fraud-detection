@@ -165,6 +165,12 @@ class Settings(BaseSettings):
     XRPL_RECONNECT_BASE_SECONDS: float = 1.0
     XRPL_RECONNECT_MAX_SECONDS: float = 60.0
 
+    # Event plane (v3). Off by default: the v2 batch/replay path is unchanged.
+    EVENT_OUTBOX_ENABLED: bool = False
+    EVENT_OUTBOX_CONSUMER_ENABLED: bool = False
+    EVENT_OUTBOX_BATCH_SIZE: int = 100
+    EVENT_OUTBOX_LEASE_SECONDS: int = 300
+
     # Live Hybrid GNN Serving (Feature-flagged default OFF)
     ENABLE_LIVE_GNN: bool = False
     GNN_TIMEOUT_MS: float = 300.0

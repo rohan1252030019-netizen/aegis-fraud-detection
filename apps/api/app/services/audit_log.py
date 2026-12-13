@@ -27,6 +27,7 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.events.outbox import emit_event
 from app.models.audit_log import AuditCheckpoint, AuditEvent
 from app.services.audit_anchor import LocalFileAnchorBackend, get_anchor_backend
 from app.services.audit_crypto import (
@@ -246,6 +247,27 @@ async def _append_once(
     async with db.begin_nested():
         db.add(event)
         await db.flush()
+
+    # Dual-write: the audit row and its event share one transaction, so a
+    # rollback never leaves an event describing an audit entry that vanished.
+    if org_uuid is not None:
+        await emit_event(
+            db,
+            event_type="audit.event.appended",
+            org_id=org_uuid,
+            aggregate_type="audit_event",
+            aggregate_id=str(event.id),
+            payload={
+                "audit_event_id": str(event.id),
+                "action": action,
+                "entity_type": entity_type,
+                "entity_id": entity_id,
+                "outcome": outcome,
+                "chain_seq": seq,
+            },
+            correlation_id=correlation_id,
+            occurred_at=created_at,
+        )
     return event
 
 

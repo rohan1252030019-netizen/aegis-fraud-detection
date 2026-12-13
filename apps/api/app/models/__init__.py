@@ -8,6 +8,12 @@ from app.models.job import InvestigationJobRecord, JobOutbox
 from app.models.mlops import ModelLifecycleRecord
 from app.models.threat_memory import ThreatPatternRecordModel
 from app.models.ml_scored_event import MlScoredEvent
+from app.models.event import (
+    EventDeadLetter,
+    EventOutbox,
+    EventProcessed,
+    EventProjection,
+)
 from app.models.token import RevokedToken
 from app.models.xrpl import XrplAccountCursor
 
@@ -27,6 +33,10 @@ __all__ = [
     "ModelLifecycleRecord",
     "ThreatPatternRecordModel",
     "MlScoredEvent",
+    "EventOutbox",
+    "EventProcessed",
+    "EventProjection",
+    "EventDeadLetter",
     "RevokedToken",
     "XrplAccountCursor",
 ]
