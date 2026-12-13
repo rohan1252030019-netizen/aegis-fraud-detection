@@ -31,8 +31,11 @@ for (const route of ROUTES) {
     await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
     await expect(page.getByRole("heading", { level: 1 }).first()).toHaveText(route.heading);
 
-    // The disclosure chip is mounted once in the dashboard shell.
-    await expect(page.getByRole("note", { name: /risk index disclosure/i })).toBeVisible();
+    // The disclosure chip is mounted once in the dashboard shell. In demo mode
+    // the same caveat is carried by the demo banner instead, so accept either.
+    const liveDisclosure = page.getByRole("note", { name: /risk index disclosure/i });
+    const demoDisclosure = page.getByText(/scores are unvalidated risk indexes/i);
+    await expect(liveDisclosure.or(demoDisclosure).first()).toBeVisible();
 
     expect(pageErrors, `uncaught page errors on ${route.path}`).toEqual([]);
   });
@@ -45,7 +48,7 @@ test("demo banner is visible so synthetic data is never mistaken for live", asyn
 
 test("login page renders without trapping demo users", async ({ page }) => {
   await page.goto("/login");
-  await expect(page.getByRole("heading", { name: /sign-in/i })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /sign in/i })).toBeVisible();
   await expect(page.getByLabel("Email")).toBeVisible();
   await expect(page.getByLabel("Password")).toBeVisible();
 });
