@@ -49,6 +49,50 @@ EVENT_REGISTRY: dict[tuple[str, int], frozenset[str]] = {
             "source",
         }
     ),
+    ("ingestion.batch.persisted", 1): frozenset(
+        {
+            "job_id",
+            "batch_index",
+            "rows_inserted",
+            "rows_skipped_existing",
+            "rows_skipped_duplicate_in_file",
+            "source",
+            "actor_id",
+        }
+    ),
+    ("ingestion.job.completed", 1): frozenset(
+        {
+            "job_id",
+            "transactions_inserted",
+            "accounts_created",
+            "accounts_analyzed",
+            "batches_total",
+            "events_emitted",
+            "events_suppressed",
+            "source",
+            "actor_id",
+        }
+    ),
+    ("scoring.event.persisted", 1): frozenset(
+        {
+            "scored_event_id",
+            "dataset",
+            "mode",
+            "score",
+            "risk_band",
+            "model_name",
+        }
+    ),
+    ("scoring.batch.completed", 1): frozenset(
+        {
+            "batch_key",
+            "dataset",
+            "row_count",
+            "flagged_count",
+            "model_name",
+            "model_version",
+        }
+    ),
     ("transaction.scored", 1): frozenset(
         {"transaction_id", "dataset", "mode", "score", "risk_band", "model_name"}
     ),

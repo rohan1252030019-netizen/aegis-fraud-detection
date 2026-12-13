@@ -170,6 +170,12 @@ class Settings(BaseSettings):
     EVENT_OUTBOX_CONSUMER_ENABLED: bool = False
     EVENT_OUTBOX_BATCH_SIZE: int = 100
     EVENT_OUTBOX_LEASE_SECONDS: int = 300
+    # Per-producer switches. Each is inert unless EVENT_OUTBOX_ENABLED is on.
+    EVENT_OUTBOX_INGESTION_ENABLED: bool = False
+    EVENT_OUTBOX_SCORING_ENABLED: bool = False
+    # Upper bound on batch events per ingestion job; the completion event is
+    # extra. 100 keeps a 1.36M-row file at 101 events instead of 1.36M.
+    EVENT_OUTBOX_MAX_EVENTS_PER_JOB: int = 100
 
     # Live Hybrid GNN Serving (Feature-flagged default OFF)
     ENABLE_LIVE_GNN: bool = False

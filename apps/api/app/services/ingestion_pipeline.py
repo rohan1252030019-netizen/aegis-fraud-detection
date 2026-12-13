@@ -19,6 +19,7 @@ import pandas as pd
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.events.producers import emit_ingestion_completed, new_ingestion_context
 from app.models.audit import Alert, Case, IngestionJob
 from app.services.ingestion import (
     apply_investigation_risk_to_account,
@@ -79,6 +80,7 @@ async def _stream_csv(
     total_bytes: int,
     proxy_ja3: str | None,
     progress: ProgressCallback | None,
+    event_context: Any = None,
 ) -> tuple[pd.DataFrame, PreprocessingReport, dict[str, Any], dict[str, int], list[str], int]:
     """Persist chunks and screen the entire file for accounts to investigate."""
     report = PreprocessingReport()
@@ -185,7 +187,13 @@ async def _stream_csv(
             report.rejection_reasons.extend(part.rejection_reasons[: max(0, 20 - len(report.rejection_reasons))])
             quality_points += max(0.0, part.quality_score * part.records_received - repeated * 110)
             eligible = clean if max_rows <= 0 else clean.head(max(0, max_rows - totals["eligible"]))
-            written = await persist_transactions(db, org_id, eligible, batch_size=batch_size)
+            written = await persist_transactions(
+                db,
+                org_id,
+                eligible,
+                batch_size=batch_size,
+                event_context=event_context,
+            )
             totals.update({key: written[key] for key in totals})
             omitted = len(clean) - len(eligible)
             totals.update(requested=omitted, truncated=omitted)
@@ -293,11 +301,20 @@ async def run_ingestion_pipeline(
     to the caller as-is.
     """
     _notify(progress, "VALIDATING", 5, "Validating schema and data quality...")
+    # Off by default: with the flags off this returns None and every event branch
+    # below is skipped, so the v2 behaviour and timings are unchanged.
+    event_context = new_ingestion_context(
+        org_id=org_id,
+        job_id=job.id,
+        actor_id=actor_id,
+        filename=filename,
+        source="csv_stream" if csv_path is not None else "dataframe",
+    )
     candidates: list[str] = []
     accounts_total = 0
     if csv_path is not None:
         clean_df, report, persist_meta, account_meta, candidates, accounts_total = await _stream_csv(
-            db, job, org_id, csv_path, total_bytes, proxy_ja3, progress
+            db, job, org_id, csv_path, total_bytes, proxy_ja3, progress, event_context
         )
     else:
         preprocessor = DataQualityPipeline()
@@ -347,6 +364,7 @@ async def run_ingestion_pipeline(
             batch_size=max(1, settings.INGESTION_BATCH_SIZE),
             max_rows=settings.MAX_INGEST_ROWS,
             progress_callback=_persist_progress,
+            event_context=event_context,
         )
         account_meta = await upsert_accounts(
             db,
@@ -482,6 +500,17 @@ async def run_ingestion_pipeline(
 
     from app.services.audit_log import append_event
 
+    completed_event = await emit_ingestion_completed(
+        db,
+        event_context,
+        totals=persist_meta,
+        accounts_created=account_meta["created"],
+        accounts_updated=account_meta["updated"],
+        accounts_analyzed=len(analysis_accounts),
+        analysis_errors=len(analysis_errors),
+        quality_grade=report.quality_grade,
+    )
+
     if actor_id and actor_email:
         await append_event(
             db,
@@ -504,6 +533,9 @@ async def run_ingestion_pipeline(
             },
             description=f"Ingested {filename} and ran multi-layer analysis.",
         )
+        await db.commit()
+    elif completed_event:
+        # No audit actor (internal caller): commit just the completion event.
         await db.commit()
 
     # New transactions change the baseline/recent windows, so drop the cached

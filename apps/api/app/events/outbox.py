@@ -146,12 +146,18 @@ async def emit_event(
     causation_id: str | None = None,
     producer: str = "aegis-api",
     occurred_at: datetime | None = None,
+    event_id: str | None = None,
 ) -> EventOutbox | None:
-    """Build, validate, and enqueue an event when the outbox flag is on."""
+    """Build, validate, and enqueue an event when the outbox flag is on.
+
+    ``event_id`` is for producers with a natural key: passing the same value on a
+    retry makes the insert a no-op instead of a second event.
+    """
     if not settings.EVENT_OUTBOX_ENABLED:
         return None
     envelope = EventEnvelope(
         event_type=event_type,
+        event_id=event_id or str(uuid.uuid4()),
         org_id=str(org_id),
         aggregate_type=aggregate_type,
         aggregate_id=aggregate_id,

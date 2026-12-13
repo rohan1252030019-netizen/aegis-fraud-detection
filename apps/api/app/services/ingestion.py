@@ -104,12 +104,17 @@ async def persist_transactions(
     batch_size: int = 1000,
     max_rows: int = 0,
     progress_callback: Callable[[int, int], None] | None = None,
+    event_context=None,
 ) -> dict[str, Any]:
     """Persist every eligible row in bounded chunks.
 
     ``max_rows > 0`` is an explicit operator limit. The returned metadata says
     exactly how many rows were requested, written, skipped as duplicates and
     truncated, so a caller can never mistake a partial write for a full one.
+
+    ``event_context`` (a ``BatchEventContext``) enables one outbox row per
+    committed batch. It is ``None`` by default, so callers that do not opt in
+    (for example the XRPL ingestor) keep the pre-v3 behaviour.
 
     The returned ``activity`` map contains aggregates for inserted rows only.
 
@@ -132,6 +137,9 @@ async def persist_transactions(
     activity: dict[str, dict[str, Any]] = {}
 
     for batch in chunk_frame(frame, batch_size):
+        batch_inserted = 0
+        batch_skipped_existing = 0
+        batch_skipped_in_file = 0
         ids = [str(value) for value in batch["transaction_id"].tolist()]
         existing: set[str] = set()
         for id_chunk in chunked(ids, SQLITE_IN_CHUNK):
@@ -162,10 +170,12 @@ async def persist_transactions(
             tx_id = str(record["transaction_id"])
             if tx_id in seen:
                 skipped_duplicate_in_file += 1
+                batch_skipped_in_file += 1
                 continue
             seen.add(tx_id)
             if tx_id in existing:
                 skipped_existing += 1
+                batch_skipped_existing += 1
                 continue
 
             parsed = parsed_timestamps[index]
@@ -220,10 +230,23 @@ async def persist_transactions(
             _accumulate(activity, sender, amount, timestamp, "sent")
             _accumulate(activity, receiver, amount, timestamp, "received")
             inserted += 1
+            batch_inserted += 1
 
         for insert_chunk in chunked(payload, SQLITE_IN_CHUNK):
             await db.execute(insert(Transaction), insert_chunk)
         await db.flush()
+        if event_context is not None:
+            # Same transaction as the rows above: a rollback removes both.
+            from app.events.producers import emit_ingestion_batch
+
+            await emit_ingestion_batch(
+                db,
+                event_context,
+                rows_inserted=batch_inserted,
+                rows_skipped_existing=batch_skipped_existing,
+                rows_skipped_duplicate_in_file=batch_skipped_in_file,
+                batch_size=batch_size,
+            )
         # Yield so upload progress polling and health checks stay responsive
         # while a multi-hundred-thousand-row batch is being written.
         await asyncio.sleep(0)

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import logging
 import time
 import uuid
@@ -12,6 +13,11 @@ from typing import Annotated, Any, Literal
 from app.core.config import REPO_ROOT, settings
 from app.core.dependencies import CurrentAuth, WriteAuth, require_org
 from app.db.database import get_db
+from app.events.producers import (
+    emit_scoring_batch_completed,
+    emit_scoring_event_persisted,
+    scoring_events_enabled,
+)
 from app.models.audit import Case
 from app.models.ml_scored_event import MlScoredEvent
 from app.services.ml_case_service import (
@@ -126,10 +132,31 @@ class MlScoreResponse(BaseModel):
     case_number: str | None = None
 
 
-async def _persist_scored_event(factory: async_sessionmaker[AsyncSession], event: MlScoredEvent) -> None:
+async def _persist_scored_event(
+    factory: async_sessionmaker[AsyncSession],
+    event: MlScoredEvent,
+    *,
+    org_id: str,
+    actor_id: str | None,
+) -> None:
     try:
         async with factory.begin() as db:
             db.add(event)
+            await emit_scoring_event_persisted(
+                db,
+                org_id=org_id,
+                actor_id=actor_id,
+                scored_event_id=event.id,
+                dataset=event.dataset,
+                mode=event.mode,
+                score=float(event.score or 0.0),
+                risk_band=event.risk_band,
+                model_name=event.model_name,
+                model_version=event.model_version,
+                flagged=bool(event.flagged),
+                threshold=float(event.threshold or 0.0),
+                occurred_at=event.created_at,
+            )
     except Exception:
         logger.exception("Failed background persistence for MlScoredEvent id=%s", event.id)
 
@@ -228,6 +255,22 @@ async def score_live_event(
     if auto_band and flagged and risk_band.upper() == auto_band:
         db.add(event)
         await db.flush()
+        # Same transaction as the score and the case: all three commit together.
+        await emit_scoring_event_persisted(
+            db,
+            org_id=org_id,
+            actor_id=str(auth.user.id),
+            scored_event_id=event_id,
+            dataset=payload.dataset,
+            mode=payload.mode,
+            score=score,
+            risk_band=risk_band,
+            model_name=model_name,
+            model_version=model_version,
+            flagged=flagged,
+            threshold=threshold,
+            occurred_at=now,
+        )
         case_obj, _ = await create_case_from_ml_event(
             db,
             org_id=require_org(auth),
@@ -240,7 +283,13 @@ async def score_live_event(
         created_case_id = str(case_obj.id)
         created_case_number = case_obj.case_number
     else:
-        background_tasks.add_task(_persist_scored_event, async_sessionmaker(db.bind), event)
+        background_tasks.add_task(
+            _persist_scored_event,
+            async_sessionmaker(db.bind),
+            event,
+            org_id=org_id,
+            actor_id=str(auth.user.id),
+        )
 
     logger.info(
         "Scored live ML event id=%s org_id=%s dataset=%s band=%s flagged=%s latency_ms=%.2f",
@@ -638,6 +687,9 @@ async def _persist_batch_flagged_events(
     model_version: str,
     threshold: float,
     flagged_rows: list[dict[str, Any]],
+    batch_key: str | None = None,
+    row_count: int = 0,
+    flagged_count: int | None = None,
 ) -> None:
     try:
         now = datetime.now(UTC)
@@ -665,6 +717,21 @@ async def _persist_batch_flagged_events(
                     created_at=now,
                 ) for row in flagged_rows[:500]
             ])
+            if batch_key:
+                await emit_scoring_batch_completed(
+                    db,
+                    org_id=org_id,
+                    actor_id=created_by,
+                    batch_key=batch_key,
+                    dataset=dataset,
+                    row_count=row_count,
+                    flagged_count=(
+                        len(flagged_rows) if flagged_count is None else flagged_count
+                    ),
+                    model_name=model_name,
+                    model_version=model_version,
+                    threshold=threshold,
+                )
     except Exception:
         logger.exception("Failed background persistence for batch flagged events org_id=%s", org_id)
 
@@ -723,7 +790,12 @@ async def score_batch_upload(
 
     summary = result.get("summary", {})
     flagged_rows = result.get("top_flagged_rows", [])
-    if flagged_rows:
+    # Hash the upload only when the scoring producer is on: a byte-identical
+    # retry then maps to the same event id instead of a second batch event.
+    batch_key = (
+        hashlib.sha256(file_bytes).hexdigest() if scoring_events_enabled() else None
+    )
+    if flagged_rows or batch_key:
         background_tasks.add_task(
             _persist_batch_flagged_events,
             async_sessionmaker(db.bind),
@@ -734,6 +806,9 @@ async def score_batch_upload(
             model_version=str(summary.get("model_version", f"{dataset}:v2.1.0")),
             threshold=float(summary.get("threshold", 0.5)),
             flagged_rows=flagged_rows,
+            batch_key=batch_key,
+            row_count=int(summary.get("row_count") or 0),
+            flagged_count=int(summary.get("flagged_count") or len(flagged_rows)),
         )
 
     logger.info(
