@@ -15,7 +15,14 @@ def test_mock_responses_require_demo_mode():
     api = read("lib/api.ts")
     assert "NEXT_PUBLIC_DEMO_MODE" in api
     assert "export function isDemoMode()" in api
-    assert "if (DEMO_MODE && isNetworkError)" in api
+
+    # Synthetic responses must stay behind the runtime demo flag. Assert the
+    # invariant (a DEMO_MODE-guarded branch that serves mocks) rather than one
+    # exact formatting of the expression.
+    interceptor = api.split("const isNetworkError", 1)[1]
+    guarded_fallback = interceptor.split("const message", 1)[0]
+    assert "if (DEMO_MODE" in guarded_fallback
+    assert "getMockResponse(" in guarded_fallback
     assert "Seamlessly serving simulated" not in api
 
 

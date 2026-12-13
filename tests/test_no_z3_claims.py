@@ -23,6 +23,7 @@ SKIP_DIRS = {
     "dist",
     "__pycache__",
     ".pytest_cache",
+    ".cache",
     "tests",
     "cache",
     "data",
