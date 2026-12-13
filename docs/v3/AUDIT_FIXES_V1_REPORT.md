@@ -189,7 +189,7 @@ both are now fixed and re-run green:
 | File | First pass | Root cause | Fix |
 | :--- | :--- | :--- | :--- |
 | `tests/test_frontend_demo_mode.py` | 1 failed, 3 passed | pinned one exact source expression (`if (DEMO_MODE && isNetworkError)`) that a later sync commit rewrote while keeping the behaviour | assert the invariant: a `DEMO_MODE`-guarded branch that calls `getMockResponse` |
-| `tests/test_no_z3_claims.py` | 1 failed, 1 passed | the scan walked the local `.cache/` directory, where a `uv` archive of an elliptic-curve package has variables named `Z3` | add `.cache` to the scan's skip list |
+| `tests/test_no_z3_claims.py` | 1 failed, 1 passed | the scan walked the local `.cache/` directory, where a `uv` archive of an elliptic-curve package declares variables named `Z3` — not AEGIS code | `.cache` added to the scan's skip list; the guard now reports no offender |
 
 Re-run of both after the fix: `6 passed in 13.03s`. Commit `a1f6bd1`.
 
