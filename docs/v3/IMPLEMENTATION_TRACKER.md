@@ -86,14 +86,43 @@ Evidence: commit `af5eccd`; `tests/test_event_outbox.py` — 9 passed (also re-r
 inside the full 56-file sweep, exit 0). Flags: `EVENT_OUTBOX_ENABLED`,
 `EVENT_OUTBOX_CONSUMER_ENABLED` (both default `false`).
 
-### Phase 1b — Remaining producer paths (NOT STARTED)
+### Phase 1b — Remaining producer paths (PARTIAL)
 
-- [ ] Ingestion (`transaction.ingested`) with a bounded batch policy: the local
-  ledger has 1.36M transactions, so per-row events need a measured decision, not
-  a guess.
-- [ ] Scoring (`transaction.scored`), alerts, cases, investigation transitions.
+Ingestion and scoring producers are implemented and tested; alerts, cases and
+investigation transitions are not, and the consumer worker is not wired to Celery
+yet — the consumer is invoked programmatically (`consume_outbox`).
+
+- [x] Ingestion (batched) — `ingestion.batch.persisted` per committed batch plus
+  one `ingestion.job.completed` per job. Bounded batch policy with a measured
+  decision: see below.
+- [x] Scoring (batched by nature) — `scoring.event.persisted` for realtime
+  scores, `scoring.batch.completed` per batch upload.
+- [ ] Row-level `transaction.ingested` / `transaction.scored` on the bulk paths —
+  deliberately **not** emitted; see the policy note.
+- [ ] Alerts, cases and investigation transitions.
 - [ ] Consumer worker wiring (Celery beat/worker) behind
   `EVENT_OUTBOX_CONSUMER_ENABLED`.
+
+Flags: `EVENT_OUTBOX_INGESTION_ENABLED`, `EVENT_OUTBOX_SCORING_ENABLED`,
+`EVENT_OUTBOX_MAX_EVENTS_PER_JOB` (default 100). All default off and each is
+inert unless `EVENT_OUTBOX_ENABLED` is on.
+
+**Batch policy (measured, not assumed).** A 20,000-row ingest through the real
+`persist_transactions` path wrote 21 events (20 batch + 1 completion) instead of
+20,000. The isolated cost of an outbox write on this host is **~6.4 ms/event and
+~585 bytes on disk** (`docs/v3/evidence/event_outbox_benchmark.md`), so a per-row
+policy would add roughly **2.4 hours** of event writes alone to the 1.36M-row
+ledger. The cap keeps a full re-ingest at 101 events (**~0.6 s** of event writes)
+regardless of how low an operator sets the batch size.
+
+The whole-path timing delta (on vs off) is not the number to trust: across 7
+interleaved repeats the paired delta ranged from −895 ms to +515 ms, the same
+order as this host's run-to-run spread. The isolated measurement is the figure
+quoted; both are in the file, including the noisy paired deltas.
+
+Evidence: `tests/test_event_producers.py` (12 passed), `tests/test_event_outbox_ingestion.py`
+(9 passed), `tests/test_event_outbox_recovery.py` (4 passed); see
+`docs/v3/evidence/event_outbox_benchmark.md` for the measurement.
 
 ---
 

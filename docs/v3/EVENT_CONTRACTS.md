@@ -85,6 +85,72 @@ Rules enforced on construction and again on consumption:
   `from`, `to`, `requested_by`.
 - Consumer use: bounded, audited rebuild; idempotent.
 
+## Batch producers (Phase 1b)
+
+Ingestion and batch scoring emit **aggregate** events, not one event per row. The
+local ledger holds 1.36M transactions; at the measured ~6 ms per outbox write,
+one event per row would cost about 2.3 hours of pure event overhead per full
+re-ingest. Events are therefore proportional to committed batches, with a hard
+per-job cap.
+
+### `ingestion.batch.persisted`
+- Aggregate: `ingestion_job` (the job id).
+- Payload: `job_id`, `batch_index`, `rows_inserted`,
+  `rows_skipped_existing`, `rows_skipped_duplicate_in_file`, `rows_truncated`,
+  `batch_size`, `source` (`csv_stream|dataframe`), `actor_id`, `filename`.
+- `event_id` = UUIDv5 of `(org_id, job_id, batch_index)`, so a producer retry or a
+  replayed job inserts nothing new.
+- Producer: `persist_transactions` when `EVENT_OUTBOX_INGESTION_ENABLED` is on,
+  in the same transaction as the rows it describes.
+- Consumer use: batch-level progress, per-tenant throughput, Timescale/ClickHouse
+  bulk writes keyed by `(job_id, batch_index)`.
+
+### `ingestion.job.completed`
+- Aggregate: `ingestion_job`.
+- Payload: `job_id`, `transactions_inserted`, `transactions_skipped_existing`,
+  `transactions_skipped_duplicate_in_file`, `transactions_truncated`,
+  `accounts_created`, `accounts_updated`, `accounts_analyzed`, `analysis_errors`,
+  `batches_total`, `events_emitted`, `events_suppressed`, `source`, `actor_id`,
+  `quality_grade`, `filename`.
+- Exactly one per job; `event_id` is derived from `(org_id, job_id)`, so a retried
+  job reuses the same row. Written in the same transaction as the
+  `DATA_INGESTION` audit entry when an actor is present.
+- `events_suppressed > 0` is the signal that the cap was reached: the summary
+  still carries the true `batches_total` and row totals.
+
+### `scoring.event.persisted`
+- Aggregate: `ml_scored_event` (the persisted row id).
+- Payload: `scored_event_id`, `dataset`, `mode`, `score`, `risk_band`,
+  `model_name`, `model_version`, `flagged`, `threshold`, `actor_id`.
+- Producer: realtime `/score`. On the auto-case path it shares the transaction
+  with the score row and the case; otherwise it shares the background
+  persistence transaction. Either way an event exists only if the row committed.
+- `event_id` = UUIDv5 of `(org_id, scored_event_id)`.
+
+### `scoring.batch.completed`
+- Aggregate: `scoring_batch` (the upload's SHA-256).
+- Payload: `batch_key`, `dataset`, `row_count`, `flagged_count`, `model_name`,
+  `model_version`, `threshold`, `actor_id`.
+- One event per batch upload, emitted with the persisted flagged events. A
+  byte-identical retry maps to the same `event_id` and is dropped.
+
+### Deduplication rule for natural keys
+
+Batch and completion events use deterministic ids, so the deduplication rule is
+**first writer wins**: a retried or re-run job reuses the same `event_id`, the
+insert is a no-op, and the event recorded for that key keeps the counts from the
+attempt whose transaction committed first. That is intentional — after a
+mid-job failure the rows from committed batches are already in the ledger, so the
+original batch counts remain accurate, while the retry reports its own work as
+`rows_skipped_existing` in a fresh job's events.
+
+### Status of the per-row types
+
+`transaction.ingested` and `transaction.scored` remain registered for the
+row-level path (API single-transaction ingest, streaming). The batch producers
+above deliberately do **not** emit them, and `ingestion.batch.persisted` carries
+counts only — no transaction contents, no PII.
+
 ## Compatibility
 
 - Additive fields are allowed within a version; renames/removals bump the version.

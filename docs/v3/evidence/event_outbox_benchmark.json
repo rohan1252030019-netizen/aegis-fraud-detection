@@ -1,0 +1,264 @@
+{
+  "generated_at": "2026-12-13T05:49:49.822520+00:00",
+  "commit": "1bbfecb561a26bc5c1cab2d463ff9580c4663237",
+  "environment": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python": "3.13.14",
+    "processor": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+    "sqlite": "3.50.4"
+  },
+  "parameters": {
+    "rows": 20000,
+    "batch_size": 1000,
+    "repeat": 7,
+    "max_events_per_job": 100,
+    "ledger_rows_reference": 1360747
+  },
+  "modes": {
+    "off": {
+      "runs": [
+        {
+          "write_ms": 4160.35,
+          "persist_ms": 4088.37,
+          "commit_ms": 71.98,
+          "rows_stored": 20000,
+          "events_written": 0,
+          "event_types": {},
+          "consumer_ms": null,
+          "published": 0,
+          "db_size_bytes": 13127680,
+          "rows_per_second": 4807.3
+        },
+        {
+          "write_ms": 4052.3,
+          "persist_ms": 3990.42,
+          "commit_ms": 61.87,
+          "rows_stored": 20000,
+          "events_written": 0,
+          "event_types": {},
+          "consumer_ms": null,
+          "published": 0,
+          "db_size_bytes": 13127680,
+          "rows_per_second": 4935.5
+        },
+        {
+          "write_ms": 5240.11,
+          "persist_ms": 5173.62,
+          "commit_ms": 66.49,
+          "rows_stored": 20000,
+          "events_written": 0,
+          "event_types": {},
+          "consumer_ms": null,
+          "published": 0,
+          "db_size_bytes": 13135872,
+          "rows_per_second": 3816.7
+        },
+        {
+          "write_ms": 4079.11,
+          "persist_ms": 4017.43,
+          "commit_ms": 61.68,
+          "rows_stored": 20000,
+          "events_written": 0,
+          "event_types": {},
+          "consumer_ms": null,
+          "published": 0,
+          "db_size_bytes": 13111296,
+          "rows_per_second": 4903.0
+        },
+        {
+          "write_ms": 3994.42,
+          "persist_ms": 3916.94,
+          "commit_ms": 77.48,
+          "rows_stored": 20000,
+          "events_written": 0,
+          "event_types": {},
+          "consumer_ms": null,
+          "published": 0,
+          "db_size_bytes": 13107200,
+          "rows_per_second": 5007.0
+        },
+        {
+          "write_ms": 4032.27,
+          "persist_ms": 3950.34,
+          "commit_ms": 81.93,
+          "rows_stored": 20000,
+          "events_written": 0,
+          "event_types": {},
+          "consumer_ms": null,
+          "published": 0,
+          "db_size_bytes": 13115392,
+          "rows_per_second": 4960.0
+        },
+        {
+          "write_ms": 4209.68,
+          "persist_ms": 4128.41,
+          "commit_ms": 81.27,
+          "rows_stored": 20000,
+          "events_written": 0,
+          "event_types": {},
+          "consumer_ms": null,
+          "published": 0,
+          "db_size_bytes": 13119488,
+          "rows_per_second": 4751.0
+        }
+      ],
+      "write_ms_median": 4079.11,
+      "persist_ms_median": 4017.43,
+      "commit_ms_median": 71.98,
+      "write_ms_p95": 5240.11,
+      "rows_per_second_median": 4903.0,
+      "events_written": 0,
+      "event_types": {},
+      "db_size_bytes": 13127680,
+      "consumer_ms": null,
+      "published": 0
+    },
+    "on": {
+      "runs": [
+        {
+          "write_ms": 4182.8,
+          "persist_ms": 4111.64,
+          "commit_ms": 71.16,
+          "rows_stored": 20000,
+          "events_written": 21,
+          "event_types": {
+            "ingestion.batch.persisted": 20,
+            "ingestion.job.completed": 1
+          },
+          "consumer_ms": 858.49,
+          "published": 21,
+          "db_size_bytes": 13119488,
+          "rows_per_second": 4781.5
+        },
+        {
+          "write_ms": 4469.81,
+          "persist_ms": 4393.77,
+          "commit_ms": 76.04,
+          "rows_stored": 20000,
+          "events_written": 21,
+          "event_types": {
+            "ingestion.batch.persisted": 20,
+            "ingestion.job.completed": 1
+          },
+          "consumer_ms": 799.1,
+          "published": 21,
+          "db_size_bytes": 13127680,
+          "rows_per_second": 4474.5
+        },
+        {
+          "write_ms": 4344.76,
+          "persist_ms": 4269.52,
+          "commit_ms": 75.24,
+          "rows_stored": 20000,
+          "events_written": 21,
+          "event_types": {
+            "ingestion.batch.persisted": 20,
+            "ingestion.job.completed": 1
+          },
+          "consumer_ms": 574.67,
+          "published": 21,
+          "db_size_bytes": 13131776,
+          "rows_per_second": 4603.2
+        },
+        {
+          "write_ms": 4419.75,
+          "persist_ms": 4344.05,
+          "commit_ms": 75.7,
+          "rows_stored": 20000,
+          "events_written": 21,
+          "event_types": {
+            "ingestion.batch.persisted": 20,
+            "ingestion.job.completed": 1
+          },
+          "consumer_ms": 561.52,
+          "published": 21,
+          "db_size_bytes": 13115392,
+          "rows_per_second": 4525.1
+        },
+        {
+          "write_ms": 4355.94,
+          "persist_ms": 4289.45,
+          "commit_ms": 66.49,
+          "rows_stored": 20000,
+          "events_written": 21,
+          "event_types": {
+            "ingestion.batch.persisted": 20,
+            "ingestion.job.completed": 1
+          },
+          "consumer_ms": 575.26,
+          "published": 21,
+          "db_size_bytes": 13131776,
+          "rows_per_second": 4591.4
+        },
+        {
+          "write_ms": 4250.96,
+          "persist_ms": 4168.05,
+          "commit_ms": 82.91,
+          "rows_stored": 20000,
+          "events_written": 21,
+          "event_types": {
+            "ingestion.batch.persisted": 20,
+            "ingestion.job.completed": 1
+          },
+          "consumer_ms": 557.49,
+          "published": 21,
+          "db_size_bytes": 13119488,
+          "rows_per_second": 4704.8
+        },
+        {
+          "write_ms": 4725.11,
+          "persist_ms": 4636.1,
+          "commit_ms": 89.01,
+          "rows_stored": 20000,
+          "events_written": 21,
+          "event_types": {
+            "ingestion.batch.persisted": 20,
+            "ingestion.job.completed": 1
+          },
+          "consumer_ms": 589.39,
+          "published": 21,
+          "db_size_bytes": 13119488,
+          "rows_per_second": 4232.7
+        }
+      ],
+      "write_ms_median": 4355.94,
+      "persist_ms_median": 4289.45,
+      "commit_ms_median": 75.7,
+      "write_ms_p95": 4725.11,
+      "rows_per_second_median": 4591.4,
+      "events_written": 21,
+      "event_types": {
+        "ingestion.batch.persisted": 20,
+        "ingestion.job.completed": 1
+      },
+      "db_size_bytes": 13119488,
+      "consumer_ms": 858.49,
+      "published": 21
+    }
+  },
+  "overhead": {
+    "paired_deltas_ms": [
+      22.45,
+      417.51,
+      -895.35,
+      340.64,
+      361.52,
+      218.69,
+      515.43
+    ],
+    "absolute_ms_median_paired": 340.64,
+    "relative_percent": 8.35,
+    "events_per_row": 0.00105,
+    "db_size_delta_bytes": 12288,
+    "db_bytes_per_event": 585.1,
+    "event_write_ms": 134.95,
+    "ms_per_event": 6.426
+  },
+  "policy_projection": {
+    "batches_for_benchmark": 20,
+    "batches_for_ledger": 1361,
+    "events_for_ledger": 101,
+    "events_if_per_row": 1360747,
+    "amplification_vs_per_row": 7.422e-05
+  }
+}
