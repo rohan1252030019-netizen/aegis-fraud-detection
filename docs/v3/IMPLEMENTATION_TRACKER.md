@@ -120,9 +120,16 @@ interleaved repeats the paired delta ranged from −895 ms to +515 ms, the same
 order as this host's run-to-run spread. The isolated measurement is the figure
 quoted; both are in the file, including the noisy paired deltas.
 
-Evidence: `tests/test_event_producers.py` (12 passed), `tests/test_event_outbox_ingestion.py`
-(9 passed), `tests/test_event_outbox_recovery.py` (4 passed); see
-`docs/v3/evidence/event_outbox_benchmark.md` for the measurement.
+Evidence: `tests/test_event_producers.py` (13 passed),
+`tests/test_event_outbox_ingestion.py` (9 passed),
+`tests/test_event_outbox_recovery.py` (4 passed),
+`tests/test_event_outbox_scoring.py` (6 passed), and the earlier
+`tests/test_event_outbox.py` (9 passed) — 41 event-plane tests, all green.
+Full 60-file per-file sweep: **386 passed, 0 failures**. Three lines were
+non-zero on the first pass and are all accounted for: two were the known Windows
+asyncio startup hang (re-run standalone green: 13 and 1 passed) and one was the
+Z3 guard tripped by a table row in the prior audit report (reworded, 2 passed,
+commit `8b01eeb`). Benchmark: `docs/v3/evidence/event_outbox_benchmark.md`.
 
 ---
 
