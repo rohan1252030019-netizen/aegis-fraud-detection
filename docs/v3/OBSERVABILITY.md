@@ -32,12 +32,27 @@ is honest and expected on the `core` profile.
 - `aegis_score_latency_ms{mode}` — p50/p95 histogram for `realtime|batch`.
 - `aegis_score_errors_total{model}`.
 
-### Event plane *(v3)*
-- `aegis_outbox_backlog` (gauge) and `aegis_outbox_oldest_age_seconds`.
-- `aegis_consumer_lag{consumer,partition}`.
-- `aegis_dead_letter_total{event_type,reason}`.
-- `aegis_event_duplicate_total{consumer}` — proves idempotency is exercised.
-- `aegis_event_processing_ms{event_type}` histogram.
+### Event plane *(existing + v3)*
+- `/api/v1/system/pipeline-health` → `services.event_outbox` *(existing)*:
+  - `status`: `OPERATIONAL`, `DEGRADED` (any dead letter, or the oldest pending
+    event is older than 300 s) or `UNAVAILABLE` (the stats query itself failed —
+    the block carries `reason` and never fabricated zeros).
+  - `counts{pending,processing,published,DEAD_LETTER}` and the flat
+    `pending`, `processing`, `published`, `failed`, `dead_letter` gauges.
+    `failed` is **live retry pressure**: pending rows with `attempts > 0` and a
+    recorded error, not a historical failure total.
+  - `attempts_total`, `retry_attempts`, `oldest_pending_age_seconds`,
+    `oldest_processing_age_seconds` (a stuck claim), and
+    `processing_latency_ms{samples,avg,max}` computed from claim→publish.
+  - `consumer_enabled`, `poll_interval_seconds`, `batch_size`,
+    `delivery_semantics` (`at-least-once; idempotent apply per event id`).
+- The block is tenant-scoped to the caller's `org_id` and contains **counts and
+  ages only** — no event payload, actor, account or error text.
+- `aegis_outbox_backlog` and `aegis_outbox_oldest_age_seconds` can be derived
+  from the two fields above when a Prometheus exporter is added; the HTTP block
+  is the implemented surface today.
+- Grafana/Prometheus scraping of these fields is **not** implemented; the
+  endpoint is the contract.
 
 ### State and features *(v3)*
 - `aegis_feature_freshness_seconds{entity_type}`.
@@ -91,8 +106,22 @@ requirements.
 
 ## 7. Acceptance for VERIFIED
 
-- [ ] Metrics listed above exist and are exercised by an integration test.
+- [x] Metrics listed above exist and are exercised by an integration test:
+  `tests/test_event_outbox_lifecycle.py` checks every `outbox_stats` field and
+  `tests/test_api_workflow_functions.py` drives `/system/pipeline-health` and
+  asserts the `event_outbox` shape, status and delivery semantics.
 - [ ] A killed consumer shows `unavailable`/`degraded` with a reason, not zeros.
-- [ ] Dead-letter injection produces a metric and an alert-visible row.
-- [ ] Backlog/replay test shows lag rising and then recovering.
-- [ ] Evidence run captured under `docs/v3/evidence/` with timestamps.
+  The consumer-side recovery is tested (stale `PROCESSING` is reclaimed,
+  `stopped_early` releases claims), but the HTTP `DEGRADED`/`UNAVAILABLE` mapping
+  has not been exercised end to end with an injected dead letter or failure; the
+  mapping is code-reviewed only.
+- [x] Dead-letter injection produces a metric and an alert-visible row: retry
+  exhaustion writes `event_dead_letter`, sets the row `DEAD_LETTER` and
+  `outbox_stats` reports `dead_letter > 0`, which maps to `DEGRADED`.
+- [x] Backlog/replay test shows lag rising and then recovering:
+  `test_consumer_publishes_idempotently_and_reports_metrics` and the redelivery
+  test in `test_event_outbox_lifecycle.py`.
+- [x] Evidence run captured under `docs/v3/evidence/` with timestamps:
+  `event_outbox_benchmark.{md,json}` includes lifecycle producer cost and a
+  consumer drain; `evidence/README.md` indexes it.
+

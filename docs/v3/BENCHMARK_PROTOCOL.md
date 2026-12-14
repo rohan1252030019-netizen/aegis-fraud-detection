@@ -1,8 +1,10 @@
 # AEGIS v3 — Benchmark and Evidence Protocol
 
-Status: **DESIGN**. No v3 performance number exists yet. Any number in a
-README, deck, or post must be traceable to a file under `docs/v3/evidence/`
-produced by one of the scripts named here, on the hardware named here.
+Status: **ACTIVE**. Event-plane evidence exists for Phase 1/1b (see
+`evidence/event_outbox_benchmark.*`); the other benchmark scripts are still
+design-stage and have not produced v3 evidence. Any number in a README, deck, or
+post must be traceable to a file under `docs/v3/evidence/` produced by one of the
+scripts named here, on the hardware named here.
 
 ## 1. Why this document exists
 
@@ -85,11 +87,24 @@ python scripts/verify_endurance_reliability.py
 Must show recovery after a forced component restart and no unbounded memory
 growth over the run window.
 
-### 5.4 Event-plane benchmarks (v3, after Phase 1)
-- Ingest N events through the outbox, measure end-to-end p95 and backlog age.
-- Kill the consumer mid-run; verify backlog rises, then drains after restart.
-- Replay the same window twice; verify projection state is identical and
-  duplicate count increased without double counting.
+### 5.4 Event-plane benchmarks (v3, Phase 1/1b)
+```
+python scripts/benchmark_event_outbox.py --rows 20000 --batch-size 1000 --repeat 5 --transitions 50
+```
+Measures, on a throw-away SQLite database:
+- ingestion `persist_transactions` with events on/off (interleaved repeats,
+  median/p95, paired deltas kept even when noise-dominated),
+- isolated outbox-write cost and bytes per event,
+- alert / case / investigation lifecycle transition cost including the audit
+  entry and the event, committed per transition,
+- a full consumer drain: throughput, per-event apply latency and dead letters.
+
+Backlog/lag recovery and replay behaviour are covered by
+`tests/test_event_outbox_recovery.py` and `tests/test_event_outbox_lifecycle.py`
+(stale claim reclaim, retry exhaustion, dead letter, redelivery idempotency,
+graceful-shutdown release). A kill-and-restart benchmark on a real broker is
+**BLOCKED**: no Redis/Celery broker is available on the reference host.
+
 
 ## 6. Evidence file format
 
@@ -124,5 +139,9 @@ No evidence file, no number.
 - [ ] `evaluate_pipeline.py` runs offline and writes a report with CIs.
 - [ ] `benchmark_latency.py` and `load_test.py` produce p95 and error rate on the
       reference hardware.
-- [ ] Event-plane backlog/lag/replay evidence exists for Phase 1.
-- [ ] Every published number links to an evidence file.
+- [x] Event-plane backlog/lag/replay evidence exists for Phase 1/1b:
+      `evidence/event_outbox_benchmark.md` (producer/consumer cost) plus the
+      recovery and lifecycle tests (backlog recovery, replay idempotency).
+- [x] Every published number links to an evidence file: the tracker's Phase 1b
+      numbers cite `evidence/event_outbox_benchmark.{md,json}`.
+

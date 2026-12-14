@@ -42,15 +42,29 @@ import app.models  # noqa: F401,E402  register all models
 from app.core.config import settings  # noqa: E402
 from app.db.base import Base  # noqa: E402
 from app.events import consume_outbox  # noqa: E402
+from app.events.lifecycle import (  # noqa: E402
+    emit_alert_raised,
+    emit_case_opened,
+    emit_case_status_changed,
+)
 from app.events.policy import BatchEventContext  # noqa: E402
 from app.events.producers import (  # noqa: E402
     emit_ingestion_batch,
     emit_ingestion_completed,
 )
+from app.models.audit import Alert, Case  # noqa: E402
 from app.models.event import EventOutbox  # noqa: E402
 from app.models.transaction import Transaction  # noqa: E402
 from app.models.user import Organization  # noqa: E402
+from app.services.alert_lifecycle import transition_alert  # noqa: E402
+from app.services.audit_log import append_event  # noqa: E402
 from app.services.ingestion import persist_transactions  # noqa: E402
+from app.services.job_store import (  # noqa: E402
+    JOB_STATUS_COMPLETED,
+    claim_job_lease,
+    create_job_with_outbox,
+    finalize_job_with_lease,
+)
 
 LEDGER_ROWS = 1_360_747
 
@@ -135,11 +149,15 @@ async def _one_run(
 
         consume_ms = None
         published = 0
+        processing_ms_total = 0.0
+        processing_ms_max = 0.0
         if rows:
             started = time.perf_counter()
             result = await consume_outbox(factory, limit=max(1, len(rows)))
             consume_ms = (time.perf_counter() - started) * 1000.0
             published = result.published
+            processing_ms_total = result.processing_ms_total
+            processing_ms_max = result.processing_ms_max
     finally:
         await engine.dispose()
 
@@ -153,8 +171,180 @@ async def _one_run(
         "event_types": dict(counts),
         "consumer_ms": round(consume_ms, 2) if consume_ms is not None else None,
         "published": published,
+        "consumer_events_per_second": (
+            round(published / (consume_ms / 1000.0), 1)
+            if consume_ms and published
+            else 0.0
+        ),
+        "consumer_apply_ms_avg": (
+            round(processing_ms_total / published, 3) if published else 0.0
+        ),
+        "consumer_apply_ms_max": round(processing_ms_max, 3),
         "db_size_bytes": size_bytes,
         "rows_per_second": round(stored / (write_ms / 1000.0), 1) if write_ms else 0.0,
+    }
+
+
+async def _measure_lifecycle(db_path: Path, *, transitions: int) -> dict[str, object]:
+    """Measure alert/case/investigation lifecycle producers and a consumer drain.
+
+    Every alert and case transition appends its audit row, so the measured cost
+    includes the audit entry, the audit outbox event, and the lifecycle event —
+    the same work a PATCH request performs in one transaction.
+    """
+    engine = create_async_engine(f"sqlite+aiosqlite:///{db_path.as_posix()}")
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    try:
+        async with factory() as db:
+            org = Organization(name="BenchLifecycle", slug="bench-lifecycle")
+            db.add(org)
+            await db.commit()
+            org_id = org.id
+
+        async with factory() as db:
+            alert = Alert(
+                org_id=org_id,
+                alert_type="MULTI_LAYER_MULE_RISK",
+                severity="HIGH",
+                status="NEW",
+                title="Lifecycle benchmark alert",
+                entity_type="ACCOUNT",
+                entity_id="ACC_BENCH",
+                risk_score=80.0,
+                risk_level="HIGH",
+            )
+            case = Case(
+                org_id=org_id,
+                case_number="CASE-BENCH-1",
+                title="Lifecycle benchmark case",
+                status="OPEN",
+                priority="HIGH",
+                source="benchmark",
+            )
+            db.add_all([alert, case])
+            await db.commit()
+            await emit_alert_raised(db, alert, source="benchmark", actor_id="bench")
+            await emit_case_opened(
+                db, case, actor_id="bench", account_ids=["ACC_BENCH"]
+            )
+            await db.commit()
+
+        alert_started = time.perf_counter()
+        for index in range(transitions):
+            async with factory() as db:
+                row = await db.get(Alert, alert.id)
+                await transition_alert(
+                    db,
+                    row,
+                    to_status=("ACKNOWLEDGED" if index % 2 == 0 else "RESOLVED"),
+                    actor_id="bench-user",
+                    actor_email="bench@aegis.local",
+                )
+                await db.commit()
+        alert_ms = (time.perf_counter() - alert_started) * 1000.0
+
+        case_started = time.perf_counter()
+        for index in range(transitions):
+            async with factory() as db:
+                row = await db.get(Case, case.id)
+                previous = row.status
+                target = "CLOSED" if index % 2 == 0 else "OPEN"
+                row.status = target
+                audit = await append_event(
+                    db,
+                    org_id=org_id,
+                    actor_id="bench-user",
+                    action="CASE_UPDATED",
+                    entity_type="CASE",
+                    entity_id=row.case_number,
+                    payload={"status": target},
+                )
+                await emit_case_status_changed(
+                    db,
+                    row,
+                    from_status=previous,
+                    to_status=target,
+                    actor_id="bench-user",
+                    audit_event=audit,
+                )
+                await db.commit()
+        case_ms = (time.perf_counter() - case_started) * 1000.0
+
+        job_started = time.perf_counter()
+        for index in range(transitions):
+            async with factory() as db:
+                record, _ = await create_job_with_outbox(
+                    db,
+                    job_id=f"bench-job-{index}",
+                    org_id=org_id,
+                    case_id="CASE-BENCH-1",
+                    account_id="ACC_BENCH",
+                    stages=[],
+                    execution_backend="celery",
+                    correlation_id=f"bench-corr-{index}",
+                    actor_id="bench-user",
+                )
+                await db.commit()
+            token = await claim_job_lease(
+                record.job_id, "bench-worker", session_factory=factory
+            )
+            await finalize_job_with_lease(
+                record.job_id,
+                token,
+                status=JOB_STATUS_COMPLETED,
+                elapsed_ms=1.0,
+                session_factory=factory,
+            )
+        job_ms = (time.perf_counter() - job_started) * 1000.0
+
+        async with factory() as db:
+            types = Counter(
+                (await db.execute(select(EventOutbox.event_type))).scalars().all()
+            )
+            backlog = sum(types.values())
+
+        drain_started = time.perf_counter()
+        result = await consume_outbox(factory, limit=backlog + 10)
+        drain_ms = (time.perf_counter() - drain_started) * 1000.0
+    finally:
+        await engine.dispose()
+
+    audit_events = transitions * 2  # alert + case transitions each audit
+    domain_events = {
+        "alert.acknowledged": transitions // 2 + transitions % 2,
+        "alert.resolved": transitions // 2,
+        "case.status_changed": transitions,
+        "case.reopened": transitions // 2,
+        "investigation.requested": transitions,
+        "investigation.started": transitions,
+        "investigation.completed": transitions,
+    }
+    return {
+        "transitions_per_kind": transitions,
+        "backlog_events": backlog,
+        "event_types": dict(types),
+        "expected_domain_events": domain_events,
+        "alert_transition_ms_total": round(alert_ms, 2),
+        "alert_transition_ms_each": round(alert_ms / max(1, transitions), 3),
+        "case_transition_ms_total": round(case_ms, 2),
+        "case_transition_ms_each": round(case_ms / max(1, transitions), 3),
+        "job_triplet_ms_total": round(job_ms, 2),
+        "job_triplet_ms_each": round(job_ms / max(1, transitions), 3),
+        "audit_events": audit_events,
+        "drain_ms": round(drain_ms, 2),
+        "drain_published": result.published,
+        "drain_events_per_second": (
+            round(result.published / (drain_ms / 1000.0), 1) if drain_ms else 0.0
+        ),
+        "drain_apply_ms_avg": (
+            round(result.processing_ms_total / result.published, 3)
+            if result.published
+            else 0.0
+        ),
+        "drain_apply_ms_max": round(result.processing_ms_max, 3),
+        "drain_dead_lettered": result.dead_lettered,
     }
 
 
@@ -253,6 +443,9 @@ async def _measure(args) -> dict[str, object]:
                     batch_size=args.batch_size,
                 )
             )
+        lifecycle = await _measure_lifecycle(
+            workdir / "lifecycle.db", transitions=args.transitions
+        )
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
 
@@ -278,6 +471,9 @@ async def _measure(args) -> dict[str, object]:
             "event_types": runs[0]["event_types"],
             "db_size_bytes": runs[0]["db_size_bytes"],
             "consumer_ms": runs[0]["consumer_ms"],
+            "consumer_events_per_second": runs[0]["consumer_events_per_second"],
+            "consumer_apply_ms_avg": runs[0]["consumer_apply_ms_avg"],
+            "consumer_apply_ms_max": runs[0]["consumer_apply_ms_max"],
             "published": runs[0]["published"],
         }
 
@@ -322,8 +518,10 @@ async def _measure(args) -> dict[str, object]:
             "repeat": args.repeat,
             "max_events_per_job": args.max_events,
             "ledger_rows_reference": LEDGER_ROWS,
+            "lifecycle_transitions": args.transitions,
         },
         "modes": results,
+        "lifecycle": lifecycle,
         "overhead": {
             "paired_deltas_ms": [round(delta, 2) for delta in paired_deltas],
             "absolute_ms_median_paired": round(overhead_ms, 2),
@@ -376,6 +574,8 @@ def _markdown(report: dict[str, object]) -> str:
         f"| Event types | – | {', '.join(sorted(on['event_types']))} |",
         f"| Database size | {off['db_size_bytes'] / 1e6:,.2f} MB | {on['db_size_bytes'] / 1e6:,.2f} MB |",
         f"| Consumer drain (all events) | n/a | {on['consumer_ms']:,.0f} ms |",
+        f"| Consumer throughput | n/a | {on['consumer_events_per_second']:,.0f} events/s |",
+        f"| Consumer apply latency, avg / max | n/a | {on['consumer_apply_ms_avg']:.3f} / {on['consumer_apply_ms_max']:.3f} ms |",
         "",
         f"Paired median delta (on − off, same repeat): "
         f"**{report['overhead']['absolute_ms_median_paired']:+,.0f} ms** "
@@ -415,6 +615,25 @@ def _markdown(report: dict[str, object]) -> str:
         "> the same machine and dataset, which is what the phase needed to decide the",
         "> batch policy; absolute numbers will differ on other hardware.",
         "",
+        "## Lifecycle producers and consumer drain",
+        "",
+        f"Alert, case and investigation transitions at "
+        f"{report['lifecycle']['transitions_per_kind']} transitions per kind, "
+        "each committed in its own transaction with its audit entry:",
+        "",
+        "| Transition | Cost per transition |",
+        "| :--- | ---: |",
+        f"| Alert ack / resolve | {report['lifecycle']['alert_transition_ms_each']:.3f} ms |",
+        f"| Case status change (with reopen) | {report['lifecycle']['case_transition_ms_each']:.3f} ms |",
+        f"| Investigation requested + started + completed | {report['lifecycle']['job_triplet_ms_each']:.3f} ms |",
+        "",
+        f"The run produced **{report['lifecycle']['backlog_events']:,} outbox rows** "
+        f"({report['lifecycle']['audit_events']:,} audit events plus domain events) and the "
+        f"consumer drained them at **{report['lifecycle']['drain_events_per_second']:,.0f} events/s** "
+        f"with **{report['lifecycle']['drain_apply_ms_avg']:.3f} ms** average and "
+        f"**{report['lifecycle']['drain_apply_ms_max']:.3f} ms** worst-case idempotent apply. "
+        f"Dead-lettered during the drain: {report['lifecycle']['drain_dead_lettered']}.",
+        "",
     ]
     return "\n".join(lines)
 
@@ -425,6 +644,7 @@ def main() -> int:
     parser.add_argument("--batch-size", type=int, default=1_000)
     parser.add_argument("--repeat", type=int, default=3)
     parser.add_argument("--max-events", type=int, default=100)
+    parser.add_argument("--transitions", type=int, default=50)
     parser.add_argument(
         "--out",
         type=Path,
@@ -434,6 +654,9 @@ def main() -> int:
 
     settings.EVENT_OUTBOX_ENABLED = True
     settings.EVENT_OUTBOX_INGESTION_ENABLED = True
+    settings.EVENT_OUTBOX_ALERT_ENABLED = True
+    settings.EVENT_OUTBOX_CASE_ENABLED = True
+    settings.EVENT_OUTBOX_INVESTIGATION_ENABLED = True
     settings.EVENT_OUTBOX_MAX_EVENTS_PER_JOB = args.max_events
 
     report = asyncio.run(_measure(args))

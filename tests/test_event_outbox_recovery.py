@@ -4,9 +4,10 @@ from __future__ import annotations
 import asyncio
 import sys
 import uuid
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -120,6 +121,17 @@ def test_transient_projection_failure_retries_without_double_counting(
         assert sorted(states.values()) == ["PENDING", "PUBLISHED"]
         assert _projection_total(factory, org_id) == 1
 
+        # Exponential backoff holds the retry until ``available_at`` elapses.
+        async def expire_backoff():
+            async with factory() as db:
+                await db.execute(
+                    update(EventOutbox)
+                    .where(EventOutbox.status == "PENDING")
+                    .values(available_at=datetime.now(timezone.utc) - timedelta(seconds=1))
+                )
+                await db.commit()
+
+        asyncio.run(expire_backoff())
         second = asyncio.run(consume_outbox(factory))
         assert second.published == 1
         assert _projection_total(factory, org_id) == 2

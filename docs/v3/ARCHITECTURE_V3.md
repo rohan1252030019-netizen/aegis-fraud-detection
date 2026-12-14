@@ -53,6 +53,29 @@ CSV / API / simulator
 The outbox is the seam. It lets v3 be built and replayed with **zero** new
 infrastructure, then attach Kafka without changing producers.
 
+Producers, all in the caller's transaction (Phase 1 + 1b):
+
+| Path | Event | Granularity |
+| :--- | :--- | :--- |
+| Audit write | `audit.event.appended` | per audit row |
+| CSV/dataframe ingest | `ingestion.batch.persisted`, `ingestion.job.completed` | per committed batch + per job |
+| Realtime/batch scoring | `scoring.event.persisted`, `scoring.batch.completed` | per realtime score / per upload |
+| Alert create / `PATCH /alerts` | `alert.raised`, `alert.{acknowledged,resolved,dismissed}`, `alert.risk_updated` | per transition |
+| Case create / update / feedback | `case.opened`, `case.assigned`, `case.status_changed`, `case.reopened`, `case.decision_recorded` | per transition |
+| Investigation job store | `investigation.{requested,started,completed,failed,cancelled,interrupted}` | per lease attempt/transition |
+
+Lifecycle identity is derived from the audit row that records the mutation (or
+the job attempt for machine transitions), so a retry of the same mutation is a
+no-op while a genuine second transition gets a new `event_id`. See
+`EVENT_CONTRACTS.md` for the identity and dedup rules.
+
+The Celery consumer (`aegis.consume_event_outbox`) polls one bounded batch per
+tick, claims rows with a conditional update + lease, retries with exponential
+backoff into a dead-letter table after the attempt budget, reclaims stale claims
+after a worker crash, and releases unprocessed claims on graceful shutdown.
+Delivery is **at-least-once**; idempotent apply by `event_id` is what makes
+redelivery harmless. Exactly-once is not claimed.
+
 ## 4. Event envelope
 
 One versioned envelope for every state change:

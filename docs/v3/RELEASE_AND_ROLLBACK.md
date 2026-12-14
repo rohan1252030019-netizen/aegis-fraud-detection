@@ -19,7 +19,11 @@ Every v3 capability is off by default on the `core` profile.
 | Flag | Default | Enables | Absent-runtime behaviour |
 | :--- | :--- | :--- | :--- |
 | `EVENT_OUTBOX_ENABLED` | `false` | Outbox rows on domain writes | Nothing; tables idle |
-| `OUTBOX_CONSUMER_ENABLED` | `false` | stream-lite consumer | Backlog grows visibly |
+| `EVENT_OUTBOX_CONSUMER_ENABLED` | `false` | reserved; no code path reads it yet (superseded by `EVENT_OUTBOX_WORKER_ENABLED`) | No effect |
+| `EVENT_OUTBOX_WORKER_ENABLED` | `false` | Celery beat entry `aegis.consume_event_outbox` | Backlog grows visibly; no task is scheduled |
+| `EVENT_OUTBOX_ALERT_ENABLED` | `false` | `alert.*` producers | Alert state changes write no event |
+| `EVENT_OUTBOX_CASE_ENABLED` | `false` | `case.*` producers | Case changes write no event |
+| `EVENT_OUTBOX_INVESTIGATION_ENABLED` | `false` | `investigation.*` producers | Job transitions write no event |
 | `KAFKA_ENABLED` | `false` | Kafka transport | Outbox remains the transport |
 | `REDIS_FEATURES_ENABLED` | `false` | Online feature reads | Batch features |
 | `TIMESCALE_READS_ENABLED` | `false` | Time-series endpoints | OLTP queries, or 503 |
@@ -41,10 +45,18 @@ at startup with a named missing dependency, not at request time.
 
 ## 4. Rollback runbook
 
-### Outbox (Phase 1)
-1. `EVENT_OUTBOX_ENABLED=false`, `OUTBOX_CONSUMER_ENABLED=false`.
-2. Leave tables in place; no data loss. Downgrade drops them only on an explicit
+### Outbox (Phase 1 + 1b)
+1. `EVENT_OUTBOX_ENABLED=false`, `EVENT_OUTBOX_CONSUMER_ENABLED=false`,
+   `EVENT_OUTBOX_WORKER_ENABLED=false`.
+2. Stop the Celery beat entry and let in-flight tasks finish; a hard kill leaves
+   `PROCESSING` rows that the next start reclaims after the lease.
+3. Producers become no-ops immediately (each checks the flag first), so no new
+   rows accumulate. Existing `PENDING` rows stay for a later replay; nothing is
+   deleted.
+4. Leave tables in place; no data loss. Downgrade drops them only on an explicit
    cleanup release after the rollback window.
+5. `event_dead_letter` rows are kept: they are the audit trail of events that
+   could not be applied and are never replayed automatically.
 
 ### Timescale (Phase 2)
 1. `TIMESCALE_READS_ENABLED=false`; OLTP remains the source of truth.

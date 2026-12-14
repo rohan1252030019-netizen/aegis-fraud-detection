@@ -142,6 +142,7 @@ class InvestigationJobManager:
         org_id: Any,
         idempotency_key: str | None = None,
         correlation_id: str | None = None,
+        actor_id: str | None = None,
     ) -> dict[str, Any]:
         """Persist job + outbox atomically inside caller DB transaction and dispatch."""
         backend, _info = self.resolve_execution_backend()
@@ -158,6 +159,7 @@ class InvestigationJobManager:
             execution_backend=backend,
             idempotency_key=idempotency_key,
             correlation_id=correlation_id,
+            actor_id=actor_id,
         )
         await db.commit()
         await db.refresh(record)
@@ -212,7 +214,7 @@ class InvestigationJobManager:
         rows = await list_job_records(org_id, limit=limit, status=status)
         return [record_to_dict(r) for r in rows]
 
-    async def cancel_job(self, job_id: str) -> bool:
+    async def cancel_job(self, job_id: str, *, actor_id: str | None = None) -> bool:
         record = await load_job_record(job_id)
         if record is None:
             return False
@@ -226,7 +228,13 @@ class InvestigationJobManager:
                 celery_app.control.revoke(record.celery_task_id, terminate=False)
             except Exception:  # noqa: BLE001 - cooperative DB flag still enforces cancel
                 pass
-        return await mark_cancelled(job_id, "Investigation cancelled by investigator.")
+        if actor_id:
+            return await mark_cancelled(
+                job_id, "Investigation cancelled by investigator.", actor_id=actor_id
+            )
+        return await mark_cancelled(
+            job_id, "Investigation cancelled by investigator."
+        )
 
     async def recover_interrupted_jobs(self) -> Dict[str, Any]:
         return await recover_interrupted_jobs()

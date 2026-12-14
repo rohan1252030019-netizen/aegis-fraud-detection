@@ -18,6 +18,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.db.database import AsyncSessionLocal
+from app.events.lifecycle import (
+    emit_investigation_cancelled,
+    emit_investigation_completed,
+    emit_investigation_failed,
+    emit_investigation_interrupted,
+    emit_investigation_requested,
+    emit_investigation_started,
+)
 from app.models.job import InvestigationJobRecord, JobOutbox
 
 # Authoritative job lifecycle states (Section 6)
@@ -171,6 +179,7 @@ async def create_job_with_outbox(
     idempotency_key: str | None = None,
     max_retries: int | None = None,
     correlation_id: str | None = None,
+    actor_id: str | None = None,
 ) -> tuple[InvestigationJobRecord, bool]:
     """Persist an investigation job + outbox record in one atomic DB transaction.
 
@@ -232,6 +241,13 @@ async def create_job_with_outbox(
             db.add(record)
             db.add(outbox)
             await db.flush()
+        await emit_investigation_requested(
+            db,
+            record,
+            actor_id=actor_id,
+            idempotency_key=idempotency_key,
+            correlation_id=correlation_id,
+        )
         return record, True
     except IntegrityError:
         if idempotency_key:
@@ -321,6 +337,13 @@ async def claim_job_lease(
                         error=row.error or "Investigation cancelled before execution started.",
                     )
                 )
+                await emit_investigation_cancelled(
+                    db,
+                    row,
+                    reason=row.error or "Investigation cancelled before execution started.",
+                    actor_id=None,
+                    correlation_id=row.correlation_id,
+                )
                 await db.commit()
             return None
 
@@ -362,6 +385,14 @@ async def claim_job_lease(
                 updated_at=now,
             )
         )
+        if res.rowcount:
+            await emit_investigation_started(
+                db,
+                row,
+                attempt=int(row.attempt_count or 0) + 1,
+                worker_id=worker_id,
+                correlation_id=row.correlation_id,
+            )
         await db.commit()
         return lease_token if res.rowcount else None
 
@@ -469,6 +500,14 @@ async def finalize_job_with_lease(
                     elapsed_ms=elapsed_ms,
                 )
             )
+            if res.rowcount:
+                await emit_investigation_cancelled(
+                    db,
+                    record,
+                    reason=record.error or "Investigation was cancelled during execution.",
+                    actor_id=None,
+                    correlation_id=record.correlation_id,
+                )
             await db.commit()
             return bool(res.rowcount)
 
@@ -509,6 +548,33 @@ async def finalize_job_with_lease(
             )
             .values(**values)
         )
+        if res.rowcount:
+            attempt = int(record.attempt_count or 0)
+            if status == JOB_STATUS_COMPLETED:
+                await emit_investigation_completed(
+                    db,
+                    record,
+                    attempt=attempt,
+                    elapsed_ms=elapsed_ms,
+                    correlation_id=record.correlation_id,
+                )
+            elif status == JOB_STATUS_CANCELLED:
+                await emit_investigation_cancelled(
+                    db,
+                    record,
+                    reason=error or "Investigation cancelled.",
+                    actor_id=None,
+                    correlation_id=record.correlation_id,
+                )
+            elif status in {JOB_STATUS_FAILED, JOB_STATUS_RETRYING}:
+                await emit_investigation_failed(
+                    db,
+                    record,
+                    attempt=attempt,
+                    failure_type=failure_type,
+                    dead_lettered=bool(dead_lettered),
+                    correlation_id=record.correlation_id,
+                )
         await db.commit()
         return bool(res.rowcount)
 
@@ -609,7 +675,13 @@ async def list_job_records(
         return list((await db.execute(stmt)).scalars().all())
 
 
-async def mark_cancelled(job_id: str, reason: str, session_factory=None) -> bool:
+async def mark_cancelled(
+    job_id: str,
+    reason: str,
+    session_factory=None,
+    *,
+    actor_id: str | None = None,
+) -> bool:
     """Cancel or request cancellation atomically on a persisted job.
 
     Queued/pending/retrying/local jobs transition immediately to ``CANCELLED``.
@@ -657,6 +729,14 @@ async def mark_cancelled(job_id: str, reason: str, session_factory=None) -> bool
             )
             .values(**values)
         )
+        if res.rowcount and target_status == JOB_STATUS_CANCELLED:
+            await emit_investigation_cancelled(
+                db,
+                record,
+                reason=reason,
+                actor_id=actor_id,
+                correlation_id=record.correlation_id,
+            )
         await db.commit()
         return bool(res.rowcount)
 
@@ -696,6 +776,14 @@ async def recover_interrupted_jobs(session_factory=None) -> dict[str, Any]:
             record.completed_at = now
             record.recovered_at = now
             record.updated_at = now
+            await emit_investigation_interrupted(
+                db,
+                record,
+                reason="API restarted before the local job completed.",
+                recovery_action="marked_interrupted",
+                attempt=int(record.attempt_count or 0),
+                correlation_id=record.correlation_id,
+            )
 
         await db.commit()
         stale = await _recover_stale_leases_in_session(db, now=now)
@@ -735,6 +823,14 @@ async def _recover_stale_leases_in_session(
             record.status = JOB_STATUS_CANCELLED
             record.completed_at = current
             cancelled.append(record.job_id)
+            await emit_investigation_interrupted(
+                db,
+                record,
+                reason="Worker lease expired while a cancellation was pending.",
+                recovery_action="cancelled",
+                attempt=int(record.attempt_count or 0),
+                correlation_id=record.correlation_id,
+            )
         elif record.attempt_count < record.max_retries:
             delay = compute_retry_delay_seconds(record.attempt_count + 1)
             record.status = JOB_STATUS_RETRYING
@@ -747,6 +843,14 @@ async def _recover_stale_leases_in_session(
                 .values(status="PENDING", available_at=record.next_retry_at)
             )
             requeued.append(record.job_id)
+            await emit_investigation_interrupted(
+                db,
+                record,
+                reason="Worker lease expired; job requeued for retry.",
+                recovery_action="requeued",
+                attempt=int(record.attempt_count or 0),
+                correlation_id=record.correlation_id,
+            )
         else:
             record.status = JOB_STATUS_FAILED
             record.failure_type = "WORKER_LOST"
@@ -757,6 +861,14 @@ async def _recover_stale_leases_in_session(
             )
             record.completed_at = current
             dead_lettered.append(record.job_id)
+            await emit_investigation_interrupted(
+                db,
+                record,
+                reason="Worker lease expired and the retry budget is exhausted.",
+                recovery_action="dead_lettered",
+                attempt=int(record.attempt_count or 0),
+                correlation_id=record.correlation_id,
+            )
 
     return {"requeued": requeued, "dead_lettered": dead_lettered, "cancelled": cancelled}
 

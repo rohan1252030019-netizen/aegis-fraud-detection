@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.dependencies import DOSSIER_ROLES, AdminAuth, CurrentAuth, DossierAuth, SuperAdminAuth, require_org
 from app.db.database import AsyncSessionLocal, check_database, get_db
+from app.events.outbox import outbox_stats
 from app.models.transaction import Transaction
 from app.services.audit_crypto import signing_status
 from app.services.audit_log import append_event, list_checkpoints, verify_chain
@@ -64,6 +65,33 @@ async def get_pipeline_health(auth: CurrentAuth):
             "reason": "Audit-chain verification requires a tenant and audit access.",
         }
         checkpoints = []
+
+    try:
+        async with AsyncSessionLocal() as db:
+            event_outbox = await outbox_stats(
+                db, org_id=str(auth.org_id) if auth.org_id else None
+            )
+        event_outbox["status"] = (
+            "DEGRADED"
+            if event_outbox["dead_letter"] > 0
+            or event_outbox["oldest_pending_age_seconds"] > 300
+            else "OPERATIONAL"
+        )
+    except Exception as exc:  # noqa: BLE001 - health must never crash on metrics
+        event_outbox = {
+            "status": "UNAVAILABLE",
+            "reason": type(exc).__name__,
+        }
+    event_outbox.update(
+        {
+            "consumer_enabled": bool(
+                settings.EVENT_OUTBOX_ENABLED and settings.EVENT_OUTBOX_WORKER_ENABLED
+            ),
+            "poll_interval_seconds": float(settings.EVENT_OUTBOX_POLL_INTERVAL_SECONDS),
+            "batch_size": int(settings.EVENT_OUTBOX_WORKER_BATCH_SIZE),
+            "delivery_semantics": "at-least-once; idempotent apply per event id",
+        }
+    )
 
     is_celery = queue_diag.get("active_backend") == "celery"
     services = {
@@ -138,6 +166,7 @@ async def get_pipeline_health(auth: CurrentAuth):
             "dead_lettered": queue_diag.get("dead_lettered", 0),
             "recent_jobs_preview": len(job_counts),
         },
+        "event_outbox": event_outbox,
         "audit_trail": {
             "status": "DEGRADED" if audit_chain.get("status") == "BROKEN" else "OPERATIONAL",
             "mode": (

@@ -1,18 +1,33 @@
 """AEGIS - Analytics, Alerts & Graph API"""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.dependencies import CurrentAuth, require_org
+from app.core.dependencies import CurrentAuth, WriteAuth, require_org
 from app.db.database import get_db
 from app.models.audit import Alert, Case
 from app.models.enums import AlertStatus, RiskLevel
 from app.models.transaction import Account, Transaction
+from app.services.alert_lifecycle import (
+    load_alert_for_org,
+    reassess_alert_risk,
+    transition_alert,
+)
 from app.services.transaction_loader import load_direct_transactions
 
 router = APIRouter()
+
+
+class AlertUpdatePayload(BaseModel):
+    """Analyst alert reconciliation. At least one field must be supplied."""
+
+    status: str | None = None
+    risk_score: float | None = None
+    risk_level: str | None = None
+    reason: str | None = None
 
 
 @router.get("/analytics/overview")
@@ -93,6 +108,74 @@ async def list_alerts(
         "total": total,
         "page": page,
         "page_size": page_size,
+    }
+
+
+@router.patch("/alerts/{alert_id}")
+async def update_alert(
+    alert_id: str,
+    payload: AlertUpdatePayload,
+    request: Request,
+    auth: WriteAuth,
+    db: AsyncSession = Depends(get_db),
+):
+    """Acknowledge, resolve or dismiss an alert, and optionally re-assess its risk.
+
+    The status change, the audit entry and the outbox event commit together.
+    """
+    org_id = require_org(auth)
+    alert = await load_alert_for_org(db, alert_id, org_id)
+    if alert is None:
+        raise HTTPException(404, f"Alert {alert_id} not found")
+    if payload.status is None and payload.risk_score is None:
+        raise HTTPException(422, "Supply a status, a risk_score, or both.")
+
+    correlation_id = getattr(request.state, "correlation_id", None)
+    actor_id = str(auth.user.id)
+    result: dict = {}
+    if payload.status is not None:
+        try:
+            result["status"] = await transition_alert(
+                db,
+                alert,
+                to_status=payload.status,
+                actor_id=actor_id,
+                actor_email=auth.user.email,
+                reason=payload.reason,
+                correlation_id=correlation_id,
+            )
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+    if payload.risk_score is not None:
+        level = (payload.risk_level or alert.risk_level or "").strip().upper()
+        if level not in {item.value for item in RiskLevel}:
+            raise HTTPException(
+                422,
+                "risk_level must be one of "
+                + ", ".join(item.value for item in RiskLevel)
+                + " when a risk score is supplied.",
+            )
+        if not 0.0 <= float(payload.risk_score) <= 100.0:
+            raise HTTPException(422, "risk_score must be between 0 and 100.")
+        result["risk"] = await reassess_alert_risk(
+            db,
+            alert,
+            risk_score=payload.risk_score,
+            risk_level=level,
+            actor_id=actor_id,
+            actor_email=auth.user.email,
+            reason=payload.reason,
+            correlation_id=correlation_id,
+        )
+
+    await db.commit()
+    await db.refresh(alert)
+    return {
+        "id": str(alert.id),
+        "status": alert.status,
+        "risk_score": alert.risk_score,
+        "risk_level": alert.risk_level,
+        "changes": result,
     }
 
 

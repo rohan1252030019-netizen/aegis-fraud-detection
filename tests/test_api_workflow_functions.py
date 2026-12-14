@@ -16,6 +16,7 @@ import time
 import uuid
 
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.pool import NullPool
 
@@ -24,14 +25,18 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "apps" / "api"))
 
 import app.main as main_mod  # noqa: E402
+from app.core.config import settings  # noqa: E402
 from app.core.security import create_access_token, get_password_hash  # noqa: E402
 from app.db.base import Base  # noqa: E402
 from app.db.database import get_db  # noqa: E402
-from app.models.audit import Case  # noqa: E402
+from app.models.audit import Alert, Case  # noqa: E402
 from app.models.enums import UserRole  # noqa: E402
+from app.models.event import EventOutbox  # noqa: E402
 from app.models.transaction import Account, Transaction  # noqa: E402
 from app.models.user import Organization, User  # noqa: E402
 from ml.threat_memory.store import ThreatMemoryStore  # noqa: E402
+
+WORKFLOW_ALERT_ID = uuid.UUID("11111111-1111-4111-8111-111111111111")
 
 
 def _client(tmp_path: Path, monkeypatch):
@@ -95,6 +100,21 @@ async def _seed(factory):
         )
         db.add(user)
         db.add(
+            Alert(
+                id=WORKFLOW_ALERT_ID,
+                org_id=org.id,
+                alert_type="MULTI_LAYER_MULE_RISK",
+                severity="HIGH",
+                status="NEW",
+                title="Workflow alert: ACC_HUB",
+                description="Workflow probe alert.",
+                entity_type="ACCOUNT",
+                entity_id="ACC_HUB",
+                risk_score=81.0,
+                risk_level="HIGH",
+            )
+        )
+        db.add(
             Case(
                 org_id=org.id,
                 case_number="CASE-WORKFLOW-1",
@@ -144,7 +164,20 @@ async def _seed(factory):
         return create_access_token({"sub": str(user.id), "email": user.email})
 
 
+def _event_types(factory) -> set[str]:
+    async def run():
+        async with factory() as db:
+            rows = (await db.execute(select(EventOutbox.event_type))).scalars().all()
+            return set(rows)
+
+    return asyncio.run(run())
+
+
 def test_api_workflow_routes_and_investigation_lifecycle(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(settings, "EVENT_OUTBOX_ENABLED", True)
+    monkeypatch.setattr(settings, "EVENT_OUTBOX_ALERT_ENABLED", True)
+    monkeypatch.setattr(settings, "EVENT_OUTBOX_CASE_ENABLED", True)
+    monkeypatch.setattr(settings, "EVENT_OUTBOX_INVESTIGATION_ENABLED", True)
     client, eng, factory = _client(tmp_path, monkeypatch)
     token = asyncio.run(_seed(factory))
     h = {"Authorization": f"Bearer {token}"}
@@ -166,6 +199,57 @@ def test_api_workflow_routes_and_investigation_lifecycle(tmp_path: Path, monkeyp
             assert client.get("/api/v1/analytics/overview", headers=h).status_code == 200
             r = client.get("/api/v1/alerts", headers=h)
             assert r.status_code == 200 and isinstance(r.json()["items"], list)
+            r = client.patch(
+                f"/api/v1/alerts/{WORKFLOW_ALERT_ID}",
+                json={"status": "ACKNOWLEDGED", "reason": "triage"},
+                headers=h,
+            )
+            assert r.status_code == 200, r.text[:300]
+            assert r.json()["status"] == "ACKNOWLEDGED"
+            r = client.patch(
+                f"/api/v1/alerts/{WORKFLOW_ALERT_ID}",
+                json={"status": "RESOLVED", "reason": "cleared"},
+                headers=h,
+            )
+            assert r.status_code == 200 and r.json()["status"] == "RESOLVED"
+            r = client.patch(
+                f"/api/v1/alerts/{WORKFLOW_ALERT_ID}",
+                json={"risk_score": 94.5, "risk_level": "CRITICAL"},
+                headers=h,
+            )
+            assert r.status_code == 200 and r.json()["risk_score"] == 94.5
+            r = client.patch(
+                f"/api/v1/alerts/{WORKFLOW_ALERT_ID}",
+                json={"status": "BOGUS"},
+                headers=h,
+            )
+            assert r.status_code == 422
+            r = client.patch(
+                f"/api/v1/alerts/{uuid.uuid4()}",
+                json={"status": "RESOLVED"},
+                headers=h,
+            )
+            assert r.status_code == 404
+            # Case update: assignment, close, reopen. Audit + events are automatic.
+            r = client.patch(
+                "/api/v1/cases/CASE-WORKFLOW-1",
+                json={"assigned_to": "analyst-1", "note": "starting review"},
+                headers=h,
+            )
+            assert r.status_code == 200, r.text[:300]
+            assert r.json()["assigned_to"] == "analyst-1"
+            r = client.patch(
+                "/api/v1/cases/CASE-WORKFLOW-1",
+                json={"status": "CLOSED"},
+                headers=h,
+            )
+            assert r.status_code == 200 and r.json()["status"] == "CLOSED"
+            r = client.patch(
+                "/api/v1/cases/CASE-WORKFLOW-1",
+                json={"status": "OPEN"},
+                headers=h,
+            )
+            assert r.status_code == 200 and r.json()["status"] == "OPEN"
             r = client.get("/api/v1/graph/subgraph/ACC_HUB", headers=h)
             assert r.status_code == 200 and len(r.json()["nodes"]) >= 2
             r = client.get("/api/v1/graph/subgraph/ACC_LEAF_0?limit=1", headers=h)
@@ -236,9 +320,28 @@ def test_api_workflow_routes_and_investigation_lifecycle(tmp_path: Path, monkeyp
             assert client.get("/api/v1/audit/checkpoints", headers=h).status_code == 200
             assert client.get("/api/v1/audit/export", headers=h).status_code == 200
 
+            # The lifecycle producers wrote their events in the same transactions
+            # as the state changes exposed by the routes above.
+            event_types = _event_types(factory)
+            for expected in (
+                "alert.acknowledged",
+                "alert.resolved",
+                "alert.risk_updated",
+                "case.assigned",
+                "case.status_changed",
+                "case.reopened",
+                "case.decision_recorded",
+                "investigation.requested",
+            ):
+                assert expected in event_types, (expected, sorted(event_types))
+
             # system health + models
             r = client.get("/api/v1/system/pipeline-health", headers=h)
             assert r.status_code == 200 and isinstance(r.json(), dict)
+            outbox_health = r.json()["services"]["event_outbox"]
+            assert outbox_health["status"] in {"OPERATIONAL", "DEGRADED"}
+            assert outbox_health["delivery_semantics"].startswith("at-least-once")
+            assert "payload" not in outbox_health
             r = client.get("/api/v1/models", headers=h)
             assert r.status_code == 200 and isinstance(r.json(), list)
             assert client.get("/api/v1/models/drift", headers=h).status_code == 200

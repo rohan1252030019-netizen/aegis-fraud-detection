@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
 
-from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -177,6 +177,10 @@ class ConsumeResult:
     duplicates: int = 0
     dead_lettered: int = 0
     failed: int = 0
+    retries_scheduled: int = 0
+    processing_ms_total: float = 0.0
+    processing_ms_max: float = 0.0
+    stopped_early: bool = False
     errors: list[str] = field(default_factory=list)
 
     def as_dict(self) -> dict[str, Any]:
@@ -186,6 +190,10 @@ class ConsumeResult:
             "duplicates": self.duplicates,
             "dead_lettered": self.dead_lettered,
             "failed": self.failed,
+            "retries_scheduled": self.retries_scheduled,
+            "processing_ms_total": round(self.processing_ms_total, 3),
+            "processing_ms_max": round(self.processing_ms_max, 3),
+            "stopped_early": self.stopped_early,
             "errors": self.errors,
         }
 
@@ -204,9 +212,14 @@ async def _claim_batch(
     stale = now - timedelta(seconds=lease_seconds)
     stmt = select(EventOutbox.event_id).where(
         or_(
-            EventOutbox.status == _PENDING,
-            (EventOutbox.status == _PROCESSING)
-            & (EventOutbox.claimed_at < stale),
+            and_(
+                EventOutbox.status == _PENDING,
+                EventOutbox.available_at <= now,
+            ),
+            and_(
+                EventOutbox.status == _PROCESSING,
+                EventOutbox.claimed_at < stale,
+            ),
         )
     )
     if org_id is not None:
@@ -304,8 +317,31 @@ async def consume_outbox(
     limit: int = 100,
     lease_seconds: int = LEASE_SECONDS,
     org_id: str | None = None,
+    max_attempts: int | None = None,
+    retry_base_seconds: float | None = None,
+    retry_max_seconds: float | None = None,
+    should_stop: Callable[[], bool] | None = None,
 ) -> ConsumeResult:
-    """Apply pending events at least once, at most once per projection."""
+    """Apply pending events at least once, at most once per projection.
+
+    Delivery is at-least-once. A transient apply failure is retried with
+    exponential backoff until ``max_attempts`` is reached, then the event is
+    dead-lettered so a poison payload cannot block the queue forever.
+    """
+    from time import monotonic
+
+    ceiling = max(1, int(max_attempts or settings.EVENT_OUTBOX_CONSUMER_MAX_ATTEMPTS))
+    base = float(
+        retry_base_seconds
+        if retry_base_seconds is not None
+        else settings.EVENT_OUTBOX_RETRY_BASE_SECONDS
+    )
+    cap = float(
+        retry_max_seconds
+        if retry_max_seconds is not None
+        else settings.EVENT_OUTBOX_RETRY_MAX_SECONDS
+    )
+
     result = ConsumeResult()
     async with session_factory() as db:
         claimed = await _claim_batch(
@@ -314,6 +350,23 @@ async def consume_outbox(
     result.claimed = len(claimed)
 
     for event_id in claimed:
+        if should_stop is not None and should_stop():
+            # Releasing unprocessed rows to PENDING is safe: the apply step is
+            # idempotent, so a redelivery cannot double-count a projection.
+            result.stopped_early = True
+            async with session_factory() as db:
+                row = await db.get(EventOutbox, event_id)
+                if row is not None and row.status == _PROCESSING:
+                    row.status = _PENDING
+                    row.claimed_at = None
+                    row.available_at = utcnow()
+                    # Releasing a claim is not a failed attempt: give the attempt
+                    # budget back so repeated graceful restarts cannot dead-letter
+                    # an event that was never actually applied.
+                    row.attempts = max(0, int(row.attempts or 0) - 1)
+                    await db.commit()
+            continue
+        started = monotonic()
         async with session_factory() as db:
             row = await db.get(EventOutbox, event_id)
             if row is None or row.status not in {_PROCESSING, _PENDING}:
@@ -328,6 +381,7 @@ async def consume_outbox(
                 await db.commit()
                 result.dead_lettered += 1
                 result.errors.append(f"{row.event_type} v{row.event_version}: {exc}")
+                _record_latency(result, monotonic() - started)
                 continue
             except Exception as exc:  # pragma: no cover - unexpected schema error
                 row.status = _PENDING
@@ -336,6 +390,7 @@ async def consume_outbox(
                 await db.commit()
                 result.failed += 1
                 result.errors.append(str(exc))
+                _record_latency(result, monotonic() - started)
                 continue
 
             try:
@@ -347,23 +402,43 @@ async def consume_outbox(
             except Exception as exc:  # transient failure: retry with backoff
                 await db.rollback()
                 row = await db.get(EventOutbox, event_id)
-                if row is not None:
-                    row.status = _PENDING
-                    row.last_error = str(exc)[:4000]
-                    row.available_at = utcnow() + timedelta(
-                        seconds=min(300, 5 * max(1, row.attempts))
+                attempted = int(getattr(row, "attempts", 0) or 0) if row is not None else ceiling
+                if row is not None and attempted >= ceiling:
+                    error_text = (
+                        f"{type(exc).__name__}: {exc} after {attempted} attempts"
+                    )
+                    await _record_dead_letter(
+                        db, row, error_text, sha256=envelope.payload_sha256()
                     )
                     await db.commit()
-                result.failed += 1
-                result.errors.append(str(exc))
+                    result.dead_lettered += 1
+                    result.errors.append(error_text)
+                elif row is not None:
+                    delay = min(cap, base * (2 ** max(0, attempted - 1)))
+                    row.status = _PENDING
+                    row.last_error = str(exc)[:4000]
+                    row.available_at = utcnow() + timedelta(seconds=delay)
+                    await db.commit()
+                    result.failed += 1
+                    result.retries_scheduled += 1
+                    result.errors.append(str(exc))
+                _record_latency(result, monotonic() - started)
                 continue
 
+            _record_latency(result, monotonic() - started)
             if applied:
                 result.published += 1
             else:
                 result.duplicates += 1
 
     return result
+
+
+def _record_latency(result: ConsumeResult, elapsed_seconds: float) -> None:
+    elapsed_ms = max(0.0, elapsed_seconds * 1000.0)
+    result.processing_ms_total += elapsed_ms
+    if elapsed_ms > result.processing_ms_max:
+        result.processing_ms_max = elapsed_ms
 
 
 async def rebuild_projection(
@@ -421,25 +496,114 @@ async def rebuild_projection(
     return {"replayed": replayed, "skipped": skipped}
 
 
-async def outbox_stats(db: AsyncSession, *, org_id: str | None = None) -> dict[str, Any]:
+async def outbox_stats(
+    db: AsyncSession, *, org_id: str | None = None, latency_sample: int = 500
+) -> dict[str, Any]:
+    """Aggregate outbox health without exposing payload contents.
+
+    ``failed`` counts rows that are waiting for a retry after an apply failure,
+    so it is a live pressure signal rather than a historical total.
+    """
+    org_uuid = uuid.UUID(org_id) if org_id is not None else None
     stmt = select(EventOutbox.status, func.count()).group_by(EventOutbox.status)
-    if org_id is not None:
-        stmt = stmt.where(EventOutbox.org_id == uuid.UUID(org_id))
+    if org_uuid is not None:
+        stmt = stmt.where(EventOutbox.org_id == org_uuid)
     rows = (await db.execute(stmt)).all()
     counts = {status: int(count) for status, count in rows}
 
+    scope = [EventOutbox.org_id == org_uuid] if org_uuid is not None else []
+
     oldest_stmt = select(func.min(EventOutbox.occurred_at)).where(
-        EventOutbox.status == _PENDING
+        EventOutbox.status == _PENDING, *scope
     )
-    if org_id is not None:
-        oldest_stmt = oldest_stmt.where(EventOutbox.org_id == uuid.UUID(org_id))
-    oldest = (await db.execute(oldest_stmt)).scalar_one_or_none()
-    oldest_utc = _as_utc(oldest)
+    oldest = _as_utc((await db.execute(oldest_stmt)).scalar_one_or_none())
+
+    oldest_processing = _as_utc(
+        (
+            await db.execute(
+                select(func.min(EventOutbox.claimed_at)).where(
+                    EventOutbox.status == _PROCESSING, *scope
+                )
+            )
+        ).scalar_one_or_none()
+    )
+
+    attempts_total = int(
+        (
+            await db.execute(
+                select(func.coalesce(func.sum(EventOutbox.attempts), 0)).where(*scope)
+            )
+        ).scalar_one()
+        or 0
+    )
+    retrying = int(
+        (
+            await db.execute(
+                select(func.count())
+                .select_from(EventOutbox)
+                .where(
+                    EventOutbox.status == _PENDING,
+                    EventOutbox.attempts > 0,
+                    EventOutbox.last_error.is_not(None),
+                    *scope,
+                )
+            )
+        ).scalar_one()
+    )
+    attempted_rows = int(
+        (
+            await db.execute(
+                select(func.count())
+                .select_from(EventOutbox)
+                .where(EventOutbox.attempts > 0, *scope)
+            )
+        ).scalar_one()
+    )
+
+    latency_rows = (
+        await db.execute(
+            select(EventOutbox.claimed_at, EventOutbox.published_at)
+            .where(
+                EventOutbox.status == _PUBLISHED,
+                EventOutbox.claimed_at.is_not(None),
+                EventOutbox.published_at.is_not(None),
+                *scope,
+            )
+            .order_by(EventOutbox.published_at.desc())
+            .limit(max(1, min(latency_sample, 5000)))
+        )
+    ).all()
+    latencies: list[float] = []
+    for claimed_at, published_at in latency_rows:
+        claimed_utc = _as_utc(claimed_at)
+        published_utc = _as_utc(published_at)
+        if claimed_utc is None or published_utc is None:
+            continue
+        delta = (published_utc - claimed_utc).total_seconds() * 1000.0
+        if delta >= 0:
+            latencies.append(delta)
+
+    now = utcnow()
     return {
         "counts": counts,
         "pending": counts.get(_PENDING, 0),
+        "processing": counts.get(_PROCESSING, 0),
+        "published": counts.get(_PUBLISHED, 0),
+        "failed": retrying,
         "dead_letter": counts.get(_DEAD_LETTER, 0),
+        "attempts_total": attempts_total,
+        "retry_attempts": max(0, attempts_total - attempted_rows),
         "oldest_pending_age_seconds": (
-            round((utcnow() - oldest_utc).total_seconds(), 3) if oldest_utc else 0.0
+            round((now - oldest).total_seconds(), 3) if oldest else 0.0
         ),
+        "oldest_processing_age_seconds": (
+            round((now - oldest_processing).total_seconds(), 3)
+            if oldest_processing
+            else 0.0
+        ),
+        "processing_latency_ms": {
+            "samples": len(latencies),
+            "avg": round(sum(latencies) / len(latencies), 3) if latencies else 0.0,
+            "max": round(max(latencies), 3) if latencies else 0.0,
+        },
     }

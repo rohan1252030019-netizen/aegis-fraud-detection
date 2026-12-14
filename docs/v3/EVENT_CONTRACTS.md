@@ -1,8 +1,11 @@
 # AEGIS v3 — Event Contracts (v1)
 
-Status: **DESIGN** — schemas below are the contract to implement in Phase 1.
+Status: **IMPLEMENTED (Phase 1 + 1b)** — the envelope, registry and producers
+documented here are in the code behind flags. Kafka/Redpanda remains a design
+option, not a verified transport.
 Transport: transactional outbox first; Kafka/Redpanda is an optional transport for
 the same bytes. Delivery is at-least-once; consumers dedupe on `event_id`.
+Exactly-once delivery is not claimed anywhere.
 
 ## Envelope
 
@@ -51,26 +54,113 @@ Rules enforced on construction and again on consumption:
 ### `alert.raised`
 - Aggregate: `alert`.
 - Payload: `alert_id`, `account_id`, `severity`, `risk_score`, `source`
-  (`rule|model|graph|threat_memory`), `summary`.
+  (`rule|model|graph|threat_memory|ingestion|...`), `summary`, `alert_type`,
+  `actor_id` (`system` when no human triggered it).
+- `event_id` = UUIDv5 of `(org, alert, audit_event_id or alert_id)`.
+- Producer: ingestion pipeline, XRPL ingestor, ML case path — in the transaction
+  that persists the alert.
 - Consumer use: notification fan-out, case creation proposal.
+
+### `alert.acknowledged` / `alert.resolved` / `alert.dismissed`
+- Aggregate: `alert`.
+- Payload: `alert_id`, `from_status`, `to_status`, `actor_id`, `reason`,
+  `severity`.
+- Producer: `PATCH /api/v1/alerts/{alert_id}` through
+  `app/services/alert_lifecycle.py`, which writes the state change, exactly one
+  `ALERT_*` audit entry and this event in **one** transaction. There is no other
+  write path for these transitions.
+- `event_id` is keyed on the audit-row id, so ack → resolve on the same alert
+  yields three distinct ids while a replay of one audit row inserts nothing.
+- Consumer use: triage timers, notification acknowledgement, analytics.
+
+### `alert.risk_updated`
+- Aggregate: `alert`.
+- Payload: `alert_id`, `previous_risk_score`, `risk_score`,
+  `previous_risk_level`, `risk_level`, `actor_id`.
+- Emitted only when the analyst re-assessment actually changes the score or
+  level. Alerts have no status-history table, so the audit row id is the
+  discriminator (falling back to the observed score transition).
+- Consumer use: risk trend, escalation policy, analyst-feedback features.
 
 ### `case.opened`
 - Aggregate: `case`.
 - Payload: `case_id`, `case_number`, `account_ids`, `opened_by`, `priority`,
-  `reason`.
+  `reason`, `status`, `source`.
+- Producer: ML case service (event and cluster paths), ingestion, XRPL — in the
+  creating transaction, with the audit entry that records the creation.
 - Consumer use: investigation state machine, audit indexing.
+
+### `case.assigned`
+- Payload: `case_id`, `case_number`, `assigned_to`, `previous_assignee`,
+  `actor_id`. Only emitted when the assignee changes.
+
+### `case.status_changed`
+- Payload: `case_id`, `case_number`, `from_status`, `to_status`, `actor_id`.
+- Emitted for every real status change, including the close leg of a reopen.
+
+### `case.reopened`
+- Payload: same as `case.status_changed`. Emitted in addition to
+  `case.status_changed` when a `CLOSED` case moves to any open status.
+
+### `case.decision_recorded`
+- Payload: `case_id`, `case_number`, `decision`
+  (`TRUE_POSITIVE|FALSE_POSITIVE`), `from_status`, `to_status`, `account_id`,
+  `actor_id`.
+- Producer: the feedback route, which writes the decision, the case status, the
+  `CASE_DECISION` audit entry and the events in one commit; the Threat Memory
+  write happens after that commit.
 
 ### `case.evidence.added`
 - Aggregate: `case`.
 - Payload: `case_id`, `evidence_id`, `kind`, `summary`, `verified` (bool),
   `source_event_ids`.
-- Consumer use: timeline and dossier assembly.
+- **Not yet produced.** Registered design only; the case update path currently
+  appends evidence without a dedicated event.
+
+### `investigation.requested`
+- Aggregate: `investigation_job` (the job id).
+- Payload: `job_id`, `case_id`, `account_id`, `execution_backend`,
+  `requested_by`, `idempotency_key`.
+- Producer: `create_job_with_outbox` in the transaction that inserts the job.
+
+### `investigation.started`
+- Payload: `job_id`, `case_id`, `account_id`, `execution_backend`, `attempt`,
+  `worker_id`. Emitted when `claim_job_lease` wins the conditional UPDATE.
+
+### `investigation.completed`
+- Payload: `job_id`, `case_id`, `account_id`, `execution_backend`, `attempt`,
+  `elapsed_ms`. Emitted by `finalize_job_with_lease` when the lease token still
+  matches.
+
+### `investigation.failed`
+- Payload: `job_id`, `case_id`, `account_id`, `execution_backend`, `attempt`,
+  `failure_type`, `dead_lettered`.
+- One event per failed attempt: a retry that later dead-letters produces two
+  distinct events (`failed:1` and `failed:2`), which is the retry history, not a
+  duplicate.
+
+### `investigation.cancelled`
+- Payload: `job_id`, `case_id`, `account_id`, `execution_backend`, `reason`,
+  `actor_id`. Emitted once, by `mark_cancelled` or by a claim that observes a
+  pre-start cancellation; the deterministic id makes a second emission a no-op.
+  When a worker observes a cancellation that was requested earlier through the
+  route, `actor_id` is `system`: the requesting human is recorded in the audit
+  entry, not fabricated on the worker event.
+
+### `investigation.interrupted`
+- Payload: `job_id`, `case_id`, `account_id`, `execution_backend`, `reason`,
+  `recovery_action` (`requeued|dead_lettered|cancelled|marked_interrupted`),
+  `attempt`.
+- Producer: stale-lease recovery and local orphan recovery. Each recovery action
+  for an attempt has its own id, so running recovery twice does not duplicate.
 
 ### `investigation.state_changed`
 - Aggregate: `investigation`.
 - Payload: `investigation_id`, `case_id`, `from_state`, `to_state`, `actor`
   (`user:<id>` or `policy:<id>`), `reason`, `evidence_ids`.
-- Consumer use: UI timeline, audit, stale-investigation alerts.
+- **Not yet produced.** The six concrete investigation events above are the
+  implemented contract; this generic form is kept for the Phase 2 state machine.
+
 
 ### `audit.event.appended`
 - Aggregate: `audit_event`.
@@ -150,6 +240,47 @@ original batch counts remain accurate, while the retry reports its own work as
 row-level path (API single-transaction ingest, streaming). The batch producers
 above deliberately do **not** emit them, and `ingestion.batch.persisted` carries
 counts only — no transaction contents, no PII.
+
+## Consumer semantics (Phase 1b)
+
+The consumer runs as the Celery task `aegis.consume_event_outbox`, scheduled by
+beat only when both `EVENT_OUTBOX_ENABLED` and `EVENT_OUTBOX_WORKER_ENABLED` are
+true. Each tick claims **one bounded batch** (`EVENT_OUTBOX_WORKER_BATCH_SIZE`,
+default 100) and drains it; this is a poll, not a long-running loop.
+
+- **Claiming:** a single conditional `UPDATE … WHERE status='PENDING' (or stale
+  PROCESSING)` marks rows `PROCESSING` with a lease, so two consumers cannot
+  process the same row concurrently.
+- **Stale recovery:** a `PROCESSING` row whose claim is older than the lease is
+  reclaimable. A worker that died mid-event therefore loses no event; it may be
+  delivered twice, which the idempotent apply absorbs.
+- **Retries:** failures set the row back to `PENDING` with
+  `attempts = attempts + 1`, an exponential `available_at` delay
+  (`EVENT_OUTBOX_RETRY_BASE_SECONDS` doubling to
+  `EVENT_OUTBOX_RETRY_MAX_SECONDS`) and the last error; the consumer skips rows
+  whose `available_at` is in the future.
+- **Dead letter:** after `EVENT_OUTBOX_CONSUMER_MAX_ATTEMPTS` (default 8) the row
+  moves to `event_dead_letter` with the error and payload hash, and the batch
+  continues. Dead letters are never replayed automatically.
+- **Idempotency:** `event_processed` is keyed on `event_id`; redelivery
+  increments the duplicate count and does not re-apply the projection.
+- **Graceful shutdown:** Celery's `worker_shutdown` flips a flag; the current
+  event finishes, remaining claimed rows are released back to `PENDING`, and the
+  task returns with `stopped_early = true`.
+- **Tenancy:** an optional `EVENT_OUTBOX_WORKER_ORG_ID` restricts a worker to one
+  tenant; projections and dead letters carry `org_id`, and health metrics are
+  tenant-scoped.
+- **Ordering:** per aggregate by `occurred_at`; not global.
+- **Delivery:** at-least-once. Exactly-once is not claimed.
+
+Flags: `EVENT_OUTBOX_WORKER_ENABLED` (Celery beat/worker),
+`EVENT_OUTBOX_POLL_INTERVAL_SECONDS` (default 10),
+`EVENT_OUTBOX_WORKER_BATCH_SIZE` (default 100),
+`EVENT_OUTBOX_CONSUMER_MAX_ATTEMPTS` (default 8),
+`EVENT_OUTBOX_RETRY_BASE_SECONDS` (default 5), `EVENT_OUTBOX_RETRY_MAX_SECONDS`
+(default 300). The older `EVENT_OUTBOX_CONSUMER_ENABLED`,
+`EVENT_OUTBOX_BATCH_SIZE` and `EVENT_OUTBOX_LEASE_SECONDS` settings are declared
+but currently unread; the worker block above is authoritative.
 
 ## Compatibility
 

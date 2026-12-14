@@ -93,6 +93,48 @@ EVENT_REGISTRY: dict[tuple[str, int], frozenset[str]] = {
             "model_version",
         }
     ),
+    ("alert.acknowledged", 1): frozenset(
+        {"alert_id", "from_status", "to_status", "actor_id"}
+    ),
+    ("alert.resolved", 1): frozenset(
+        {"alert_id", "from_status", "to_status", "actor_id"}
+    ),
+    ("alert.dismissed", 1): frozenset(
+        {"alert_id", "from_status", "to_status", "actor_id"}
+    ),
+    ("alert.risk_updated", 1): frozenset(
+        {"alert_id", "risk_score", "risk_level", "actor_id"}
+    ),
+    ("case.assigned", 1): frozenset(
+        {"case_id", "assigned_to", "previous_assignee", "actor_id"}
+    ),
+    ("case.status_changed", 1): frozenset(
+        {"case_id", "from_status", "to_status", "actor_id"}
+    ),
+    ("case.reopened", 1): frozenset(
+        {"case_id", "from_status", "to_status", "actor_id"}
+    ),
+    ("case.decision_recorded", 1): frozenset(
+        {"case_id", "decision", "from_status", "to_status", "actor_id"}
+    ),
+    ("investigation.requested", 1): frozenset(
+        {"job_id", "case_id", "account_id", "execution_backend", "requested_by"}
+    ),
+    ("investigation.started", 1): frozenset(
+        {"job_id", "case_id", "account_id", "attempt", "worker_id"}
+    ),
+    ("investigation.completed", 1): frozenset(
+        {"job_id", "case_id", "account_id", "attempt", "elapsed_ms"}
+    ),
+    ("investigation.failed", 1): frozenset(
+        {"job_id", "case_id", "account_id", "attempt", "failure_type"}
+    ),
+    ("investigation.cancelled", 1): frozenset(
+        {"job_id", "case_id", "account_id", "reason"}
+    ),
+    ("investigation.interrupted", 1): frozenset(
+        {"job_id", "case_id", "account_id", "reason", "recovery_action", "attempt"}
+    ),
     ("transaction.scored", 1): frozenset(
         {"transaction_id", "dataset", "mode", "score", "risk_band", "model_name"}
     ),

@@ -13,6 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.events.lifecycle import emit_case_opened
 from app.models.audit import Case
 from app.models.ml_scored_event import MlScoredEvent
 from app.services.audit_log import append_event
@@ -129,7 +130,7 @@ async def create_case_from_ml_event(
             return existing_after, False
         raise
 
-    await append_event(
+    audit_event = await append_event(
         db,
         org_id=org_id,
         actor_id=actor_id,
@@ -149,6 +150,15 @@ async def create_case_from_ml_event(
         },
         correlation_id=correlation_id,
         description=f"Case {case.case_number} created from ML alert {event.id}.",
+    )
+    await emit_case_opened(
+        db,
+        case,
+        actor_id=actor_id or "system:ml",
+        account_ids=[str(event.account_id)] if getattr(event, "account_id", None) else None,
+        reason="ML scored event above threshold",
+        audit_event=audit_event,
+        correlation_id=correlation_id,
     )
     return case, True
 
@@ -235,7 +245,7 @@ async def create_case_from_cluster(
             return existing_after, False
         raise
 
-    await append_event(
+    audit_event = await append_event(
         db,
         org_id=org_id,
         actor_id=actor_id,
@@ -253,6 +263,15 @@ async def create_case_from_cluster(
         },
         correlation_id=correlation_id,
         description=f"Case {case.case_number} created from mule cluster {cluster_id}.",
+    )
+    await emit_case_opened(
+        db,
+        case,
+        actor_id=actor_id or "system:ml",
+        account_ids=[str(n.get("id")) for n in nodes if n.get("id")],
+        reason="Mule cluster promoted to case",
+        audit_event=audit_event,
+        correlation_id=correlation_id,
     )
     return case, True
 

@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 import app.db.database as db_mod
+from app.events.lifecycle import emit_alert_raised, emit_case_opened
 from app.models.audit import Alert, Case, IngestionJob
 from app.models.xrpl import XrplAccountCursor
 from app.services.ingestion import (
@@ -514,34 +515,45 @@ class XrplIngestionService:
 
                 if score >= a_thr:
                     alerts_cnt += 1
-                    db.add(
-                        Alert(
-                            org_id=org_id,
-                            alert_type="XRPL_INTERNATIONAL_PAYMENT_RISK",
-                            severity=risk_lvl if risk_lvl in {"CRITICAL", "HIGH", "MEDIUM"} else "HIGH",
-                            status="NEW",
-                            title=f"XRPL {active_cfg.network.upper()} Alert: {acc_id}",
-                            description=(
-                                f"XRPL Temporal+Graph score {score}/100 (threshold >= {a_thr}). "
-                                f"Reasons: {', '.join(inv['intelligence_v2'].get('reason_codes', []) or ['SCORE_THRESHOLD'])}"
-                            ),
-                            entity_type="ACCOUNT",
-                            entity_id=acc_id,
-                            risk_score=score,
-                            risk_level=risk_lvl,
-                        )
+                    xrpl_alert = Alert(
+                        org_id=org_id,
+                        alert_type="XRPL_INTERNATIONAL_PAYMENT_RISK",
+                        severity=risk_lvl if risk_lvl in {"CRITICAL", "HIGH", "MEDIUM"} else "HIGH",
+                        status="NEW",
+                        title=f"XRPL {active_cfg.network.upper()} Alert: {acc_id}",
+                        description=(
+                            f"XRPL Temporal+Graph score {score}/100 (threshold >= {a_thr}). "
+                            f"Reasons: {', '.join(inv['intelligence_v2'].get('reason_codes', []) or ['SCORE_THRESHOLD'])}"
+                        ),
+                        entity_type="ACCOUNT",
+                        entity_id=acc_id,
+                        risk_score=score,
+                        risk_level=risk_lvl,
+                    )
+                    db.add(xrpl_alert)
+                    await emit_alert_raised(
+                        db,
+                        xrpl_alert,
+                        source="xrpl_ingestor",
+                        actor_id="system:xrpl",
                     )
                 if score >= c_thr:
                     cases_cnt += 1
-                    db.add(
-                        Case(
-                            org_id=org_id,
-                            case_number=f"XRPL-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{acc_id[-4:]}-{uuid.uuid4().hex[:6].upper()}",
-                            title=f"XRPL High-Risk International Trail: {acc_id}",
-                            description=f"Composite score {score}/100 exceeded case threshold ({c_thr}).",
-                            status="OPEN",
-                            priority="HIGH",
-                        )
+                    xrpl_case = Case(
+                        org_id=org_id,
+                        case_number=f"XRPL-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{acc_id[-4:]}-{uuid.uuid4().hex[:6].upper()}",
+                        title=f"XRPL High-Risk International Trail: {acc_id}",
+                        description=f"Composite score {score}/100 exceeded case threshold ({c_thr}).",
+                        status="OPEN",
+                        priority="HIGH",
+                    )
+                    db.add(xrpl_case)
+                    await emit_case_opened(
+                        db,
+                        xrpl_case,
+                        actor_id="system:xrpl",
+                        account_ids=[acc_id],
+                        reason="XRPL composite score above case threshold",
                     )
 
         await self.save_cursors(db, org_id, active_cfg.network, poll_res.updated_cursors)

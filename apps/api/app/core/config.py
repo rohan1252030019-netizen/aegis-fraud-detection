@@ -173,9 +173,22 @@ class Settings(BaseSettings):
     # Per-producer switches. Each is inert unless EVENT_OUTBOX_ENABLED is on.
     EVENT_OUTBOX_INGESTION_ENABLED: bool = False
     EVENT_OUTBOX_SCORING_ENABLED: bool = False
+    EVENT_OUTBOX_ALERT_ENABLED: bool = False
+    EVENT_OUTBOX_CASE_ENABLED: bool = False
+    EVENT_OUTBOX_INVESTIGATION_ENABLED: bool = False
     # Upper bound on batch events per ingestion job; the completion event is
     # extra. 100 keeps a 1.36M-row file at 101 events instead of 1.36M.
     EVENT_OUTBOX_MAX_EVENTS_PER_JOB: int = 100
+    # Consumer delivery policy. Delivery is at-least-once; the projection apply is
+    # idempotent per event id, so redelivery is safe but exactly-once is not claimed.
+    EVENT_OUTBOX_CONSUMER_MAX_ATTEMPTS: int = 8
+    EVENT_OUTBOX_RETRY_BASE_SECONDS: float = 5.0
+    EVENT_OUTBOX_RETRY_MAX_SECONDS: float = 300.0
+    # Celery outbox worker: beat polls every N seconds and drains a bounded batch.
+    EVENT_OUTBOX_WORKER_ENABLED: bool = False
+    EVENT_OUTBOX_POLL_INTERVAL_SECONDS: float = 10.0
+    EVENT_OUTBOX_WORKER_BATCH_SIZE: int = 100
+    EVENT_OUTBOX_WORKER_ORG_ID: str = ""
 
     # Live Hybrid GNN Serving (Feature-flagged default OFF)
     ENABLE_LIVE_GNN: bool = False

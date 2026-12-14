@@ -21,6 +21,11 @@ from app.core.dependencies import (
     require_org,
 )
 from app.db.database import get_db
+from app.events.lifecycle import (
+    emit_case_assigned,
+    emit_case_decision,
+    emit_case_status_changed,
+)
 from app.models.audit import Case
 from app.models.transaction import Transaction
 from app.services.audit_log import append_event
@@ -240,6 +245,8 @@ async def update_case(
     """Update status, priority, assignee, or append an investigation note (audit-logged)."""
     org_id = require_org(auth)
     case = await _load_case_for_org(db, case_id, org_id)
+    previous_status = str(case.status or "")
+    previous_assignee = case.assigned_to
 
     changes: dict = {}
     if payload.status is not None and payload.status.strip():
@@ -269,7 +276,7 @@ async def update_case(
         changes["note_added"] = True
 
     if changes:
-        await append_event(
+        audit_event = await append_event(
             db,
             org_id=org_id,
             actor_id=str(auth.user.id),
@@ -281,6 +288,27 @@ async def update_case(
             correlation_id=getattr(request.state, "correlation_id", None),
             description=f"Investigator updated case {case.case_number}.",
         )
+        correlation_id = getattr(request.state, "correlation_id", None)
+        actor_id = str(auth.user.id)
+        if "status" in changes:
+            await emit_case_status_changed(
+                db,
+                case,
+                from_status=previous_status,
+                to_status=str(case.status),
+                actor_id=actor_id,
+                audit_event=audit_event,
+                correlation_id=correlation_id,
+            )
+        if "assigned_to" in changes and changes["assigned_to"] != previous_assignee:
+            await emit_case_assigned(
+                db,
+                case,
+                previous_assignee=previous_assignee,
+                actor_id=actor_id,
+                audit_event=audit_event,
+                correlation_id=correlation_id,
+            )
         await db.commit()
         await db.refresh(case)
 
@@ -367,6 +395,7 @@ async def start_investigation_job(
         org_id=org_id,
         idempotency_key=idempotency_key,
         correlation_id=correlation_id,
+        actor_id=str(auth.user.id),
     )
     return job_dict
 
@@ -399,7 +428,9 @@ async def cancel_investigation_job(
     job = await investigation_manager.get_job(job_id)
     if not job or job.org_id != org_id:
         raise HTTPException(404, f"Investigation job {job_id} not found")
-    cancelled = await investigation_manager.cancel_job(job_id)
+    cancelled = await investigation_manager.cancel_job(
+        job_id, actor_id=str(auth.user.id)
+    )
     if not cancelled:
         raise HTTPException(
             409,
@@ -475,6 +506,7 @@ async def run_investigation(
 async def submit_case_feedback(
     case_id: str,
     payload: FeedbackPayload,
+    request: Request,
     auth: WriteAuth,
     db: AsyncSession = Depends(get_db),
 ):
@@ -501,9 +533,10 @@ async def submit_case_feedback(
             "refusing to store a fabricated feature signature.",
         )
 
+    previous_status = str(case.status or "")
     case.final_decision = payload.decision
-    case.status = "RESOLVED" if payload.decision in ["TRUE_POSITIVE", "FALSE_POSITIVE"] else "ESCALATED"
-    await db.commit()
+    new_status = "RESOLVED" if payload.decision in ["TRUE_POSITIVE", "FALSE_POSITIVE"] else "ESCALATED"
+    case.status = new_status
 
     # Record into the shared Threat Memory store using this account's real features.
     record = build_feedback_record(
@@ -514,9 +547,9 @@ async def submit_case_feedback(
         notes=payload.notes,
         analyst_name=payload.analyst_name,
     )
-    threat_store.add_threat_pattern(record)
 
-    await append_event(
+    correlation_id = getattr(request.state, "correlation_id", None)
+    audit_event = await append_event(
         db,
         org_id=org_id,
         actor_id=str(auth.user.id),
@@ -532,8 +565,31 @@ async def submit_case_feedback(
             "notes_present": bool(payload.notes),
         },
         description="Investigator recorded a case decision.",
+        correlation_id=correlation_id,
     )
+    await emit_case_decision(
+        db,
+        case,
+        decision=payload.decision,
+        from_status=previous_status,
+        to_status=new_status,
+        actor_id=str(auth.user.id),
+        account_id=account_id,
+        audit_event=audit_event,
+        correlation_id=correlation_id,
+    )
+    if previous_status != new_status:
+        await emit_case_status_changed(
+            db,
+            case,
+            from_status=previous_status,
+            to_status=new_status,
+            actor_id=str(auth.user.id),
+            audit_event=audit_event,
+            correlation_id=correlation_id,
+        )
     await db.commit()
+    threat_store.add_threat_pattern(record)
 
     return {
         "case_id": case_id,

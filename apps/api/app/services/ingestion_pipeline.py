@@ -19,6 +19,7 @@ import pandas as pd
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.events.lifecycle import emit_alert_raised, emit_case_opened
 from app.events.producers import emit_ingestion_completed, new_ingestion_context
 from app.models.audit import Alert, Case, IngestionJob
 from app.services.ingestion import (
@@ -467,6 +468,21 @@ async def run_ingestion_pipeline(
                         priority="HIGH",
                     )
                     db.add(c)
+                    await emit_case_opened(
+                        db,
+                        c,
+                        actor_id=actor_id,
+                        account_ids=[acc_id],
+                        reason="CRITICAL multi-layer risk during ingestion",
+                        correlation_id=getattr(job, "correlation_id", None),
+                    )
+                await emit_alert_raised(
+                    db,
+                    alert,
+                    source="ingestion_pipeline",
+                    actor_id=actor_id,
+                    correlation_id=getattr(job, "correlation_id", None),
+                )
         except Exception as exc:  # noqa: BLE001 - one bad account must not abort the batch
             analysis_errors.append(
                 {"account_id": acc_id, "error": f"{type(exc).__name__}: {exc}"}

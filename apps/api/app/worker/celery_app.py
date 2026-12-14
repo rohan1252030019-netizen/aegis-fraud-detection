@@ -16,8 +16,19 @@ def create_celery_app() -> Celery:
         "aegis_worker",
         broker=settings.effective_celery_broker_url,
         backend=settings.effective_celery_result_backend,
-        include=["app.worker.tasks"],
+        include=["app.worker.tasks", "app.worker.outbox_consumer"],
     )
+    beat_schedule: dict[str, dict[str, object]] = {
+        "aegis-sweep-outbox-and-leases": {
+            "task": "aegis.sweep_outbox_and_leases",
+            "schedule": 15.0,
+        }
+    }
+    if settings.EVENT_OUTBOX_ENABLED and settings.EVENT_OUTBOX_WORKER_ENABLED:
+        beat_schedule["aegis-consume-event-outbox"] = {
+            "task": "aegis.consume_event_outbox",
+            "schedule": max(1.0, float(settings.EVENT_OUTBOX_POLL_INTERVAL_SECONDS)),
+        }
     app.conf.update(
         task_serializer="json",
         result_serializer="json",
@@ -32,12 +43,7 @@ def create_celery_app() -> Celery:
         task_time_limit=settings.INVESTIGATION_HARD_TIMEOUT_SECONDS,
         broker_connection_retry_on_startup=True,
         broker_transport_options={"visibility_timeout": max(300, settings.INVESTIGATION_LEASE_SECONDS * 3)},
-        beat_schedule={
-            "aegis-sweep-outbox-and-leases": {
-                "task": "aegis.sweep_outbox_and_leases",
-                "schedule": 15.0,
-            }
-        },
+        beat_schedule=beat_schedule,
     )
     return app
 
