@@ -1,6 +1,9 @@
 # AEGIS v3 — Target Architecture
 
-Status: **DESIGN** (nothing in this document is implemented or benchmarked yet)
+Status: **PARTIALLY IMPLEMENTED** — Phase 1 (event envelope + transactional
+outbox) and Phase 1b (batch/lifecycle producers + Celery consumer) are in the
+code behind flags and benchmarked; later phases (Timescale, Redis features,
+Neo4j, ClickHouse) remain design-stage.
 Companion: `REPOSITORY_AUDIT.md`, `IMPLEMENTATION_TRACKER.md`
 
 ## 1. Principles

@@ -1,8 +1,9 @@
 # AEGIS v3 — Observability
 
-Status: **DESIGN + current-state inventory**. Metrics marked *(existing)* are
-emitted today; *(v3)* are required before the corresponding phase can be called
-VERIFIED.
+Status: **PARTIALLY IMPLEMENTED**. The event plane exposes a tenant-scoped,
+counts-only health block on `/system/pipeline-health`; metrics marked *(existing)*
+are emitted today; *(v3)* items outside the event plane are required before the
+corresponding phase can be called VERIFIED.
 
 ## 1. Principle
 

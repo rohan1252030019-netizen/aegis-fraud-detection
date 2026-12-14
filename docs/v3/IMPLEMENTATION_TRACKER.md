@@ -86,50 +86,105 @@ Evidence: commit `af5eccd`; `tests/test_event_outbox.py` — 9 passed (also re-r
 inside the full 56-file sweep, exit 0). Flags: `EVENT_OUTBOX_ENABLED`,
 `EVENT_OUTBOX_CONSUMER_ENABLED` (both default `false`).
 
-### Phase 1b — Remaining producer paths (PARTIAL)
+### Phase 1b — Remaining producer paths (PARTIAL: application criteria green, live broker BLOCKED)
 
-Ingestion and scoring producers are implemented and tested; alerts, cases and
-investigation transitions are not, and the consumer worker is not wired to Celery
-yet — the consumer is invoked programmatically (`consume_outbox`).
+Status: **PARTIAL**. Alert, case and investigation producers and the Celery
+consumer are implemented, wired behind flags and covered by tests. A live
+Redis/Celery broker run is **BLOCKED**: no broker is installed or reachable on
+the reference host (`redis://localhost:6379/1`, port closed; Docker unavailable),
+so broker delivery is not claimed as verified.
 
 - [x] Ingestion (batched) — `ingestion.batch.persisted` per committed batch plus
   one `ingestion.job.completed` per job. Bounded batch policy with a measured
   decision: see below.
 - [x] Scoring (batched by nature) — `scoring.event.persisted` for realtime
   scores, `scoring.batch.completed` per batch upload.
-- [ ] Row-level `transaction.ingested` / `transaction.scored` on the bulk paths —
+- [x] Alerts — `alert.raised` at every creation site (ingestion pipeline, XRPL,
+  ML case path); `alert.acknowledged` / `alert.resolved` / `alert.dismissed` and
+  `alert.risk_updated` through one write path, `PATCH /api/v1/alerts/{alert_id}`
+  (`app/services/alert_lifecycle.py`), which commits state + exactly one audit
+  entry + the event together. There was no prior mutation path for alerts.
+- [x] Cases — `case.opened` (ML event path, cluster path, ingestion, XRPL),
+  `case.assigned`, `case.status_changed`, `case.reopened` (CLOSED→open) and
+  `case.decision_recorded`; the feedback route now writes decision + status +
+  audit + events in one commit and moves the Threat Memory write after the
+  commit, instead of committing state before its audit entry.
+- [x] Investigation transitions — `investigation.requested`, `started`,
+  `completed`, `failed`, `cancelled`, `interrupted` wired into the existing
+  `job_store` lease/attempt transitions; recovery actions are keyed so running
+  recovery twice does not duplicate an event.
+- [x] Consumer — Celery task `aegis.consume_event_outbox`, beat-scheduled only
+  when enabled, one bounded batch per tick, conditional claim + lease, stale
+  `PROCESSING` reclaim, exponential backoff, dead letter after
+  `EVENT_OUTBOX_CONSUMER_MAX_ATTEMPTS`, graceful-shutdown release of unprocessed
+  claims (with the attempt budget refunded), optional tenant scope. Delivery is
+  **at-least-once**; exactly-once is not claimed.
+- [x] Observability — `/api/v1/system/pipeline-health` now carries an
+  `event_outbox` block (pending/processing/published/failed/live retry pressure,
+  dead letters, oldest pending and processing age, attempts/retries, processing
+  latency, consumer config, delivery semantics), tenant-scoped and counts-only.
+- [x] Row-level `transaction.ingested` / `transaction.scored` on bulk paths —
   deliberately **not** emitted; see the policy note.
-- [ ] Alerts, cases and investigation transitions.
-- [ ] Consumer worker wiring (Celery beat/worker) behind
-  `EVENT_OUTBOX_CONSUMER_ENABLED`.
 
 Flags: `EVENT_OUTBOX_INGESTION_ENABLED`, `EVENT_OUTBOX_SCORING_ENABLED`,
-`EVENT_OUTBOX_MAX_EVENTS_PER_JOB` (default 100). All default off and each is
+`EVENT_OUTBOX_ALERT_ENABLED`, `EVENT_OUTBOX_CASE_ENABLED`,
+`EVENT_OUTBOX_INVESTIGATION_ENABLED`, `EVENT_OUTBOX_MAX_EVENTS_PER_JOB` (100),
+`EVENT_OUTBOX_WORKER_ENABLED`, `EVENT_OUTBOX_POLL_INTERVAL_SECONDS` (10),
+`EVENT_OUTBOX_WORKER_BATCH_SIZE` (100), `EVENT_OUTBOX_CONSUMER_MAX_ATTEMPTS` (8),
+`EVENT_OUTBOX_RETRY_BASE_SECONDS` (5), `EVENT_OUTBOX_RETRY_MAX_SECONDS` (300),
+`EVENT_OUTBOX_WORKER_ORG_ID` (empty = all tenants). All default off and each is
 inert unless `EVENT_OUTBOX_ENABLED` is on.
+
+**Event identity (dedup without losing real transitions).** Actor-driven alert
+and case events are keyed on the audit-row id of the mutation that produced
+them; machine-driven investigation events are keyed on
+`(job_id, transition, attempt)`. A retry of one mutation reuses the id and
+inserts nothing; a genuine second transition (ack then resolve, close then
+reopen, attempt 1 then attempt 2) gets a distinct id. `case.reopened` is an
+additional event beside the `CLOSED→OPEN` `case.status_changed`, not a rename.
 
 **Batch policy (measured, not assumed).** A 20,000-row ingest through the real
 `persist_transactions` path wrote 21 events (20 batch + 1 completion) instead of
-20,000. The isolated cost of an outbox write on this host is **~6.4 ms/event and
-~585 bytes on disk** (`docs/v3/evidence/event_outbox_benchmark.md`), so a per-row
-policy would add roughly **2.4 hours** of event writes alone to the 1.36M-row
-ledger. The cap keeps a full re-ingest at 101 events (**~0.6 s** of event writes)
-regardless of how low an operator sets the batch size.
+20,000. Isolated outbox-write cost on this host measured **6.4–18.4 ms/event and
+~585 bytes on disk** across runs (`docs/v3/evidence/event_outbox_benchmark.md`;
+the final run measured **8.66 ms/event**; the spread is host noise), so a per-row
+policy would add roughly **2.4–7.0 hours** of event writes to the 1.36M-row
+ledger (~3.3 h at the final run's cost). The cap keeps a full re-ingest at 101
+events (**~0.6–1.9 s** of event writes) regardless of how low an operator sets
+the batch size. The whole-path on/off delta is not the figure to trust: final-run
+paired deltas ranged from −154 ms to +2,017 ms, the same order as this host's
+run-to-run spread (median +1,399 ms). Both are in the evidence file.
 
-The whole-path timing delta (on vs off) is not the number to trust: across 7
-interleaved repeats the paired delta ranged from −895 ms to +515 ms, the same
-order as this host's run-to-run spread. The isolated measurement is the figure
-quoted; both are in the file, including the noisy paired deltas.
+**Benchmark (this host, SQLite, commit `e2ea88b`).** 50 transitions per kind,
+each in its own transaction with its audit entry: alert ack/resolve
+**34.5 ms**, case status change with reopen **52.4 ms**, investigation
+requested+started+completed **160.5 ms** per triplet. The run produced 377 outbox
+rows and the consumer drained them at **25.1 events/s** with **39.4 ms** average
+and **207.3 ms** worst-case idempotent apply, 0 dead letters. These are laptop
+SQLite numbers (commit per event), not a cluster.
 
-Evidence: `tests/test_event_producers.py` (13 passed),
-`tests/test_event_outbox_ingestion.py` (9 passed),
-`tests/test_event_outbox_recovery.py` (4 passed),
-`tests/test_event_outbox_scoring.py` (6 passed), and the earlier
-`tests/test_event_outbox.py` (9 passed) — 41 event-plane tests, all green.
-Full 60-file per-file sweep: **386 passed, 0 failures**. Three lines were
-non-zero on the first pass and are all accounted for: two were the known Windows
-asyncio startup hang (re-run standalone green: 13 and 1 passed) and one was the
-Z3 guard tripped by a table row in the prior audit report (reworded, 2 passed,
-commit `8b01eeb`). Benchmark: `docs/v3/evidence/event_outbox_benchmark.md`.
+Evidence: `tests/test_event_outbox_lifecycle.py` (22 passed) covers flags
+off → no events, rollback, ack→resolve distinct ids, replay dedupe, risk
+reassessment, tenant rejection, case reopen, investigation requested/started/
+completed, retry→dead-letter attempts, cancellation, stale-lease and local-orphan
+recovery, consumer idempotency/redelivery, backoff→dead letter, stale `PROCESSING`
+reclaim, graceful shutdown release with attempt refund, tenant-scoped drain,
+oldest-first ordering, beat registration and the registered Celery task wrapper.
+Prior event-plane tests: `test_event_producers.py` (13),
+`test_event_outbox_ingestion.py` (9), `test_event_outbox_recovery.py` (4),
+`test_event_outbox_scoring.py` (6), `test_event_outbox.py` (9) — 63 event-plane
+tests in total, all green. Full 61-file per-file sweep: **409 passed, 0 failed,
+3 deselected** (two files hit the known Windows asyncio `socketpair` hang inside
+the sweep; both were rerun standalone and passed — 22 and 6). Total excludes the
+10 CI-ignored files that require services not present on this host.
+Benchmark: `docs/v3/evidence/event_outbox_benchmark.md` (+ `.json`).
+
+**Live broker verification: BLOCKED.** `Test-NetConnection 127.0.0.1:6379`
+returned false, no `redis-server` binary is installed and Docker is unavailable;
+the Celery task was exercised eagerly (`apply()`) and the coroutine directly, so
+the code path is tested but broker delivery/retry is not. This is the only
+remaining Phase 1b criterion.
+
 
 ---
 
