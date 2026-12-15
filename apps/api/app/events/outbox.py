@@ -227,17 +227,37 @@ async def _claim_batch(
     stmt = stmt.order_by(EventOutbox.occurred_at.asc()).limit(limit)
     if _dialect_name(db) == "postgresql":
         stmt = stmt.with_for_update(skip_locked=True)
-    ids = list((await db.execute(stmt)).scalars().all())
-    if ids:
-        await db.execute(
-            update(EventOutbox)
-            .where(EventOutbox.event_id.in_(ids))
-            .values(
-                status=_PROCESSING,
-                claimed_at=now,
-                attempts=EventOutbox.attempts + 1,
+        ids = list((await db.execute(stmt)).scalars().all())
+        if ids:
+            await db.execute(
+                update(EventOutbox)
+                .where(EventOutbox.event_id.in_(ids))
+                .values(
+                    status=_PROCESSING,
+                    claimed_at=now,
+                    attempts=EventOutbox.attempts + 1,
+                )
             )
+        await db.commit()
+        return ids
+
+    # SQLite has no FOR UPDATE SKIP LOCKED. Claiming must therefore be a single
+    # atomic UPDATE ... RETURNING: a SELECT-then-UPDATE pair lets two workers
+    # pick the same rows and leaves the remainder unclaimed for that batch.
+    claim = (
+        update(EventOutbox)
+        .where(EventOutbox.event_id.in_(stmt))
+        .values(
+            status=_PROCESSING,
+            claimed_at=now,
+            attempts=EventOutbox.attempts + 1,
         )
+        .returning(EventOutbox.event_id, EventOutbox.occurred_at)
+    )
+    rows = (await db.execute(claim)).all()
+    # RETURNING does not preserve the subquery's ORDER BY; sort explicitly so
+    # the consumer still drains oldest-first.
+    ids = [row[0] for row in sorted(rows, key=lambda row: (row[1], str(row[0])))]
     await db.commit()
     return ids
 

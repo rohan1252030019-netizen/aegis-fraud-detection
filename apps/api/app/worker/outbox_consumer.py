@@ -18,6 +18,7 @@ drain loop checks between events, releasing already-claimed rows back to
 from __future__ import annotations
 
 import asyncio
+import sys
 from typing import Any
 
 from celery.signals import worker_shutdown
@@ -97,6 +98,11 @@ def _run_batch(**kwargs: Any) -> dict[str, Any]:
             # Close pooled async connections before asyncio.run() ends this loop.
             await engine.dispose()
 
+    # The Windows Proactor loop creates an internal socketpair per loop and has
+    # been observed to reset it (WinError 64) after several solo-pool tasks,
+    # which stops the worker consuming. The selector loop has no such self-pipe.
+    if sys.platform == "win32":
+        asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
     return asyncio.run(_runner())
 
 
