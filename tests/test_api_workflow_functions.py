@@ -42,6 +42,11 @@ WORKFLOW_ALERT_ID = uuid.UUID("11111111-1111-4111-8111-111111111111")
 def _client(tmp_path: Path, monkeypatch):
     from sqlalchemy.ext.asyncio import create_async_engine
 
+    # This test drives the leased local worker and has no Celery worker. Pin the
+    # backend so an ambient Redis broker cannot flip "auto" to Celery and leave
+    # the job QUEUED.
+    monkeypatch.setattr(settings, "EXECUTION_BACKEND", "local")
+
     db_file = tmp_path / f"workflow_{uuid.uuid4().hex[:8]}.db"
     eng = create_async_engine(
         f"sqlite+aiosqlite:///{db_file.as_posix()}",
