@@ -279,30 +279,69 @@ async def _mark_processed(db: AsyncSession, envelope: EventEnvelope) -> bool:
 
 
 async def _increment_projection(db: AsyncSession, envelope: EventEnvelope) -> None:
+    """Atomically increment the tenant projection.
+
+    A read-modify-write here loses increments as soon as two consumers claim
+    different events for the same tenant and event type: both read ``n`` and
+    both write ``n + 1``. PostgreSQL's ``SKIP LOCKED`` claiming makes that the
+    normal case under load, so the increment and the first-insert race are both
+    resolved in a single upsert instead.
+    """
     org_uuid = uuid.UUID(envelope.org_id)
-    row = (
-        await db.execute(
-            select(EventProjection).where(
-                EventProjection.org_id == org_uuid,
-                EventProjection.event_type == envelope.event_type,
+    insert_fn = _insert_factory(db)
+    values = {
+        "id": uuid.uuid4(),
+        "org_id": org_uuid,
+        "event_type": envelope.event_type,
+        "event_count": 1,
+        "first_event_at": envelope.occurred_at,
+        "last_event_at": envelope.occurred_at,
+    }
+    if insert_fn is None:  # pragma: no cover - only SQLite/PostgreSQL are supported
+        row = (
+            await db.execute(
+                select(EventProjection).where(
+                    EventProjection.org_id == org_uuid,
+                    EventProjection.event_type == envelope.event_type,
+                )
             )
-        )
-    ).scalar_one_or_none()
-    if row is None:
-        db.add(
-            EventProjection(
-                org_id=org_uuid,
-                event_type=envelope.event_type,
-                event_count=1,
-                first_event_at=envelope.occurred_at,
-                last_event_at=envelope.occurred_at,
-            )
-        )
+        ).scalar_one_or_none()
+        if row is None:
+            db.add(EventProjection(**values))
+            return
+        row.event_count = (row.event_count or 0) + 1
+        if row.first_event_at is None:
+            row.first_event_at = envelope.occurred_at
+        row.last_event_at = envelope.occurred_at
         return
-    row.event_count = (row.event_count or 0) + 1
-    if row.first_event_at is None:
-        row.first_event_at = envelope.occurred_at
-    row.last_event_at = envelope.occurred_at
+
+    stmt = insert_fn(EventProjection).values(**values)
+    if _dialect_name(db) == "postgresql":
+        first_at = func.least(EventProjection.first_event_at, stmt.excluded.first_event_at)
+        last_at = func.greatest(EventProjection.last_event_at, stmt.excluded.last_event_at)
+    else:
+        # SQLite has scalar min()/max() rather than LEAST/GREATEST, and they
+        # propagate NULL, so coalesce keeps a pre-existing first timestamp.
+        first_at = func.coalesce(
+            func.min(EventProjection.first_event_at, stmt.excluded.first_event_at),
+            EventProjection.first_event_at,
+            stmt.excluded.first_event_at,
+        )
+        last_at = func.coalesce(
+            func.max(EventProjection.last_event_at, stmt.excluded.last_event_at),
+            EventProjection.last_event_at,
+            stmt.excluded.last_event_at,
+        )
+    await db.execute(
+        stmt.on_conflict_do_update(
+            index_elements=["org_id", "event_type"],
+            set_={
+                "event_count": EventProjection.event_count + 1,
+                "first_event_at": first_at,
+                "last_event_at": last_at,
+            },
+        )
+    )
 
 
 async def _apply_event(db: AsyncSession, envelope: EventEnvelope) -> bool:
