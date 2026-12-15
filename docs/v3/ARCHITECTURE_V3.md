@@ -2,8 +2,8 @@
 
 Status: **PARTIALLY IMPLEMENTED** — Phase 1 (event envelope + transactional
 outbox) and Phase 1b (batch/lifecycle producers + Celery consumer) are in the
-code behind flags and benchmarked; later phases (Timescale, Redis features,
-Neo4j, ClickHouse) remain design-stage.
+code behind flags, benchmarked, and verified live through Redis/Celery on SQLite;
+later phases (Timescale, Redis features, Neo4j, ClickHouse) remain design-stage.
 Companion: `REPOSITORY_AUDIT.md`, `IMPLEMENTATION_TRACKER.md`
 
 ## 1. Principles
@@ -73,11 +73,19 @@ no-op while a genuine second transition gets a new `event_id`. See
 `EVENT_CONTRACTS.md` for the identity and dedup rules.
 
 The Celery consumer (`aegis.consume_event_outbox`) polls one bounded batch per
-tick, claims rows with a conditional update + lease, retries with exponential
-backoff into a dead-letter table after the attempt budget, reclaims stale claims
-after a worker crash, and releases unprocessed claims on graceful shutdown.
-Delivery is **at-least-once**; idempotent apply by `event_id` is what makes
-redelivery harmless. Exactly-once is not claimed.
+tick, claims rows with a lease, retries with exponential backoff into a
+dead-letter table after the attempt budget, reclaims stale claims after a worker
+crash, and releases unprocessed claims on graceful shutdown. PostgreSQL claims
+with `FOR UPDATE SKIP LOCKED`; SQLite, which has no row lock, claims with a
+single atomic `UPDATE … RETURNING`. Delivery is **at-least-once**; idempotent
+apply by `event_id` is what makes redelivery harmless. Exactly-once is not
+claimed.
+
+The live Phase 1b run (Redis 7.0.15 in WSL2 + Celery 5.6.3, isolated SQLite)
+verified this path end to end: 14/14 scenarios, 800/800 events claimed and
+published by two workers, crash recovery in 1.51 s and graceful restart in
+7.631 s. The PostgreSQL and Docker Compose variants remain blocked on this host;
+see `evidence/2026-12-15-live-broker.md`.
 
 ## 4. Event envelope
 

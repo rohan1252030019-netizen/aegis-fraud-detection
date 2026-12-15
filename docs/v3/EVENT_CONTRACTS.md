@@ -248,9 +248,13 @@ beat only when both `EVENT_OUTBOX_ENABLED` and `EVENT_OUTBOX_WORKER_ENABLED` are
 true. Each tick claims **one bounded batch** (`EVENT_OUTBOX_WORKER_BATCH_SIZE`,
 default 100) and drains it; this is a poll, not a long-running loop.
 
-- **Claiming:** a single conditional `UPDATE … WHERE status='PENDING' (or stale
-  PROCESSING)` marks rows `PROCESSING` with a lease, so two consumers cannot
-  process the same row concurrently.
+- **Claiming:** PostgreSQL claims with `SELECT … FOR UPDATE SKIP LOCKED`; SQLite
+  has no such lock, so it claims with a single atomic
+  `UPDATE … RETURNING` (never SELECT-then-UPDATE, which lets two workers pick the
+  same rows). Both paths mark rows `PROCESSING`, increment `attempts` and set the
+  lease in the same statement, so two consumers cannot apply the same row
+  concurrently. The live two-worker run claimed and published exactly 800/800
+  events with zero duplicate applies.
 - **Stale recovery:** a `PROCESSING` row whose claim is older than the lease is
   reclaimable. A worker that died mid-event therefore loses no event; it may be
   delivered twice, which the idempotent apply absorbs.

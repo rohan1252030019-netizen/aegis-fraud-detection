@@ -49,6 +49,13 @@ is honest and expected on the `core` profile.
     `delivery_semantics` (`at-least-once; idempotent apply per event id`).
 - The block is tenant-scoped to the caller's `org_id` and contains **counts and
   ages only** — no event payload, actor, account or error text.
+- **Verified over HTTP** on 2026-12-15 with a real uvicorn app and the live
+  outbox: `OPERATIONAL` with pending events, `DEGRADED` when a pending row aged
+  past 300 s, `UNAVAILABLE` with `reason="OperationalError"` while the table was
+  removed, and `OPERATIONAL` again after restore. Tenant tokens saw 3 vs 1
+  pending rows rather than the global 4; the response did not contain the actor,
+  payload value, payload key or raw SQL. Evidence:
+  `docs/v3/evidence/2026-12-15-live-broker.md`.
 - `aegis_outbox_backlog` and `aegis_outbox_oldest_age_seconds` can be derived
   from the two fields above when a Prometheus exporter is added; the HTTP block
   is the implemented surface today.

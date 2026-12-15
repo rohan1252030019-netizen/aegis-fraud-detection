@@ -86,13 +86,17 @@ Evidence: commit `af5eccd`; `tests/test_event_outbox.py` — 9 passed (also re-r
 inside the full 56-file sweep, exit 0). Flags: `EVENT_OUTBOX_ENABLED`,
 `EVENT_OUTBOX_CONSUMER_ENABLED` (both default `false`).
 
-### Phase 1b — Remaining producer paths (PARTIAL: application criteria green, live broker BLOCKED)
+### Phase 1b — Remaining producer paths (PARTIAL: live broker VERIFIED on WSL2 Redis + SQLite; Postgres/Compose paths BLOCKED)
 
 Status: **PARTIAL**. Alert, case and investigation producers and the Celery
-consumer are implemented, wired behind flags and covered by tests. A live
-Redis/Celery broker run is **BLOCKED**: no broker is installed or reachable on
-the reference host (`redis://localhost:6379/1`, port closed; Docker unavailable),
-so broker delivery is not claimed as verified.
+consumer are implemented, wired behind flags and covered by tests. Live delivery
+through a real Redis broker and a real Celery worker is **VERIFIED** on this
+host using Redis 7.0.15 inside WSL2 and an isolated SQLite database: 14/14
+broker-backed scenarios and 6/6 HTTP health checks passed, including a mid-batch
+crash, stale-lease reclaim, concurrent workers, dead-letter exhaustion and broker
+interruption. The PostgreSQL `FOR UPDATE SKIP LOCKED` claim, the Docker Compose
+Redis service and Timescale remain **BLOCKED** (Docker daemon unavailable, no
+admin), so the phase is not promoted to fully `VERIFIED`.
 
 - [x] Ingestion (batched) — `ingestion.batch.persisted` per committed batch plus
   one `ingestion.job.completed` per job. Bounded batch policy with a measured
@@ -179,11 +183,42 @@ the sweep; both were rerun standalone and passed — 22 and 6). Total excludes t
 10 CI-ignored files that require services not present on this host.
 Benchmark: `docs/v3/evidence/event_outbox_benchmark.md` (+ `.json`).
 
-**Live broker verification: BLOCKED.** `Test-NetConnection 127.0.0.1:6379`
-returned false, no `redis-server` binary is installed and Docker is unavailable;
-the Celery task was exercised eagerly (`apply()`) and the coroutine directly, so
-the code path is tested but broker delivery/retry is not. This is the only
-remaining Phase 1b criterion.
+**Live broker verification: VERIFIED (WSL2 Redis + SQLite); Postgres path BLOCKED.**
+Redis 7.0.15 ran inside WSL2 Ubuntu 24.04, loopback-only
+(`127.0.0.1:6379/1`), with a real Celery 5.6.3 solo worker and beat. The live
+suite passed **14/14** scenarios: broker roundtrip, bounded batches, 500-event
+throughput and P50/P95/P99 latency, duplicate idempotency, two-worker
+concurrency (800/800 exactly), retry/backoff recovery, dead-letter exhaustion,
+stale-lease reclaim, active-lease protection, mid-batch crash/restart (84
+`PROCESSING` rows recovered in 1.51 s), graceful shutdown/restart (7.631 s), tenant
+isolation, transactional rollback and broker interruption/reconnect. The
+endpoint was also driven over real HTTP: 6/6 checks covered `OPERATIONAL`,
+`DEGRADED` (pending older than 300 s), `UNAVAILABLE` (query failure, only the
+exception class name), recovery, tenant-scoped counts and absence of payload/actor
+leakage. Measured drain: 40.5 events/s end-to-end for a 500-event burst
+(P50 7,722.9 ms, P95 12,083.0 ms, P99 12,312.3 ms), 57.33 events/s in the
+dedicated 500-event resource run, 0 dead letters, peak worker RSS 755.6 MB and
+peak queue depth 4. Two reliability fixes came out of this run and are committed
+in `e5fb4c3`: an atomic SQLite `UPDATE … RETURNING` claim (the old
+SELECT-then-UPDATE let two workers over-claim and under-drain) and a Windows
+selector event loop for the solo worker (the Proactor self-pipe reset with
+`WinError 64` and stopped consumption).
+
+**Still BLOCKED.** PostgreSQL `FOR UPDATE SKIP LOCKED` concurrency, the Docker
+Compose Redis service and the Timescale/Neo4j/ClickHouse chapters cannot run
+while Docker Desktop's `com.docker.service` is stopped and cannot be started
+without elevation. WSL2 Redis is a real broker but an isolated local fallback,
+not the Compose topology. These gaps are why the phase stays `PARTIAL`.
+
+Evidence: `docs/v3/evidence/2026-12-15-live-broker.md` with
+`2026-12-15-live-broker-results.json` (14 scenarios),
+`2026-12-15-live-broker-health.json` (6 HTTP checks) and
+`2026-12-15-live-broker-resource.json` (CPU/RSS/queue depth). Test rerun after
+the fixes: lifecycle 22, outbox 9, ingestion 9, scoring 6, recovery 4 — all
+passed; Ruff clean. Producers 13 and the API workflow test 1 also passed once the
+workflow fixture was pinned to `EXECUTION_BACKEND=local` (commit `a10f9cf`):
+with live Redis up, `auto` correctly selected Celery, but that test runs no
+Celery worker and had waited for a local completion.
 
 
 ---

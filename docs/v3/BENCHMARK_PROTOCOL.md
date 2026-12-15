@@ -102,8 +102,16 @@ Measures, on a throw-away SQLite database:
 Backlog/lag recovery and replay behaviour are covered by
 `tests/test_event_outbox_recovery.py` and `tests/test_event_outbox_lifecycle.py`
 (stale claim reclaim, retry exhaustion, dead letter, redelivery idempotency,
-graceful-shutdown release). A kill-and-restart benchmark on a real broker is
-**BLOCKED**: no Redis/Celery broker is available on the reference host.
+graceful-shutdown release). A live broker run was completed on 2026-12-15 with
+Redis 7.0.15 in WSL2 and Celery 5.6.3: 14/14 scenarios, 40.5 events/s for a
+500-event burst, P50/P95/P99 7,722.9 / 12,083.0 / 12,312.3 ms, a mid-batch crash
+recovered in 1.51 s, graceful restart in 7.631 s, 0 dead letters in normal drains;
+see `evidence/2026-12-15-live-broker.md`. The **PostgreSQL `SKIP LOCKED` and
+Compose Redis paths remain BLOCKED** because the Docker daemon is unavailable, so
+the live numbers are SQLite-only and must not be presented as a Postgres result.
+The scenario harness ran from a host-local directory
+(`%TEMP%\opencode\aegis-live\`) and is not committed; the raw JSON results are in
+`evidence/`.
 
 
 ## 6. Evidence file format

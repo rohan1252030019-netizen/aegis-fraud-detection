@@ -1,0 +1,373 @@
+{
+  "generated_at": "2026-12-15T08:45:37.536558+00:00",
+  "broker": "redis://127.0.0.1:6379/1 (WSL2 Ubuntu 24.04, Redis 7.0.15, loopback only)",
+  "database": "isolated SQLite (sqlite+aiosqlite), not the project database",
+  "celery": "5.6.3, solo pool, acks_late=True, prefetch 1",
+  "settings": {
+    "batch_size": 100,
+    "poll_interval_seconds": 1,
+    "max_attempts": 3,
+    "retry_base_seconds": 1,
+    "retry_max_seconds": 4
+  },
+  "results": [
+    {
+      "scenario": "broker_roundtrip",
+      "passed": true,
+      "data": {
+        "broker": "redis://127.0.0.1:6379/1",
+        "claimed": 1,
+        "published": 1,
+        "roundtrip_ms": 3641.73,
+        "processing_ms_total": 28.674,
+        "batch_size": 100,
+        "skipped": false
+      }
+    },
+    {
+      "scenario": "bounded_batch",
+      "passed": true,
+      "data": {
+        "batch_limit": 100,
+        "first_claimed": 100,
+        "first_published": 100,
+        "pending_after_first": 150,
+        "second_published": 100,
+        "third_published": 50,
+        "final": {
+          "PUBLISHED": 250
+        },
+        "total_events": 250
+      }
+    },
+    {
+      "scenario": "throughput_and_latency",
+      "passed": true,
+      "data": {
+        "events": 500,
+        "tasks": 5,
+        "events_per_task_claimed": [
+          100,
+          100,
+          100,
+          100,
+          100
+        ],
+        "published_by_tasks": 500,
+        "wall_seconds_to_all_published": 12.35,
+        "throughput_events_per_second": 40.5,
+        "consumer_apply_seconds_total": 11.563,
+        "consumer_apply_events_per_second": 43.2,
+        "apply_ms_avg_per_task": 2312.604,
+        "end_to_end_latency": {
+          "count": 500,
+          "min_ms": 2178.737,
+          "p50_ms": 7722.888,
+          "p95_ms": 12082.994,
+          "p99_ms": 12312.343,
+          "max_ms": 12352.599,
+          "avg_ms": 7264.125
+        },
+        "final": {
+          "PUBLISHED": 500
+        }
+      }
+    },
+    {
+      "scenario": "duplicate_delivery_is_idempotent",
+      "passed": true,
+      "data": {
+        "redelivered": 1,
+        "duplicates_detected": 1,
+        "published": 0,
+        "processed_before_after": [
+          751,
+          751
+        ],
+        "projection_before_after": [
+          751,
+          751
+        ],
+        "second_task_claimed": 0
+      }
+    },
+    {
+      "scenario": "concurrent_workers",
+      "passed": true,
+      "data": {
+        "workers": 2,
+        "queue": "concq",
+        "events": 800,
+        "claimed_by_tasks": [
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100
+        ],
+        "published_by_tasks": [
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100
+        ],
+        "duplicates_by_tasks": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "claimed_total": 800,
+        "final": {
+          "PUBLISHED": 800
+        },
+        "processed_join": 800,
+        "projection_delta": 800,
+        "tasks_succeeded_workerB": 4,
+        "tasks_succeeded_workerC": 4,
+        "both_workers_consumed": true,
+        "sqlite_note": "SQLite has no FOR UPDATE SKIP LOCKED; a double claim is possible and is absorbed by the idempotency ledger"
+      }
+    },
+    {
+      "scenario": "retry_then_recover",
+      "passed": true,
+      "data": {
+        "injected_failure": "event_projection table renamed (projection store offline)",
+        "first_task": {
+          "failed": 5,
+          "retries_scheduled": 5,
+          "errors": [
+            "(sqlite3.OperationalError) no such table: event_projection\n[SQL: SELECT event_projection.id, event_projection.org_id, event_projection.event_type, event_projection.event_count, event_projection.first_event_at, event_projection.last_event_at, event_projection.rebuilt_at \nFROM event_projection \nWHERE event_projection.org_id = ? AND event_projection.event_type = ?]\n[parameters: ('4b3590ca8a814918bc28357bb1b4eec1', 'alert.acknowledged')]\n(Background on this error at: https://sqlalche.me/e/20/e3q8)"
+          ]
+        },
+        "attempts_after_first": [
+          1
+        ],
+        "backoff_seconds_configured": "1, 2, 4 (cap)",
+        "first_available_delay_ms": 898.9,
+        "task_before_available_claimed": 0,
+        "recovered_published": 5,
+        "final": {
+          "PUBLISHED": 5
+        }
+      }
+    },
+    {
+      "scenario": "dead_letter_exhaustion",
+      "passed": true,
+      "data": {
+        "max_attempts": 3,
+        "dead_letters": 3,
+        "errors": [
+          "OperationalError: (sqlite3.OperationalError) no such table: event_projection\n[SQL: SELECT event_proj"
+        ],
+        "payload_sha256_length": [
+          64,
+          64,
+          64
+        ],
+        "elapsed_to_exhaustion_ms": 4159.5,
+        "attempt_timeline": [
+          {
+            "t_ms": 130.9,
+            "attempts": [
+              1
+            ],
+            "status": [
+              "PENDING"
+            ]
+          },
+          {
+            "t_ms": 621.6,
+            "attempts": [
+              1
+            ],
+            "status": [
+              "PENDING"
+            ]
+          },
+          {
+            "t_ms": 1084.6,
+            "attempts": [
+              1
+            ],
+            "status": [
+              "PENDING"
+            ]
+          },
+          {
+            "t_ms": 1627.5,
+            "attempts": [
+              2
+            ],
+            "status": [
+              "PENDING"
+            ]
+          },
+          {
+            "t_ms": 2064.4,
+            "attempts": [
+              2
+            ],
+            "status": [
+              "PENDING"
+            ]
+          },
+          {
+            "t_ms": 2507.5,
+            "attempts": [
+              2
+            ],
+            "status": [
+              "PENDING"
+            ]
+          },
+          {
+            "t_ms": 2955.1,
+            "attempts": [
+              2
+            ],
+            "status": [
+              "PENDING"
+            ]
+          },
+          {
+            "t_ms": 3408.7,
+            "attempts": [
+              2
+            ],
+            "status": [
+              "PENDING"
+            ]
+          },
+          {
+            "t_ms": 4159.5,
+            "attempts": [
+              3
+            ],
+            "status": [
+              "DEAD_LETTER"
+            ]
+          }
+        ],
+        "after_restore_claimed": 0,
+        "final": {
+          "DEAD_LETTER": 3
+        }
+      }
+    },
+    {
+      "scenario": "stale_lease_reclaimed",
+      "passed": true,
+      "data": {
+        "lease_seconds": 300,
+        "claimed_at_age_seconds": 600,
+        "claimed": 2,
+        "published": 2,
+        "final": {
+          "PUBLISHED": 2
+        }
+      }
+    },
+    {
+      "scenario": "active_lease_not_stolen",
+      "passed": true,
+      "data": {
+        "claimed": 0,
+        "status_while_lease_active": {
+          "PROCESSING": 2
+        }
+      }
+    },
+    {
+      "scenario": "worker_crash_restart",
+      "passed": true,
+      "data": {
+        "killed_after_receive": true,
+        "status_at_kill": {
+          "PENDING": 300,
+          "PROCESSING": 84,
+          "PUBLISHED": 16
+        },
+        "rows_left_PROCESSING": 84,
+        "claimed_pending_after_restart": 0,
+        "lease_expiry_simulated_by_aging_claimed_at": 600,
+        "recovery_seconds_after_expiry": 1.51,
+        "final": {
+          "PUBLISHED": 400
+        },
+        "dead_letters_for_tag": 0
+      }
+    },
+    {
+      "scenario": "graceful_shutdown_and_restart",
+      "passed": true,
+      "data": {
+        "shutdown_command": "celery_app.control.shutdown() (warm shutdown)",
+        "shutdown_completed": true,
+        "status_at_shutdown": {
+          "PENDING": 400,
+          "PUBLISHED": 100
+        },
+        "max_attempts_at_shutdown": 1,
+        "rows_left_PROCESSING": 0,
+        "recovery_seconds": 7.631,
+        "final": {
+          "PUBLISHED": 500
+        },
+        "dead_letters": 0
+      }
+    },
+    {
+      "scenario": "tenant_isolation",
+      "passed": true,
+      "data": {
+        "worker_org_scope": "set to tenant A",
+        "tenantA": {
+          "PUBLISHED": 5
+        },
+        "tenantB": {
+          "PENDING": 5
+        },
+        "task_claimed": 5,
+        "task_org_id": "4b3590ca-8a81-4918-bc28-357bb1b4eec1"
+      }
+    },
+    {
+      "scenario": "transactional_rollback",
+      "passed": true,
+      "data": {
+        "event_id_absent_after_rollback": true
+      }
+    },
+    {
+      "scenario": "broker_interruption_reconnect",
+      "passed": true,
+      "data": {
+        "while_stopped": {
+          "status": "UNAVAILABLE",
+          "error": "TimeoutError"
+        },
+        "after_restart": {
+          "status": "CONNECTED"
+        },
+        "recovered_published": 5,
+        "final": {
+          "PUBLISHED": 5
+        }
+      }
+    }
+  ]
+}

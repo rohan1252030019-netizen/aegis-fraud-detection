@@ -1,0 +1,89 @@
+{
+  "generated_at": "2026-12-15T08:49:02.073304+00:00",
+  "endpoint": "http://127.0.0.1:8011/api/v1/system/pipeline-health",
+  "checks": [
+    {
+      "scenario": "healthy_normal_operation",
+      "passed": true,
+      "data": {
+        "http_status": 200,
+        "overall_status": "HEALTHY",
+        "event_outbox_status": "OPERATIONAL",
+        "pending": 3,
+        "published": 0,
+        "consumer_enabled": true,
+        "batch_size": 100,
+        "poll_interval_seconds": 1.0
+      }
+    },
+    {
+      "scenario": "tenant_scoped_counts",
+      "passed": true,
+      "data": {
+        "org_c_pending": 3,
+        "org_d_pending": 1,
+        "note": "each tenant token sees only its own pending rows (3 vs 1), not the global 4"
+      }
+    },
+    {
+      "scenario": "no_sensitive_payloads",
+      "passed": true,
+      "data": {
+        "actor_leaked": false,
+        "payload_value_leaked": false,
+        "payload_key_present": false,
+        "keys": [
+          "attempts_total",
+          "batch_size",
+          "consumer_enabled",
+          "counts",
+          "dead_letter",
+          "delivery_semantics",
+          "failed",
+          "oldest_pending_age_seconds",
+          "oldest_processing_age_seconds",
+          "pending",
+          "poll_interval_seconds",
+          "processing",
+          "processing_latency_ms",
+          "published",
+          "retry_attempts",
+          "status"
+        ]
+      }
+    },
+    {
+      "scenario": "degraded_on_pending_age",
+      "passed": true,
+      "data": {
+        "event_outbox_status": "DEGRADED",
+        "oldest_pending_age_seconds": 600.127,
+        "overall_status": "DEGRADED",
+        "degraded_services": [
+          "event_outbox"
+        ]
+      }
+    },
+    {
+      "scenario": "unavailable_when_query_fails",
+      "passed": true,
+      "data": {
+        "event_outbox_status": "UNAVAILABLE",
+        "reason": "OperationalError",
+        "overall_status": "DEGRADED",
+        "still_returns_200": true,
+        "raw_error_leaked": false
+      }
+    },
+    {
+      "scenario": "recovers_after_dependency_restored",
+      "passed": true,
+      "data": {
+        "event_outbox_status": "OPERATIONAL",
+        "pending": 3,
+        "overall_status": "HEALTHY",
+        "degraded_services": []
+      }
+    }
+  ]
+}

@@ -58,6 +58,28 @@ at startup with a named missing dependency, not at request time.
 5. `event_dead_letter` rows are kept: they are the audit trail of events that
    could not be applied and are never replayed automatically.
 
+### Live Redis/Celery checks and the WSL fallback (Phase 1b)
+1. Before a release, health must show `services.event_outbox.status` as
+   `OPERATIONAL` (or an explained `DEGRADED`), `consumer_enabled=true`, and the
+   broker probe `CONNECTED`. `DEGRADED` means a dead letter exists or the oldest
+   pending event is older than 300 s; `UNAVAILABLE` means the stats query failed.
+2. Confirm the broker with `redis-cli ping` and a real task drain; do not accept a
+   green health block alone, because `UNAVAILABLE` is reported inside the block
+   rather than as an HTTP failure.
+3. On this host the Compose Redis service cannot start (Docker daemon
+   unavailable). The approved local fallback is Redis 7.0.15 in WSL2 Ubuntu
+   24.04, bound loopback-only (`bind 127.0.0.1 -::1`, `protected-mode yes`) and
+   kept alive with a `sleep infinity` process; WSL otherwise stops the broker
+   when idle. Do not expose it beyond loopback or point it at shared data.
+4. The Windows solo worker forces `WindowsSelectorEventLoopPolicy`
+   (`app/worker/outbox_consumer.py`). If a worker stops consuming while the queue
+   grows, check its log for a Proactor `WinError 64` self-pipe reset before
+   restarting it.
+5. Rollback order: stop beat, stop workers (warm shutdown releases claimed rows),
+   then set the event flags off. Leave the outbox tables and dead letters in
+   place. A killed worker's `PROCESSING` rows are reclaimed after the lease; the
+   idempotent apply absorbs the redelivery.
+
 ### Timescale (Phase 2)
 1. `TIMESCALE_READS_ENABLED=false`; OLTP remains the source of truth.
 2. Drop continuous aggregates, then the hypertable, only after a backup.

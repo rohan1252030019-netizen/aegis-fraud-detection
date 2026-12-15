@@ -272,9 +272,13 @@ production build on both hostnames, and the dev-server runs pass on `localhost`.
 3. **GPU is shared.** The 6 GB RTX 4050 fails `cudaErrorUnknown` under memory
    contention; all test evidence was collected CPU-only
    (`CUDA_VISIBLE_DEVICES=""`).
-4. **Phase 1b producers.** Only the audit path emits outbox events today.
-   Ingestion/scoring producers need a measured per-row event policy for a
-   1.36M-row ledger and are explicitly `NOT STARTED` in the tracker.
+4. **Phase 1b producers.** Ingestion/scoring/lifecycle producers, the Celery
+   consumer and the HTTP outbox health block are implemented behind flags. Phase
+   1b was verified live with Redis 7.0.15 in WSL2 and Celery 5.6.3 on an isolated
+   SQLite database (14/14 scenarios, 6/6 HTTP checks; see
+   `evidence/2026-12-15-live-broker.md`). PostgreSQL `SKIP LOCKED` and the Docker
+   Compose Redis path remain unverified because the Docker daemon is unavailable,
+   so the phase stays `PARTIAL`.
 5. **No compliance claim.** The audit chain and RBAC are controls, not SOC 2 /
    PCI certification.
 

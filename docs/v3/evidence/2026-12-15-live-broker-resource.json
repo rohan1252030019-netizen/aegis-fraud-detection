@@ -1,0 +1,304 @@
+{
+  "generated_at": "2026-12-15T09:01:36.661488+00:00",
+  "broker": "redis://127.0.0.1:6379/1 (WSL2 Redis 7.0.15)",
+  "database": "isolated SQLite file",
+  "worker": "Celery 5.6.3 solo pool, acks_late, prefetch 1",
+  "events": 500,
+  "batch_size": 100,
+  "tasks_dispatched": 5,
+  "wall_seconds_to_all_published": 8.721,
+  "throughput_events_per_second": 57.33,
+  "worker_cpu_percent_avg": 81.6,
+  "worker_cpu_percent_max": 114.1,
+  "worker_rss_mb_peak": 755.6,
+  "redis_queue_depth_peak": 4,
+  "final_statuses": {
+    "PUBLISHED": 500
+  },
+  "dead_letters_for_tag": 0,
+  "processed_join": 500,
+  "projection": [
+    {
+      "org_id": "49974f9428ac492393ba699245e1da05",
+      "event_type": "alert.acknowledged",
+      "count": 500
+    }
+  ],
+  "latency_ms": {
+    "count": 500,
+    "min": 25200.261,
+    "p50": 28216.007,
+    "p95": 30776.376,
+    "p99": 31014.102,
+    "max": 31057.078,
+    "avg": 28175.324
+  },
+  "samples": [
+    {
+      "t": 0.28,
+      "cpu_percent": 3.5,
+      "rss_mb": 752.0,
+      "redis_queue_len": 4,
+      "published": 0
+    },
+    {
+      "t": 0.51,
+      "cpu_percent": 101.8,
+      "rss_mb": 755.2,
+      "redis_queue_len": 4,
+      "published": 9
+    },
+    {
+      "t": 0.73,
+      "cpu_percent": 86.8,
+      "rss_mb": 755.2,
+      "redis_queue_len": 4,
+      "published": 24
+    },
+    {
+      "t": 0.94,
+      "cpu_percent": 80.6,
+      "rss_mb": 755.2,
+      "redis_queue_len": 4,
+      "published": 38
+    },
+    {
+      "t": 1.2,
+      "cpu_percent": 85.6,
+      "rss_mb": 755.2,
+      "redis_queue_len": 4,
+      "published": 51
+    },
+    {
+      "t": 1.42,
+      "cpu_percent": 85.3,
+      "rss_mb": 755.2,
+      "redis_queue_len": 4,
+      "published": 64
+    },
+    {
+      "t": 1.66,
+      "cpu_percent": 26.3,
+      "rss_mb": 755.2,
+      "redis_queue_len": 4,
+      "published": 66
+    },
+    {
+      "t": 1.87,
+      "cpu_percent": 87.7,
+      "rss_mb": 755.2,
+      "redis_queue_len": 4,
+      "published": 78
+    },
+    {
+      "t": 2.08,
+      "cpu_percent": 80.7,
+      "rss_mb": 755.2,
+      "redis_queue_len": 4,
+      "published": 94
+    },
+    {
+      "t": 2.31,
+      "cpu_percent": 77.5,
+      "rss_mb": 755.5,
+      "redis_queue_len": 3,
+      "published": 106
+    },
+    {
+      "t": 2.53,
+      "cpu_percent": 105.3,
+      "rss_mb": 755.5,
+      "redis_queue_len": 3,
+      "published": 120
+    },
+    {
+      "t": 2.75,
+      "cpu_percent": 92.7,
+      "rss_mb": 755.5,
+      "redis_queue_len": 3,
+      "published": 135
+    },
+    {
+      "t": 2.96,
+      "cpu_percent": 71.7,
+      "rss_mb": 755.5,
+      "redis_queue_len": 3,
+      "published": 150
+    },
+    {
+      "t": 3.19,
+      "cpu_percent": 83.9,
+      "rss_mb": 755.5,
+      "redis_queue_len": 3,
+      "published": 165
+    },
+    {
+      "t": 3.41,
+      "cpu_percent": 97.3,
+      "rss_mb": 755.5,
+      "redis_queue_len": 3,
+      "published": 181
+    },
+    {
+      "t": 3.65,
+      "cpu_percent": 71.3,
+      "rss_mb": 755.5,
+      "redis_queue_len": 3,
+      "published": 195
+    },
+    {
+      "t": 3.88,
+      "cpu_percent": 63.5,
+      "rss_mb": 755.6,
+      "redis_queue_len": 2,
+      "published": 207
+    },
+    {
+      "t": 4.1,
+      "cpu_percent": 85.3,
+      "rss_mb": 755.6,
+      "redis_queue_len": 2,
+      "published": 222
+    },
+    {
+      "t": 4.32,
+      "cpu_percent": 92.1,
+      "rss_mb": 755.6,
+      "redis_queue_len": 2,
+      "published": 237
+    },
+    {
+      "t": 4.55,
+      "cpu_percent": 88.7,
+      "rss_mb": 755.6,
+      "redis_queue_len": 2,
+      "published": 251
+    },
+    {
+      "t": 4.78,
+      "cpu_percent": 114.1,
+      "rss_mb": 755.6,
+      "redis_queue_len": 2,
+      "published": 264
+    },
+    {
+      "t": 5.01,
+      "cpu_percent": 86.6,
+      "rss_mb": 755.6,
+      "redis_queue_len": 2,
+      "published": 279
+    },
+    {
+      "t": 5.23,
+      "cpu_percent": 85.1,
+      "rss_mb": 755.6,
+      "redis_queue_len": 2,
+      "published": 295
+    },
+    {
+      "t": 5.46,
+      "cpu_percent": 81.2,
+      "rss_mb": 755.6,
+      "redis_queue_len": 1,
+      "published": 307
+    },
+    {
+      "t": 5.7,
+      "cpu_percent": 79.9,
+      "rss_mb": 755.6,
+      "redis_queue_len": 1,
+      "published": 320
+    },
+    {
+      "t": 5.93,
+      "cpu_percent": 102.3,
+      "rss_mb": 755.6,
+      "redis_queue_len": 1,
+      "published": 335
+    },
+    {
+      "t": 6.16,
+      "cpu_percent": 94.5,
+      "rss_mb": 755.6,
+      "redis_queue_len": 1,
+      "published": 351
+    },
+    {
+      "t": 6.38,
+      "cpu_percent": 76.9,
+      "rss_mb": 755.6,
+      "redis_queue_len": 1,
+      "published": 366
+    },
+    {
+      "t": 6.64,
+      "cpu_percent": 79.6,
+      "rss_mb": 755.6,
+      "redis_queue_len": 1,
+      "published": 382
+    },
+    {
+      "t": 6.87,
+      "cpu_percent": 88.3,
+      "rss_mb": 755.6,
+      "redis_queue_len": 1,
+      "published": 396
+    },
+    {
+      "t": 7.11,
+      "cpu_percent": 78.4,
+      "rss_mb": 755.6,
+      "redis_queue_len": 0,
+      "published": 406
+    },
+    {
+      "t": 7.33,
+      "cpu_percent": 99.7,
+      "rss_mb": 755.6,
+      "redis_queue_len": 0,
+      "published": 421
+    },
+    {
+      "t": 7.56,
+      "cpu_percent": 61.6,
+      "rss_mb": 755.6,
+      "redis_queue_len": 0,
+      "published": 434
+    },
+    {
+      "t": 7.78,
+      "cpu_percent": 74.8,
+      "rss_mb": 755.6,
+      "redis_queue_len": 0,
+      "published": 449
+    },
+    {
+      "t": 8.01,
+      "cpu_percent": 110.1,
+      "rss_mb": 755.6,
+      "redis_queue_len": 0,
+      "published": 464
+    },
+    {
+      "t": 8.24,
+      "cpu_percent": 94.5,
+      "rss_mb": 755.6,
+      "redis_queue_len": 0,
+      "published": 479
+    },
+    {
+      "t": 8.47,
+      "cpu_percent": 97.9,
+      "rss_mb": 755.6,
+      "redis_queue_len": 0,
+      "published": 493
+    },
+    {
+      "t": 8.7,
+      "cpu_percent": 27.2,
+      "rss_mb": 755.6,
+      "redis_queue_len": 0,
+      "published": 500
+    }
+  ]
+}
