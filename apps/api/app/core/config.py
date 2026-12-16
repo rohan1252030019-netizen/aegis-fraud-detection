@@ -190,6 +190,12 @@ class Settings(BaseSettings):
     EVENT_OUTBOX_WORKER_BATCH_SIZE: int = 100
     EVENT_OUTBOX_WORKER_ORG_ID: str = ""
 
+    # TimescaleDB shadow time-series store (Phase 2). Off by default and inert
+    # unless the optional TimescaleDB Compose override/migration 0010 is present.
+    TIMESCALE_ENABLED: bool = False
+    TIMESCALE_READS_ENABLED: bool = False
+    TIMESCALE_BACKFILL_CHUNK_SIZE: int = 5000
+
     # Live Hybrid GNN Serving (Feature-flagged default OFF)
     ENABLE_LIVE_GNN: bool = False
     GNN_TIMEOUT_MS: float = 300.0

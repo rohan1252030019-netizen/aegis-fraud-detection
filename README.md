@@ -496,6 +496,22 @@ docker compose up -d --build
 docker compose ps -a
 ```
 
+**Optional TimescaleDB shadow store (Phase 2, off by default).** The base
+Compose stack keeps `pgvector/pgvector:pg16`. To run against the TimescaleDB HA
+image (which also ships pgvector) with its own `timescale_data` volume, add the
+override and migrate:
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.timescale.yml up -d postgres
+python scripts/migrate_database.py --target head   # creates the guarded shadow hypertable at 0010
+python scripts/timescale_backfill.py --org-id <tenant-uuid>   # chunked/resumable backfill + parity summary
+```
+
+`transactions` remains the source of truth; `TIMESCALE_ENABLED` and
+`TIMESCALE_READS_ENABLED` default to `false`, and API reads are not cut over to
+the hypertable. See `docs/v3/evidence/2026-12-17-timescale-phase2.md` for the
+verified scope and `docs/v3/MIGRATION_PLAN.md` for rollback.
+
 ---
 
 ## 🧭 Detection Threshold Configuration

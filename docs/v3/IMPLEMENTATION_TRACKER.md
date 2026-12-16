@@ -331,21 +331,72 @@ completion.
 
 ---
 
-## Phase 2 — TimescaleDB time-series store
+## Phase 2 - TimescaleDB time-series store
 
-Status: **NOT STARTED**
+Status: **VERIFIED** (single-host Docker Desktop, synthetic fixture; shadow
+store only - no request-path cutover)
 
 Goal: transactions and entity features as hypertables, with reversible migration
 from plain Postgres and an SQLite-compatible fallback for laptop dev.
 
 Acceptance:
-- [ ] Compose profile uses a Timescale image that also has pgvector, or documents the
+- [x] Compose profile uses a Timescale image that also has pgvector, or documents the
   split; existing Postgres profile remains runnable.
-- [ ] Hypertable for transactions keyed by time and tenant; compression + retention
+- [x] Hypertable for transactions keyed by time and tenant; compression + retention
   policies; continuous aggregate for daily entity features.
-- [ ] Alembic migration is reversible and guarded so SQLite dev/tests still pass.
-- [ ] Backfill from existing `transactions` is chunked and resumable.
-- [ ] Query parity test: same totals/velocity from the old table and the hypertable.
+- [x] Alembic migration is reversible and guarded so SQLite dev/tests still pass.
+- [x] Backfill from existing `transactions` is chunked and resumable.
+- [x] Query parity test: same totals/velocity from the old table and the hypertable.
+
+Evidence (2026-12-17 local; `2026-12-16T19:48:12Z`-`19:50:36Z`, 144.2 s):
+`docs/v3/evidence/2026-12-17-timescale-phase2.md` +
+`2026-12-17-timescale-phase2.json`, harness `timescale_phase2.py`.
+
+- **Compose/pgvector:** optional override `docker-compose.timescale.yml` swaps
+  only the `postgres` service to `timescale/timescaledb-ha:pg16` with its own
+  `timescale_data` volume; base `docker-compose.yml` remains unchanged
+  (`pgvector/pgvector:pg16`). The Timescale HA image shipped TimescaleDB
+  `2.32.3`, toolkit `1.30.0` and pgvector `1.0.0`; `CREATE EXTENSION vector`
+  succeeded inside the same container (`vector=1.0.0`), so no extension split is
+  needed.
+- **Schema/objects:** Alembic `0010_timescale_timeseries` (guarded) created the
+  shadow hypertable `timeseries_transactions` (time dimension `timestamp
+  timestamptz`; keyed by `(org_id, transaction_id, timestamp)`; compression
+  `segmentby=org_id`, `orderby=timestamp DESC`), compression policy (7 days,
+  12 h schedule), retention policy (365 days, 1 day schedule), continuous
+  aggregate `timeseries_daily_entity_features` (daily per-org sender count /
+  sum / avg / max / min; refresh policy 30-day start offset, 1-hour end offset,
+  hourly schedule) and resumable-backfill tables `timeseries_backfill_state` /
+  `timeseries_backfill_chunks`. The v2 `transactions` table is unaltered.
+- **Reversibility/guards:** on Timescale, upgrade -> 0010 (25 tables) ->
+  `downgrade -1` -> 0009 (22 tables, 0 policy jobs, 0 continuous aggregates,
+  0 `timeseries_*` tables, 8/8 OLTP rows preserved) -> upgrade head passed. On
+  the unchanged base `pgvector/pgvector:pg16` profile (Timescale unavailable),
+  upgrade head stamped 0010 as a no-op with 22 tables and no `timeseries_*`
+  tables, and downgrade/re-upgrade passed. On SQLite, migration
+  head -> 0009 -> head creates no Timescale objects and `timescale_status` /
+  backfill / parity fail closed with `TimescaleUnavailable`.
+- **Backfill:** `scripts/timescale_backfill.py` (service
+  `app/services/timescale.py`) copied tenant A's 7 rows in resumable chunks:
+  chunk size 2, max 2 chunks -> `IN_PROGRESS` 4 rows / 2 chunks; resume ->
+  `COMPLETED` 7 rows / 4 chunks total with per-chunk SHA-256 checksums recorded;
+  idempotent rerun -> 0 chunks processed / 7 rows; tenant B hypertable rows = 0.
+- **Parity:** totals match (7 tx, total `1486.740000`, avg `212.391429`, max
+  `999.990000`, min `1.000000`), hourly sender velocity matches (6 buckets),
+  daily entity features match (5 entity-day rows), and the refreshed daily
+  continuous aggregate matches OLTP-derived features (5 rows).
+- **Tests:** live `pytest tests/test_timescale_timeseries.py` -> 3 passed in
+  7.85 s; local targeted run with `.venv` Python 3.12 (`test_timescale_timeseries`,
+  `test_event_outbox`, `test_ja3_signal`) -> 14 passed, 1 skipped in 63.23 s;
+  Ruff clean on changed Python files.
+- **Flags/limits:** `TIMESCALE_ENABLED=false`, `TIMESCALE_READS_ENABLED=false`
+  and `TIMESCALE_BACKFILL_CHUNK_SIZE=5000` added; the API request path is not
+  routed to the hypertable, ingestion does not live dual-write, and cutover /
+  production-volume benchmarks were not exercised. The shadow store is populated
+  by the backfill CLI. Downgrade drops shadow-table data (back up first).
+  Harness startup race (Timescale HA init server briefly healthy) was fixed with
+  a 10 s stability wait; first-attempt failure and fixes are recorded in the
+  evidence file.
 
 ---
 

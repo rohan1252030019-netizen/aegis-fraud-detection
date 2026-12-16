@@ -3,8 +3,13 @@
 Status: **PARTIALLY IMPLEMENTED** - Phase 1 (event envelope + transactional
 outbox) and Phase 1b (batch/lifecycle producers + Celery consumer) are in the
 code behind flags, benchmarked, verified live through Redis/Celery on SQLite,
-PostgreSQL and an isolated 9-service Docker Compose stack; later phases
-(Timescale, Redis features, Neo4j, ClickHouse) remain design-stage.
+PostgreSQL and an isolated 9-service Docker Compose stack. Phase 2 (TimescaleDB
+shadow time-series store: optional `docker-compose.timescale.yml` override,
+guarded migration `0010_timescale_timeseries`, chunked resumable backfill and
+query-parity verification) is **VERIFIED** on a single-host synthetic fixture
+with flags off; API request-path cutover, live dual-write and production-volume
+benchmarks were not exercised. Later phases (Redis features, Neo4j, ClickHouse)
+remain design-stage.
 Companion: `REPOSITORY_AUDIT.md`, `IMPLEMENTATION_TRACKER.md`
 
 ## 1. Principles
@@ -32,6 +37,11 @@ Companion: `REPOSITORY_AUDIT.md`, `IMPLEMENTATION_TRACKER.md`
 
 The `core` profile must remain green at all times. `analytics` and `graph` are
 optional and are not claimed as verified until their checks run on real services.
+Phase 2 adds the TimescaleDB piece as an optional Compose override
+(`docker compose -f docker-compose.yml -f docker-compose.timescale.yml ...`):
+it swaps only the `postgres` image/volume for `timescale/timescaledb-ha:pg16`
+(which includes pgvector) while the base `pgvector/pgvector:pg16` service stays
+the default.
 
 ## 3. Logical architecture
 
@@ -126,8 +136,18 @@ with the validation error, never silently dropped.
   dead letters. Remains the source of truth for cases and audit.
 - **Redis:** online feature keys `aegis:feat:{org}:{entity}:v{n}` with TTL, atomic
   `HINCRBY`/script updates, and a freshness timestamp. Never the only copy.
-- **TimescaleDB:** `transactions` hypertable by `occurred_at`, compression and
-  retention policies, continuous aggregates for entity velocity.
+- **TimescaleDB (Phase 2, shadow behind flags):** v2 `transactions` stays the
+  source of truth; optional `Timescale` override runs
+  `timescale/timescaledb-ha:pg16` (ships TimescaleDB + pgvector) with a guarded
+  `timeseries_transactions` hypertable keyed on `(org_id, transaction_id,
+  timestamp)`, compression (7 days, segment by `org_id`) and retention
+  (365 days) policies, a daily `timeseries_daily_entity_features` continuous
+  aggregate, and resumable backfill checkpoints (`timeseries_backfill_state` /
+  `timeseries_backfill_chunks`). `TIMESCALE_ENABLED`,
+  `TIMESCALE_READS_ENABLED` and `TIMESCALE_BACKFILL_CHUNK_SIZE` default off;
+  `scripts/timescale_backfill.py` runs backfill/parity. Base Postgres profile
+  (`pgvector/pgvector:pg16`) is unchanged and treats migration 0010 as a guarded
+  no-op. Verified 2026-12-17 (`evidence/2026-12-17-timescale-phase2.md`).
 - **ClickHouse:** append-only event/score tables, `ReplacingMergeTree` by event id,
   tenant/time sort keys for analytics.
 - **Neo4j:** account/device/beneficiary/transaction projection; idempotent `MERGE`

@@ -44,6 +44,15 @@ profile (SQLite or Postgres, no Kafka/Neo4j/ClickHouse) green.
 
 ## 2. TimescaleDB (Phase 2)
 
+**Status (2026-12-17):** expand, backfill and shadow-read parity are implemented
+and verified on an isolated single-host Docker Desktop stack
+(`evidence/2026-12-17-timescale-phase2.md`). The shadow hypertable is
+`timeseries_transactions` (the v2 `transactions` table is not altered); the
+backfill is `scripts/timescale_backfill.py` / `app/services/timescale.py`.
+Cutover (`TIMESCALE_READS_ENABLED=true` routing API reads) and live dual-write
+are **not** wired yet; both flags remain `false`. Downgrade drops shadow-table
+data, so take a backup first.
+
 **Expand**
 - Add a Timescale-enabled compose profile; keep the existing `pgvector/pgvector:pg16`
   service for the core profile.

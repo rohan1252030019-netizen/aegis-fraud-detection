@@ -1,0 +1,21 @@
+# Optional Phase 2 "timescale" Compose override.
+#
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.timescale.yml up -d --build
+#
+# It swaps the default pgvector/pgvector:pg16 Postgres image for the
+# TimescaleDB HA PostgreSQL 16 image, which ships both TimescaleDB and pgvector
+# in one container. The base docker-compose.yml is unchanged, so the default
+# core profile keeps running pgvector/pgvector:pg16 without TimescaleDB.
+#
+# The HA image keeps its cluster under /home/postgres/pgdata (not the standard
+# /var/lib/postgresql/data), so it gets its own named volume. Existing data in
+# the default postgres_data volume is not migrated by this override.
+services:
+  postgres:
+    image: timescale/timescaledb-ha:pg16
+    volumes: !override
+      - timescale_data:/home/postgres/pgdata
+
+volumes:
+  timescale_data:
