@@ -76,17 +76,47 @@ data, so take a backup first.
 
 ## 3. Redis feature store (Phase 3)
 
-**Expand**
-- Add key namespace `aegis:feat:{org}:{entity}:v1` with TTL and a freshness field.
-- Feature computation reads from the existing pipeline; no new source of truth.
+Status (2026-12-17): **expand implemented and verified behind flags** on an
+isolated synthetic Redis 7.4.9 instance (`evidence/2026-12-17-redis-features-phase3.md`).
+The consumer-side projection and freshness metadata are live only when
+`REDIS_FEATURES_ENABLED=true`; **scoring cutover was not performed** - the batch
+pipeline remains the authoritative scoring path and returns identical scores
+with the Phase 3 flags on or off. `EVENT_OUTBOX_TRANSACTION_ENABLED` and
+`REDIS_FEATURES_READS_ENABLED` default to `false`.
 
-**Cutover**
-- Consumer updates keys from `transaction.ingested`; scoring reads them only when
-  `REDIS_FEATURES_ENABLED=true` and the key is fresh.
+**Expand**
+- Key namespace `aegis:feat:{org}:{entity}:v1` (URL-quoted components) with
+  `schema_version=1`, `updated_at`, `last_event_at`, TTL
+  (`REDIS_FEATURE_TTL_SECONDS`, default 7 days) and auxiliary
+  window/device/country/idempotency keys. Implemented in
+  `app/services/feature_store.py`; inspected via `scripts/redis_features.py`.
+- `emit_transaction_ingested` emits one deterministic-id
+  `transaction.ingested` event per inserted transaction when
+  `EVENT_OUTBOX_ENABLED=true` and `EVENT_OUTBOX_TRANSACTION_ENABLED=true`
+  (same transaction as the rows; off by default keeps bounded batch events).
+- `_apply_event` updates Redis from `transaction.ingested` only when
+  `REDIS_FEATURES_ENABLED=true`; Redis failure propagates so the outbox
+  consumer rolls back `event_processed` and retries with backoff.
+- Freshness/lag exposed through `feature_store_status` in
+  `/system/pipeline-health`, `GET /api/v1/system/feature-store/entities/{entity_id}`
+  and the CLI; `usable_for_scoring` is true only when fresh and the reads flag
+  is on. Stale, missing, schema-mismatch and unavailable states are explicit.
+
+**Cutover (not yet executed)**
+- Scoring would read online features only when
+  `REDIS_FEATURES_READS_ENABLED=true` **and** the read is FRESH; cutover must be
+  paired with parity tests against batch-computed features before any scoring
+  change.
 
 **Rollback**
-- Flip the flag off; scoring falls back to batch-computed features.
-- Delete the namespace with a bounded scan (never `KEYS *`).
+- Set `EVENT_OUTBOX_TRANSACTION_ENABLED=false`,
+  `REDIS_FEATURES_ENABLED=false` and `REDIS_FEATURES_READS_ENABLED=false`
+  (already the defaults); scoring is already on batch-computed features.
+- Delete one tenant's namespace with a bounded `SCAN`
+  (`python scripts/redis_features.py clear --org-id <uuid> --yes`), never
+  `KEYS *`. Idempotency markers expire per
+  `REDIS_FEATURE_IDEMPOTENCY_TTL_SECONDS` (default 7 days); clear the namespace
+  before a full rebuild older than that retention.
 
 ## 4. Neo4j (Phase 4)
 

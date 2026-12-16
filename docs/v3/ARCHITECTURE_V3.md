@@ -8,7 +8,13 @@ shadow time-series store: optional `docker-compose.timescale.yml` override,
 guarded migration `0010_timescale_timeseries`, chunked resumable backfill and
 query-parity verification) is **VERIFIED** on a single-host synthetic fixture
 with flags off; API request-path cutover, live dual-write and production-volume
-benchmarks were not exercised. Later phases (Redis features, Neo4j, ClickHouse)
+benchmarks were not exercised. Phase 3 (Redis online feature store: versioned
+`aegis:feat:{org}:{entity}:v1` hashes with TTL, atomic Lua updates,
+velocity/pass-through/device/geo features from `transaction.ingested`, explicit
+freshness/lag/stale states, event-id idempotency and `/system/pipeline-health` +
+CLI exposure) is **VERIFIED** on an isolated single-host Redis 7.4.9 container
+with synthetic data; online reads remain shadow/diagnostic and are not cut over
+into scoring. Later phases (Neo4j, ClickHouse, stateful investigations, live UI)
 remain design-stage.
 Companion: `REPOSITORY_AUDIT.md`, `IMPLEMENTATION_TRACKER.md`
 
@@ -134,8 +140,26 @@ with the validation error, never silently dropped.
 
 - **Postgres/SQLite (OLTP):** existing tables + outbox + consumer checkpoints +
   dead letters. Remains the source of truth for cases and audit.
-- **Redis:** online feature keys `aegis:feat:{org}:{entity}:v{n}` with TTL, atomic
-  `HINCRBY`/script updates, and a freshness timestamp. Never the only copy.
+- **Redis (Phase 3, verified behind flags):** online feature keys
+  `aegis:feat:{org}:{entity}:v1` with TTL, `schema_version`, `updated_at` and
+  `last_event_at`, updated atomically by one Lua script per
+  `transaction.ingested` event (`app/services/feature_store.py`). Sender and
+  receiver velocities (1 h/24 h), pass-through ratio, cumulative totals,
+  device set/`is_new_device` and geo state are derived from the outbox event and
+  never become the only copy (`transactions` is authoritative). Idempotency is
+  keyed by event id in a TTL'd Redis marker plus SQL `event_processed`;
+  redelivery and `rebuild_projection` replays do not double-count. Reads report
+  `FRESH|STALE|MISSING|SCHEMA_MISMATCH|UNAVAILABLE` with freshness age, event
+  lag and `usable_for_scoring` (false when stale, disabled, or
+  `REDIS_FEATURES_READS_ENABLED=false`); exposed in `/system/pipeline-health`
+  `services.feature_store`, `GET /system/feature-store/entities/{entity_id}`
+  and `scripts/redis_features.py` (`status|read|clear`, bounded `SCAN`).
+  `EVENT_OUTBOX_TRANSACTION_ENABLED`, `REDIS_FEATURES_ENABLED` and
+  `REDIS_FEATURES_READS_ENABLED` default to `false`; streaming producer emits a
+  deterministic event per inserted transaction only when explicitly enabled;
+  a Redis failure makes the outbox consumer retry instead of losing the event.
+  Online features are shadow/diagnostic and scoring is not cut over. Verified
+  2026-12-17 (`evidence/2026-12-17-redis-features-phase3.md`).
 - **TimescaleDB (Phase 2, shadow behind flags):** v2 `transactions` stays the
   source of truth; optional `Timescale` override runs
   `timescale/timescaledb-ha:pg16` (ships TimescaleDB + pgvector) with a guarded

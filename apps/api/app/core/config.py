@@ -196,6 +196,19 @@ class Settings(BaseSettings):
     TIMESCALE_READS_ENABLED: bool = False
     TIMESCALE_BACKFILL_CHUNK_SIZE: int = 5000
 
+    # Redis online feature store (Phase 3). Off by default; requires Redis and
+    # an outbox consumer applying transaction.ingested events. Reads are never
+    # treated as fresh past REDIS_FEATURE_STALE_SECONDS.
+    EVENT_OUTBOX_TRANSACTION_ENABLED: bool = False
+    REDIS_FEATURES_ENABLED: bool = False
+    REDIS_FEATURES_READS_ENABLED: bool = False
+    REDIS_FEATURE_TTL_SECONDS: int = 604800
+    REDIS_FEATURE_STALE_SECONDS: int = 300
+    REDIS_FEATURE_IDEMPOTENCY_TTL_SECONDS: int = 604800
+    REDIS_FEATURE_SOCKET_TIMEOUT_SECONDS: float = 1.0
+    REDIS_FEATURE_SCAN_LIMIT: int = 1000
+    REDIS_FEATURE_KEY_PREFIX: str = "aegis:feat"
+
     # Live Hybrid GNN Serving (Feature-flagged default OFF)
     ENABLE_LIVE_GNN: bool = False
     GNN_TIMEOUT_MS: float = 300.0

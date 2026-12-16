@@ -347,6 +347,10 @@ def test_api_workflow_routes_and_investigation_lifecycle(tmp_path: Path, monkeyp
             assert outbox_health["status"] in {"OPERATIONAL", "DEGRADED"}
             assert outbox_health["delivery_semantics"].startswith("at-least-once")
             assert "payload" not in outbox_health
+            feature_store_health = r.json()["services"]["feature_store"]
+            assert feature_store_health["status"] == "DISABLED"
+            assert feature_store_health["enabled"] is False
+            assert feature_store_health["reads_enabled"] is False
             r = client.get("/api/v1/models", headers=h)
             assert r.status_code == 200 and isinstance(r.json(), list)
             assert client.get("/api/v1/models/drift", headers=h).status_code == 200

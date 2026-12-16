@@ -400,18 +400,94 @@ Evidence (2026-12-17 local; `2026-12-16T19:48:12Z`-`19:50:36Z`, 144.2 s):
 
 ---
 
-## Phase 3 — Streaming ingestion and Redis feature store
+## Phase 3 - Streaming ingestion and Redis feature store
 
-Status: **NOT STARTED**
+Status: **VERIFIED** (single-host isolated Redis 7.4.9, synthetic data; shadow
+online store only - scoring not cut over to online reads)
 
 Goal: continuous events update online entity state in Redis; batch CSV remains.
 
 Acceptance:
-- [ ] Feature keys per `(org, entity)` with TTL, atomic updates, and versioned schema.
-- [ ] Consumer applies transaction events to velocity/pass-through/device/geo features.
-- [ ] Feature freshness and lag exposed; stale state never silently used as fresh.
-- [ ] Idempotent by event id; replays do not double-count.
-- [ ] Existing batch pipeline still produces identical scores on the same input.
+- [x] Feature keys per `(org, entity)` with TTL, atomic updates, and versioned schema.
+- [x] Consumer applies transaction events to velocity/pass-through/device/geo features.
+- [x] Feature freshness and lag exposed; stale state never silently used as fresh.
+- [x] Idempotent by event id; replays do not double-count.
+- [x] Existing batch pipeline still produces identical scores on the same input.
+
+Evidence (2026-12-17 local; `2026-12-16T20:16:56Z`-`20:17:41Z`, 44.9 s):
+`docs/v3/evidence/2026-12-17-redis-features-phase3.md` +
+`2026-12-17-redis-features-phase3.json`, harness `redis_features_phase3.py`.
+
+- **Namespace/schema/atomicity:** `app/services/feature_store.py` stores each
+  entity in `aegis:feat:{org_id}:{entity_id}:v1` with `schema_version=1`,
+  `updated_at`/`last_event_at`, TTL (`REDIS_FEATURE_TTL_SECONDS=604800`) and
+  auxiliary window/device/country keys. A single Lua script checks the event-id
+  marker, prunes and updates 1 h/24 h sender-outbound and receiver-inbound
+  sorted sets, cumulative counters, pass-through ratio, device/country/location
+  state, refreshes TTLs and writes the marker atomically. Live test: 24
+  concurrent distinct events on one sender/receiver pair produced lost-update-free
+  totals (`tx_count_total=25`, `velocity_count_1h=25`, amounts `130.0`).
+- **Producer/consumer:** `emit_transaction_ingested` (deterministic UUID-v5 id
+  from `(org_id, transaction_id)`) added in `app/events/producers.py`;
+  `persist_transactions` emits one `transaction.ingested` event per inserted row
+  only when `EVENT_OUTBOX_ENABLED=true` and
+  `EVENT_OUTBOX_TRANSACTION_ENABLED=true` (same transaction as rows; rollback
+  removes both; default ingestion keeps bounded batch events). Outbox consumer
+  `_apply_event` applies the Redis projection only when
+  `REDIS_FEATURES_ENABLED=true`; a Redis failure propagates so the consumer
+  rolls back `event_processed` and retries with backoff (verified with a closed
+  port: `failed=1`, 0 processed rows, row back to `PENDING`).
+- **Features:** live tests verified velocity 1 h vs 24 h windows (2 h-old event
+  counts in 24 h/cumulative but not 1 h), 24 h pass-through ratio (`0.8`, then
+  `1.2`), cumulative totals, device novelty (`is_new_device` true then false,
+  `device_count` 2), country/location switching (`country_count=2`,
+  `geo_changed=true`, `location_switch_count=1`, `last_country`, last
+  device/ip/channel) and receiver inflow/outflow features; `last_event_at` does
+  not move backwards.
+- **Freshness/lag/stale:** reads return explicit
+  `FRESH|STALE|MISSING|SCHEMA_MISMATCH|UNAVAILABLE` with
+  `freshness_age_seconds`, `event_lag_seconds`, `ttl_seconds`,
+  `observed_schema_version` and `usable_for_scoring` (true only when fresh and
+  `REDIS_FEATURES_READS_ENABLED=true`). An aged key returned `STALE` with
+  `usable_for_scoring=false` even with reads enabled; `schema_version=999`
+  returned `SCHEMA_MISMATCH` with no features; unavailable/disabled returns
+  `UNAVAILABLE`/`DISABLED` and never raises into health. Exposed via
+  `/system/pipeline-health` `services.feature_store` (counts, max age, max lag,
+  degraded on stale/mismatch, `DISABLED` when off), tenant-scoped
+  `GET /api/v1/system/feature-store/entities/{entity_id}` (503 when unavailable)
+  and `scripts/redis_features.py status|read|clear` (bounded `SCAN`, clear
+  requires `--yes`).
+- **Idempotency/replay:** duplicate event ids and envelope replays returned
+  `DUPLICATE` with unchanged count/amount; consumer redelivery and
+  `rebuild_projection` replay kept counters at 2 events / `101.0`; deterministic
+  producer retries inserted no second outbox row; re-persisting the same file
+  skipped duplicates and emitted no events.
+- **Tests/regression:** isolated harness (`redis:7-alpine` 7.4.9 on
+  `127.0.0.1:56379`, removed afterwards, `DBSIZE=0` after pytest and CLI) ran
+  `pytest tests/test_redis_feature_store.py` -> 14 passed in 25.32 s (0 skipped;
+  6 SQLite/no-Redis + 8 live Redis). CLI smoke: disabled `DISABLED`, empty
+  `OPERATIONAL` 0 keys, idempotent seed `APPLIED`->`DUPLICATE` (amount 120.5),
+  read `FRESH` (age 2.066 s, lag 2.088 s, TTL 3597 s), clear refused without
+  `--yes` and deleted 9 keys with it, read after clear `MISSING`. Batch scoring
+  identity: real `AegisPipelineOrchestrator.run_account_investigation` on a fixed
+  synthetic fixture with Phase 3 flags off vs on (closed Redis port) produced
+  byte-identical stable scores/evidence; `test_event_outbox.py`,
+  `test_event_producers.py`, `test_event_outbox_ingestion.py` -> 31 passed in
+  102.79 s; `test_api_workflow_functions.py` -> 1 passed in 29.05 s (includes
+  `feature_store` health block); Ruff and `py_compile` clean. No DB migration.
+- **Flags/limits:** `EVENT_OUTBOX_TRANSACTION_ENABLED=false`,
+  `REDIS_FEATURES_ENABLED=false`, `REDIS_FEATURES_READS_ENABLED=false`,
+  `REDIS_FEATURE_TTL_SECONDS=604800`, `REDIS_FEATURE_STALE_SECONDS=300`,
+  `REDIS_FEATURE_IDEMPOTENCY_TTL_SECONDS=604800`,
+  `REDIS_FEATURE_KEY_PREFIX=aegis:feat`. Online features are shadow/diagnostic:
+  scoring still uses batch-computed features and was not cut over to Redis.
+  Single-host standalone Redis on synthetic data only; no Sentinel/Cluster,
+  persistence/restart drill or production-volume benchmark. Per-transaction
+  streaming is off by default and not benchmarked at 1.36M rows. Redis
+  idempotency markers expire after the configured TTL (SQL `event_processed`
+  remains the durable ledger); clear the tenant namespace before a full rebuild
+  older than the marker retention. Velocity windows use Redis processing time
+  against event timestamps.
 
 ---
 

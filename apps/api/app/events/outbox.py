@@ -348,6 +348,17 @@ async def _apply_event(db: AsyncSession, envelope: EventEnvelope) -> bool:
     if not await _mark_processed(db, envelope):
         return False
     await _increment_projection(db, envelope)
+    # Phase 3 opt-in projection: transaction events also update the Redis online
+    # feature store. A Redis failure propagates so consume_outbox rolls back the
+    # idempotency row and retries with backoff; the Lua idempotency marker makes
+    # a redelivery after a partial DB commit safe (no double-count).
+    if (
+        envelope.event_type == "transaction.ingested"
+        and settings.REDIS_FEATURES_ENABLED
+    ):
+        from app.services.feature_store import apply_transaction_event_from_envelope
+
+        await apply_transaction_event_from_envelope(envelope)
     return True
 
 

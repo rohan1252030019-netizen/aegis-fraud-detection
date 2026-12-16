@@ -1,0 +1,119 @@
+{
+  "phase": "3-redis-feature-store",
+  "started_at": "2026-12-16T20:16:56Z",
+  "host": "windows-local-docker-desktop",
+  "synthetic_data_only": true,
+  "flags_verified_default_off": [
+    "EVENT_OUTBOX_TRANSACTION_ENABLED",
+    "REDIS_FEATURES_ENABLED",
+    "REDIS_FEATURES_READS_ENABLED"
+  ],
+  "redis": {
+    "image": "redis:7-alpine",
+    "container": "aegis_p3_redis_1afddb67",
+    "port": "127.0.0.1:56379",
+    "ping": "PONG",
+    "server_version": "7.4.9",
+    "startup_seconds": 1.02
+  },
+  "pytest": {
+    "command": "python -m pytest tests/test_redis_feature_store.py -q -p no:cacheprovider",
+    "exit_code": 0,
+    "duration_sec": 25.32,
+    "tail": [
+      "..............                                                           [100%]",
+      "14 passed in 25.32s"
+    ],
+    "passed": 14,
+    "failed": 0,
+    "skipped": 0
+  },
+  "dbsize_after_pytest": 0,
+  "cli_checks": {
+    "disabled_status": {
+      "exit_code": 0,
+      "status": "DISABLED",
+      "enabled": false
+    },
+    "enabled_empty_status": {
+      "exit_code": 0,
+      "status": "OPERATIONAL",
+      "redis_version": "7.4.9",
+      "sampled_entity_keys": 0,
+      "schema_version": 1,
+      "ttl_seconds": 3600,
+      "stale_after_seconds": 300,
+      "reads_enabled": false
+    },
+    "seed_idempotent": {
+      "exit_code": 0,
+      "first": "APPLIED",
+      "second": "DUPLICATE",
+      "read_status": "FRESH",
+      "tx_count_total": 1,
+      "tx_amount_total": 120.5,
+      "velocity_count_1h": 1,
+      "velocity_amount_1h": 120.5,
+      "device_count": 1,
+      "country_count": 1,
+      "usable_for_scoring": false
+    },
+    "read": {
+      "exit_code": 0,
+      "status": "FRESH",
+      "fresh": true,
+      "stale": false,
+      "usable_for_scoring": false,
+      "freshness_age_seconds": 2.066,
+      "event_lag_seconds": 2.088,
+      "ttl_seconds": 3597,
+      "schema_version": 1,
+      "observed_schema_version": "1",
+      "tx_count_total": 1,
+      "tx_amount_total": 120.5,
+      "velocity_count_1h": 1,
+      "velocity_amount_1h": 120.5,
+      "device_count": 1,
+      "country_count": 1,
+      "last_country": "IN",
+      "last_device_id": "DEV-H1",
+      "passthrough_ratio_24h": 0.0
+    },
+    "clear_requires_confirmation": {
+      "exit_code": 1,
+      "refused": true
+    },
+    "clear_confirmed": {
+      "exit_code": 0,
+      "org_id": "harness-org",
+      "scanned_keys": 9,
+      "deleted_keys": 9,
+      "patterns": [
+        "aegis:feat:harness-cli:harness-org:*:v1",
+        "aegis:feat:harness-cli:idem:harness-org:*"
+      ]
+    },
+    "read_after_clear": {
+      "exit_code": 0,
+      "status": "MISSING",
+      "usable_for_scoring": false
+    },
+    "final_status": {
+      "exit_code": 0,
+      "status": "OPERATIONAL",
+      "sampled_entity_keys": 0,
+      "fresh": 0,
+      "stale": 0,
+      "schema_mismatch": 0
+    }
+  },
+  "dbsize_after_cli": 0,
+  "cleanup": {
+    "removed": true,
+    "containers_remaining": [],
+    "labelled_containers_remaining": []
+  },
+  "finished_at": "2026-12-16T20:17:41Z",
+  "duration_sec": 44.9,
+  "result": "PASS"
+}

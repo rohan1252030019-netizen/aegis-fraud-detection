@@ -24,9 +24,11 @@ from app.events.producers import (
     emit_ingestion_completed,
     emit_scoring_batch_completed,
     emit_scoring_event_persisted,
+    emit_transaction_ingested,
     ingestion_events_enabled,
     new_ingestion_context,
     scoring_events_enabled,
+    transaction_events_enabled,
 )
 
 __all__ = [
@@ -42,6 +44,7 @@ __all__ = [
     "emit_ingestion_completed",
     "emit_scoring_batch_completed",
     "emit_scoring_event_persisted",
+    "emit_transaction_ingested",
     "enqueue_event",
     "ingestion_events_enabled",
     "is_known_event",
@@ -49,4 +52,5 @@ __all__ = [
     "outbox_stats",
     "rebuild_projection",
     "scoring_events_enabled",
+    "transaction_events_enabled",
 ]

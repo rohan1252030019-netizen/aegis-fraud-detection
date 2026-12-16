@@ -512,6 +512,26 @@ python scripts/timescale_backfill.py --org-id <tenant-uuid>   # chunked/resumabl
 the hypertable. See `docs/v3/evidence/2026-12-17-timescale-phase2.md` for the
 verified scope and `docs/v3/MIGRATION_PLAN.md` for rollback.
 
+**Optional Redis online feature store (Phase 3, off by default).** With Redis
+running and the outbox consumer active, set `EVENT_OUTBOX_ENABLED=true`,
+`EVENT_OUTBOX_TRANSACTION_ENABLED=true` and `REDIS_FEATURES_ENABLED=true` to
+project `transaction.ingested` events into versioned per-entity hashes under
+`aegis:feat:{org}:{entity}:v1` (1 h/24 h velocity, pass-through, device and geo
+state, TTL). `REDIS_FEATURES_READS_ENABLED=true` only marks fresh reads
+`usable_for_scoring`; **scoring still uses the batch pipeline** and is not cut
+over to Redis. Inspect freshness/lag via `/api/v1/system/pipeline-health`
+(`services.feature_store`) or:
+
+```powershell
+python scripts/redis_features.py status
+python scripts/redis_features.py read --org-id <tenant-uuid> --entity-id <account-id>
+python scripts/redis_features.py clear --org-id <tenant-uuid> --yes   # bounded SCAN
+```
+
+Stale/missing/schema-mismatch/unavailable states are explicit and never
+reported as fresh. See `docs/v3/evidence/2026-12-17-redis-features-phase3.md`
+for the verified scope and `docs/v3/MIGRATION_PLAN.md` §3 for rollback.
+
 ---
 
 ## 🧭 Detection Threshold Configuration

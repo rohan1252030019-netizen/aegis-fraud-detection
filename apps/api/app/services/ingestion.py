@@ -235,10 +235,40 @@ async def persist_transactions(
         for insert_chunk in chunked(payload, SQLITE_IN_CHUNK):
             await db.execute(insert(Transaction), insert_chunk)
         await db.flush()
+        from app.events.producers import (
+            emit_ingestion_batch,
+            emit_transaction_ingested,
+            transaction_events_enabled,
+        )
+
+        if transaction_events_enabled():
+            # Phase 3 opt-in streaming emission: one deterministic event per
+            # inserted transaction, in the same transaction as the row. Off by
+            # default so batch CSV ingestion keeps the bounded batch-event policy.
+            event_source = getattr(event_context, "source", None) or "ingestion"
+            for rec in payload:
+                meta = rec.get("metadata_json") or {}
+                await emit_transaction_ingested(
+                    db,
+                    org_id=org_id,
+                    transaction_id=rec["transaction_id"],
+                    sender_account_id=rec["sender_account_id"],
+                    receiver_account_id=rec["receiver_account_id"],
+                    amount=rec["amount"],
+                    currency=rec["currency"],
+                    occurred_at=rec["timestamp"],
+                    source=event_source,
+                    transaction_type=rec.get("transaction_type"),
+                    device_id=meta.get("device_id"),
+                    ip_address=meta.get("ip_address"),
+                    location=meta.get("location"),
+                    country=meta.get("country") or meta.get("source_country"),
+                    channel=meta.get("channel"),
+                    account_balance=meta.get("account_balance"),
+                    ja3_hash=rec.get("ja3_hash"),
+                )
         if event_context is not None:
             # Same transaction as the rows above: a rollback removes both.
-            from app.events.producers import emit_ingestion_batch
-
             await emit_ingestion_batch(
                 db,
                 event_context,
