@@ -86,7 +86,7 @@ Evidence: commit `af5eccd`; `tests/test_event_outbox.py` — 9 passed (also re-r
 inside the full 56-file sweep, exit 0). Flags: `EVENT_OUTBOX_ENABLED`,
 `EVENT_OUTBOX_CONSUMER_ENABLED` (both default `false`).
 
-### Phase 1b — Remaining producer paths (PARTIAL: live broker VERIFIED on WSL2 Redis + SQLite; Postgres/Compose paths BLOCKED)
+### Phase 1b — Remaining producer paths (PARTIAL: live Redis/Celery and PostgreSQL verified via WSL2 fallbacks; Docker Compose topology BLOCKED)
 
 Status: **PARTIAL**. Alert, case and investigation producers and the Celery
 consumer are implemented, wired behind flags and covered by tests. Live delivery
@@ -94,9 +94,14 @@ through a real Redis broker and a real Celery worker is **VERIFIED** on this
 host using Redis 7.0.15 inside WSL2 and an isolated SQLite database: 14/14
 broker-backed scenarios and 6/6 HTTP health checks passed, including a mid-batch
 crash, stale-lease reclaim, concurrent workers, dead-letter exhaustion and broker
-interruption. The PostgreSQL `FOR UPDATE SKIP LOCKED` claim, the Docker Compose
-Redis service and Timescale remain **BLOCKED** (Docker daemon unavailable, no
-admin), so the phase is not promoted to fully `VERIFIED`.
+interruption. The PostgreSQL path is also **VERIFIED** on a real PostgreSQL 16.16
+server in WSL2 with an isolated verification database: migrations/rollback,
+`FOR UPDATE SKIP LOCKED` claiming, stale leases, retry/dead-letter/tenant
+semantics, connection-termination recovery and a 13/13 live PostgreSQL +
+Redis/Celery scenario suite all passed. The remaining gap is the **Docker Compose
+topology** (postgres, redis, api, ml, web, workers, beat): `com.docker.service`
+is stopped and cannot be started without elevation, so the phase is not promoted
+to fully `VERIFIED`.
 
 - [x] Ingestion (batched) — `ingestion.batch.persisted` per committed batch plus
   one `ingestion.job.completed` per job. Bounded batch policy with a measured
@@ -177,13 +182,12 @@ oldest-first ordering, beat registration and the registered Celery task wrapper.
 Prior event-plane tests: `test_event_producers.py` (13),
 `test_event_outbox_ingestion.py` (9), `test_event_outbox_recovery.py` (4),
 `test_event_outbox_scoring.py` (6), `test_event_outbox.py` (9) — 63 event-plane
-tests in total, all green. Full 61-file per-file sweep: **409 passed, 0 failed,
-3 deselected** (two files hit the known Windows asyncio `socketpair` hang inside
-the sweep; both were rerun standalone and passed — 22 and 6). Total excludes the
-10 CI-ignored files that require services not present on this host.
+tests in total, all green. The fresh full per-file sweep and every exclusion are
+accounted for in the regression paragraph below and in
+`docs/v3/evidence/2026-12-15-full-regression.md`.
 Benchmark: `docs/v3/evidence/event_outbox_benchmark.md` (+ `.json`).
 
-**Live broker verification: VERIFIED (WSL2 Redis + SQLite); Postgres path BLOCKED.**
+**Live broker verification: VERIFIED (WSL2 Redis + SQLite).**
 Redis 7.0.15 ran inside WSL2 Ubuntu 24.04, loopback-only
 (`127.0.0.1:6379/1`), with a real Celery 5.6.3 solo worker and beat. The live
 suite passed **14/14** scenarios: broker roundtrip, bounded batches, 500-event
@@ -204,21 +208,80 @@ SELECT-then-UPDATE let two workers over-claim and under-drain) and a Windows
 selector event loop for the solo worker (the Proactor self-pipe reset with
 `WinError 64` and stopped consumption).
 
-**Still BLOCKED.** PostgreSQL `FOR UPDATE SKIP LOCKED` concurrency, the Docker
-Compose Redis service and the Timescale/Neo4j/ClickHouse chapters cannot run
-while Docker Desktop's `com.docker.service` is stopped and cannot be started
-without elevation. WSL2 Redis is a real broker but an isolated local fallback,
-not the Compose topology. These gaps are why the phase stays `PARTIAL`.
+**PostgreSQL verification: VERIFIED (WSL2, not Compose).** A real PostgreSQL
+16.16 server ran in WSL2 Ubuntu 24.04 against the isolated
+`aegis_verify_20261215` database (never the primary development database). Two
+runner defects were fixed before it worked: `fa92fa8` widens
+`alembic_version.version_num` to 128 and commits after `run_sync`, because
+PostgreSQL transactional DDL otherwise rolled back all nine migrations and the
+stock 32-character version column could not hold `0009_event_outbox`. The
+migration round trip (upgrade → `downgrade -1` → upgrade head), schema parity
+(22 public tables, no missing columns), lifecycle, 12 concurrent audit writers
+and pool recovery passed in `tests/test_postgresql_integration.py` (2 passed,
+5.85 s). `pg_suite.py` then confirmed duplicate-insert no-op, tenant isolation,
+stale-lease reclaim vs fresh-claim protection, graceful-stop release (5 rows
+returned to `PENDING`, attempts unchanged), retry backoff 1→2→3 then dead letter,
+unknown-event dead letter, redelivery idempotency (projection 7 → 7) and
+connection-termination recovery. Under 2,000 events, 1/2/4 concurrent consumers
+published 2,000/2,000 exactly once at the projection level with 0 duplicates,
+0 dead letters and 1 projection row; throughput was 60.38 / 163.79 / 160.66
+events/s (2 workers is the plateau for this single-process harness). A real
+concurrency defect was found and fixed in `fffefe2`: the old read-modify-write
+projection increment lost updates under PostgreSQL `SKIP LOCKED`; the atomic upsert
+keeps projection events equal to processed events. Four-worker benchmarks at
+500 / 1,000 / 5,000 / 10,000 events measured producer 316–447 events/s, consumer
+126–145 events/s, peak RSS 73.5–74.7 MB, and queue/execution/end-to-end latency
+percentiles; these are event-plane numbers, not financial scoring throughput.
+
+The live PostgreSQL + Redis/Celery run passed **13/13** scenarios: 1/2/4-worker
+drains, producer rollback, redelivery, stale lease, unknown-event dead letter,
+live retry/backoff recovery (5 failed then 5 published after the window; a
+dispatch inside the window claimed 0), tenant scope, worker interruption (36
+published + 44 `PROCESSING` → 80/80 after recovery), broker disconnect/reconnect,
+database-backend termination recovery (20/20, no loss) and graceful shutdown
+(no stuck claims). Delivery remains **at-least-once**, never exactly-once.
+
+**Remaining blocker: Docker Compose topology.** `com.docker.service` is Stopped
+(StartType Manual) and `\\.\pipe\dockerDesktopLinuxEngine` is absent; starting it
+requires elevation, which was not approved. Consequently the Compose services
+(`postgres`, `redis`, `api`, `ml`, `web`, `worker`, `beat`) were not started and
+their health, startup ordering, restart policy, networking and storage were not
+exercised. WSL2 PostgreSQL/Redis are real services and an approved local
+fallback, but they are **not** Compose verification. Timescale, Neo4j and
+ClickHouse remain out of scope for Phase 1b. This is why Phase 1b stays `PARTIAL`.
+
+Fresh regression (2026-12-15/16, commit `fffefe2`): 71 test files swept one fresh
+process per file; 61 passed, 396 tests passed, 0 assertions failed, 3 perf tests
+deselected. Eight CI-ignored stage/ML files could not import `pandera` under
+system Python 3.13; rerun on the ML `.venv` (Python 3.12) gave stage0 4, stage1 1,
+stage2 2, stage3 2, stage4 1, stage5 1 and batch scoring 6 passed. Two non-CI
+files hit the known Windows asyncio `socketpair` hang during the sweep and passed
+standalone: `test_distributed_jobs.py` 5 passed, `test_security_b5.py` 15 passed.
+`test_training_serving_parity.py` is CI-ignored; its BAF parity test passed on
+`.venv`, but the replay parametrizations hung for >29 minutes and were terminated;
+the direct realtime check was not reached. Net: **409 non-CI tests passed**
+(0 failed, 3 deselected) plus **25 CI-ignored tests passed**; the only uncompleted
+work is the CI-ignored training/serving replay parity. Ruff
+`E4,E7,E9,F` passed over `apps/api ml scripts tests`. Web: `tsc` clean, `eslint`
+0 errors / 15 warnings, `vitest` 9 files / 50 passed, `next build` compiled,
+Playwright 18 passed on `localhost:3100` and 18 passed on `127.0.0.1:3101`.
 
 Evidence: `docs/v3/evidence/2026-12-15-live-broker.md` with
 `2026-12-15-live-broker-results.json` (14 scenarios),
 `2026-12-15-live-broker-health.json` (6 HTTP checks) and
-`2026-12-15-live-broker-resource.json` (CPU/RSS/queue depth). Test rerun after
-the fixes: lifecycle 22, outbox 9, ingestion 9, scoring 6, recovery 4 — all
-passed; Ruff clean. Producers 13 and the API workflow test 1 also passed once the
-workflow fixture was pinned to `EXECUTION_BACKEND=local` (commit `a10f9cf`):
-with live Redis up, `auto` correctly selected Celery, but that test runs no
-Celery worker and had waited for a local completion.
+`2026-12-15-live-broker-resource.json` (CPU/RSS/queue depth);
+`docs/v3/evidence/2026-12-15-postgresql-verification.md` with raw schema,
+semantics, concurrency, interrupt and benchmark JSON;
+`docs/v3/evidence/2026-12-15-live-pg-redis-celery.md` with
+`2026-12-15-live-pg-redis-celery-results.json` (13 scenarios);
+`docs/v3/evidence/2026-12-15-regression-results.json` and
+`2026-12-15-full-regression.md`; harness sources under
+`docs/v3/evidence/harness/`. Test rerun after the projection fix: lifecycle 22,
+outbox 9, ingestion 9, scoring 6, recovery 4 — all passed. Producers 13 and the
+API workflow test 1 also passed once the workflow fixture was pinned to
+`EXECUTION_BACKEND=local` (commit `a10f9cf`): with live Redis up, `auto` correctly
+selected Celery, but that test runs no Celery worker and had waited for a local
+completion.
 
 
 ---

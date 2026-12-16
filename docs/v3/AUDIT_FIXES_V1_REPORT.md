@@ -276,9 +276,14 @@ production build on both hostnames, and the dev-server runs pass on `localhost`.
    consumer and the HTTP outbox health block are implemented behind flags. Phase
    1b was verified live with Redis 7.0.15 in WSL2 and Celery 5.6.3 on an isolated
    SQLite database (14/14 scenarios, 6/6 HTTP checks; see
-   `evidence/2026-12-15-live-broker.md`). PostgreSQL `SKIP LOCKED` and the Docker
-   Compose Redis path remain unverified because the Docker daemon is unavailable,
-   so the phase stays `PARTIAL`.
+   `evidence/2026-12-15-live-broker.md`). PostgreSQL 16.16 in WSL2 was verified
+   separately on an isolated database: migrations/rollback, `FOR UPDATE SKIP
+   LOCKED` multi-worker claiming, semantics, connection interruption recovery,
+   live PostgreSQL + Redis/Celery scenarios and 500–10,000-event decompositions
+   (`evidence/2026-12-15-postgresql-verification.md`,
+   `evidence/2026-12-15-live-pg-redis-celery.md`). The Docker Compose topology
+   (postgres, redis, api, ml, web, workers, beat) remains unverified because the
+   Docker daemon is unavailable on this host, so the phase stays `PARTIAL`.
 5. **No compliance claim.** The audit chain and RBAC are controls, not SOC 2 /
    PCI certification.
 

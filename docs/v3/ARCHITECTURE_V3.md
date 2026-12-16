@@ -84,8 +84,14 @@ claimed.
 The live Phase 1b run (Redis 7.0.15 in WSL2 + Celery 5.6.3, isolated SQLite)
 verified this path end to end: 14/14 scenarios, 800/800 events claimed and
 published by two workers, crash recovery in 1.51 s and graceful restart in
-7.631 s. The PostgreSQL and Docker Compose variants remain blocked on this host;
-see `evidence/2026-12-15-live-broker.md`.
+7.631 s (`evidence/2026-12-15-live-broker.md`). PostgreSQL 16.16 in WSL2 was then
+verified separately: 9 migrations applied and rolled back, 22-table schema parity,
+`FOR UPDATE SKIP LOCKED` multi-worker claiming with no lost increments after the
+atomic projection upsert fix (`fffefe2`), stale-lease/retry/dead-letter/tenant
+semantics, connection-termination recovery, and a live PostgreSQL + Redis/Celery
+scenario suite (`evidence/2026-12-15-postgresql-verification.md`,
+`evidence/2026-12-15-live-pg-redis-celery.md`). The Docker Compose topology
+remains blocked because the Docker daemon is unavailable on this host.
 
 ## 4. Event envelope
 

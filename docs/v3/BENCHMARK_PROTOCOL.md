@@ -106,12 +106,26 @@ graceful-shutdown release). A live broker run was completed on 2026-12-15 with
 Redis 7.0.15 in WSL2 and Celery 5.6.3: 14/14 scenarios, 40.5 events/s for a
 500-event burst, P50/P95/P99 7,722.9 / 12,083.0 / 12,312.3 ms, a mid-batch crash
 recovered in 1.51 s, graceful restart in 7.631 s, 0 dead letters in normal drains;
-see `evidence/2026-12-15-live-broker.md`. The **PostgreSQL `SKIP LOCKED` and
-Compose Redis paths remain BLOCKED** because the Docker daemon is unavailable, so
-the live numbers are SQLite-only and must not be presented as a Postgres result.
-The scenario harness ran from a host-local directory
-(`%TEMP%\opencode\aegis-live\`) and is not committed; the raw JSON results are in
-`evidence/`.
+see `evidence/2026-12-15-live-broker.md`. Those SQLite numbers are not Postgres
+results.
+
+PostgreSQL was verified separately on real PostgreSQL 16.16 in WSL2 (isolated
+verification database, direct VM IP, `ssl=disable`). Migration/schema, rollback,
+`FOR UPDATE SKIP LOCKED` claiming, stale-lease recovery, tenant scope, retry
+backoff/dead letters, connection termination recovery, 4-worker projection
+correctness, and 500/1,000/5,000/10,000-event decompositions (producer
+persistence, queue wait, consumer execution, end-to-end latency, RSS/CPU, queue
+depth) are recorded in `evidence/2026-12-15-postgresql-verification.md` with raw
+JSON. A separate live PostgreSQL + Redis/Celery suite is recorded in
+`evidence/2026-12-15-live-pg-redis-celery.md`. SQLite baselines are kept in a
+separate file (`evidence/2026-12-15-sqlite-bench.json`) and are not compared as a
+Postgres result. Event-plane throughput is not financial scoring throughput.
+
+The **Docker Compose topology remains BLOCKED** because the Docker daemon
+(`com.docker.service`) is stopped and cannot be started without elevation; WSL2
+Redis/PostgreSQL are real services and an approved local fallback, but they are
+not Compose verification. The scenario harness sources are copied under
+`evidence/harness/` and the raw JSON results are in `evidence/`.
 
 
 ## 6. Evidence file format

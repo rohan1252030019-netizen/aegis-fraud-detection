@@ -1,0 +1,38 @@
+{
+  "pre_interrupt": {
+    "claimed": 20,
+    "published": 20
+  },
+  "terminated_backends": 1,
+  "reconnect": {
+    "recovered": true,
+    "last_error": null
+  },
+  "post_interrupt": {
+    "drain": {
+      "batches": 3,
+      "claimed": 100,
+      "published": 100,
+      "duplicates": 0,
+      "dead_lettered": 0,
+      "failed": 0,
+      "retries": 0,
+      "errors": 0,
+      "wall_seconds": 1.676
+    },
+    "counts": {
+      "outbox": 120,
+      "processed": 120,
+      "dead_letter": 0,
+      "projection": 1,
+      "statuses": {
+        "PUBLISHED": 120
+      },
+      "projection_events": 120,
+      "projection_rows": 1
+    },
+    "at_least_once": true,
+    "no_projection_drift": true
+  },
+  "captured_at": "2026-12-15T11:36:00.643916+00:00"
+}

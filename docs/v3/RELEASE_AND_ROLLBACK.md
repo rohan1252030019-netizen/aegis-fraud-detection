@@ -71,6 +71,13 @@ at startup with a named missing dependency, not at request time.
    24.04, bound loopback-only (`bind 127.0.0.1 -::1`, `protected-mode yes`) and
    kept alive with a `sleep infinity` process; WSL otherwise stops the broker
    when idle. Do not expose it beyond loopback or point it at shared data.
+   PostgreSQL verification likewise used PostgreSQL 16.16 in WSL2 on an
+   isolated database through the direct VM IP with `ssl=disable` (the Windows
+   localhost relay drops long DDL sessions and TLS over the NAT fails). Use an
+   isolated database for migrations; never point destructive tests at the
+   primary development database. The Alembic runner fix (`fa92fa8`) widens
+   `alembic_version.version_num` to 128 and commits after `run_sync`; without it
+   PostgreSQL transactional DDL rolls back and the version string does not fit.
 4. The Windows solo worker forces `WindowsSelectorEventLoopPolicy`
    (`app/worker/outbox_consumer.py`). If a worker stops consuming while the queue
    grows, check its log for a Proactor `WinError 64` self-pipe reset before

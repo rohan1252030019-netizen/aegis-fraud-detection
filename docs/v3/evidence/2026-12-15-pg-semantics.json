@@ -1,0 +1,124 @@
+{
+  "duplicate_insert": {
+    "first": true,
+    "second": false
+  },
+  "tenant_scope": {
+    "claimed": 1,
+    "published": 1,
+    "other_untouched": {
+      "PENDING": 3
+    }
+  },
+  "stale_lease": {
+    "recovered_status": "PUBLISHED",
+    "fresh_claim_status": "PROCESSING",
+    "claimed": 2
+  },
+  "graceful_stop": {
+    "stopped_early": true,
+    "published": 1,
+    "statuses": {
+      "PENDING": 5,
+      "PUBLISHED": 2
+    },
+    "pending_attempts_before": 0,
+    "pending_attempts_after": 0
+  },
+  "retry_backoff": {
+    "rounds": [
+      {
+        "round": 1,
+        "status": "PENDING",
+        "attempts": 1,
+        "last_error": "simulated transient apply failure",
+        "available_in_ms": -2.453,
+        "failed": 1,
+        "retries": 1,
+        "dead_lettered": 0
+      },
+      {
+        "round": 2,
+        "status": "PENDING",
+        "attempts": 2,
+        "last_error": "simulated transient apply failure",
+        "available_in_ms": 7.842,
+        "failed": 1,
+        "retries": 1,
+        "dead_lettered": 0
+      },
+      {
+        "round": 3,
+        "status": "DEAD_LETTER",
+        "attempts": 3,
+        "last_error": "RuntimeError: simulated transient apply failure after 3 attempts",
+        "available_in_ms": -2084.262,
+        "failed": 0,
+        "retries": 0,
+        "dead_lettered": 1
+      }
+    ],
+    "dead_letter_rows": 1
+  },
+  "unknown_event": {
+    "dead_lettered": 1,
+    "errors": [
+      "alert.unknown_type v1: Unknown event_version 1 for alert.unknown_type"
+    ]
+  },
+  "redelivery": {
+    "duplicates": 1,
+    "published": 0,
+    "projection_before": 7,
+    "projection_after": 7
+  },
+  "final_drain": {
+    "batches": 4,
+    "claimed": 0,
+    "published": 0,
+    "duplicates": 0,
+    "dead_lettered": 0,
+    "failed": 0,
+    "retries": 0,
+    "errors": 0,
+    "wall_seconds": 0.086
+  },
+  "counts": {
+    "outbox": 9,
+    "processed": 7,
+    "dead_letter": 2,
+    "projection": 1,
+    "statuses": {
+      "DEAD_LETTER": 2,
+      "PUBLISHED": 7
+    },
+    "projection_events": 7,
+    "projection_rows": 1
+  },
+  "stats": {
+    "counts": {
+      "DEAD_LETTER": 2,
+      "PUBLISHED": 7
+    },
+    "pending": 0,
+    "processing": 0,
+    "published": 7,
+    "failed": 0,
+    "dead_letter": 2,
+    "attempts_total": 12,
+    "retry_attempts": 3,
+    "oldest_pending_age_seconds": 0.0,
+    "oldest_processing_age_seconds": 0.0,
+    "processing_latency_ms": {
+      "samples": 7,
+      "avg": 46.771,
+      "max": 101.979
+    }
+  },
+  "integrity": {
+    "processed_equals_published": true,
+    "projection_equals_processed": true,
+    "dead_letter_rows": 2
+  },
+  "captured_at": "2026-12-15T11:35:50.885724+00:00"
+}
