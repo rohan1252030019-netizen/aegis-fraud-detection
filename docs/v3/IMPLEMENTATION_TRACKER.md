@@ -86,9 +86,9 @@ Evidence: commit `af5eccd`; `tests/test_event_outbox.py` — 9 passed (also re-r
 inside the full 56-file sweep, exit 0). Flags: `EVENT_OUTBOX_ENABLED`,
 `EVENT_OUTBOX_CONSUMER_ENABLED` (both default `false`).
 
-### Phase 1b — Remaining producer paths (PARTIAL: live Redis/Celery and PostgreSQL verified via WSL2 fallbacks; Docker Compose topology BLOCKED)
+### Phase 1b - Remaining producer paths (VERIFIED: live Redis/Celery, PostgreSQL, and isolated 9-service Docker Compose stack)
 
-Status: **PARTIAL**. Alert, case and investigation producers and the Celery
+Status: **VERIFIED**. Alert, case and investigation producers and the Celery
 consumer are implemented, wired behind flags and covered by tests. Live delivery
 through a real Redis broker and a real Celery worker is **VERIFIED** on this
 host using Redis 7.0.15 inside WSL2 and an isolated SQLite database: 14/14
@@ -98,10 +98,12 @@ interruption. The PostgreSQL path is also **VERIFIED** on a real PostgreSQL 16.1
 server in WSL2 with an isolated verification database: migrations/rollback,
 `FOR UPDATE SKIP LOCKED` claiming, stale leases, retry/dead-letter/tenant
 semantics, connection-termination recovery and a 13/13 live PostgreSQL +
-Redis/Celery scenario suite all passed. The remaining gap is the **Docker Compose
-topology** (postgres, redis, api, ml, web, workers, beat): `com.docker.service`
-is stopped and cannot be started without elevation, so the phase is not promoted
-to fully `VERIFIED`.
+Redis/Celery scenario suite all passed. The **Docker Compose topology** was
+verified on 2026-12-16 in an isolated 9-service project (`aegis_p1b_verify`) on
+Docker Desktop (server 29.9.3, Compose 5.7.0): migrations, health checks, a real
+beat + worker outbox round trip through Redis, and restart/volume persistence all
+passed for **VERIFIED** status on this single-host profile (not a production
+deployment).
 
 - [x] Ingestion (batched) — `ingestion.batch.persisted` per committed batch plus
   one `ingestion.job.completed` per job. Bounded batch policy with a measured
@@ -241,14 +243,48 @@ published + 44 `PROCESSING` → 80/80 after recovery), broker disconnect/reconne
 database-backend termination recovery (20/20, no loss) and graceful shutdown
 (no stuck claims). Delivery remains **at-least-once**, never exactly-once.
 
-**Remaining blocker: Docker Compose topology.** `com.docker.service` is Stopped
-(StartType Manual) and `\\.\pipe\dockerDesktopLinuxEngine` is absent; starting it
-requires elevation, which was not approved. Consequently the Compose services
-(`postgres`, `redis`, `api`, `ml`, `web`, `worker`, `beat`) were not started and
-their health, startup ordering, restart policy, networking and storage were not
-exercised. WSL2 PostgreSQL/Redis are real services and an approved local
-fallback, but they are **not** Compose verification. Timescale, Neo4j and
-ClickHouse remain out of scope for Phase 1b. This is why Phase 1b stays `PARTIAL`.
+**Docker Compose closure: VERIFIED (2026-12-16, single-host Docker Desktop).**
+Docker daemon 29.9.3 and Compose 5.7.0 were used in an isolated project
+(`aegis_p1b_verify`) with loopback-only remapped ports and temporary generated
+secrets; no unrelated containers, networks or volumes were touched. All **9
+services** (`postgres`, `migrate`, `redis`, `worker`, `beat`, `api`,
+`ml-service`, `web`, `prometheus` with `--profile observability`) started in the
+correct order. `migrate` exited 0 with Alembic at `0009_event_outbox` (22 public
+tables, all four event tables present); `postgres`, `redis`, `api`, `worker`,
+`beat`, `web` reported healthy; API `/health/ready` = `READY` (DB and broker
+`CONNECTED`), `/metrics` 200, ML `/health` = `ok` with four loaded datasets, Web
+`/login` 200, Prometheus ready with `aegis-api` target up, Redis `PONG`.
+
+A real producer path inside the `api` container (`persist_transactions` +
+`new_ingestion_context` + `emit_ingestion_completed`) committed 3 transactions
+and 2 `PENDING` outbox rows; the real beat schedule and Celery worker consumed
+and published both through Redis in **1.867 s**, with 2 `event_processed` rows,
+projection counts `ingestion.batch.persisted=1` / `ingestion.job.completed=1`,
+and 0 dead letters. Beat/worker logs show `aegis-consume-event-outbox` and
+`aegis.consume_event_outbox` execution. Authenticated
+`/api/v1/system/pipeline-health` returned 200, `event_outbox.status=OPERATIONAL`,
+`consumer_enabled=true`, `pending=0`, `dead_letter=0`, tenant-scoped counts and
+`delivery_semantics="at-least-once; idempotent apply per event id"`.
+
+Persistence passed across both a graceful `restart` and `down` (without `-v`)
+followed by `up -d`: 3 transactions, outbox/projection rows and a Redis key
+survived; the same 4 named volumes remained; health and HTTP checks stayed green.
+The isolated project was cleaned with `down -v --remove-orphans`; no Aegis
+containers or project volumes remain.
+
+Three startup/build defects were found only by running Compose and are fixed in
+this closure: API/worker/beat failed under `ENVIRONMENT=production` without
+`AEGIS_PII_MASK_SALT` (now required in `docker-compose.yml`, documented in
+`.env.example`/README); `Dockerfile.inference` lacked `libgomp1` and runtime
+packages (`matplotlib`, `pandera`, `networkx`, `optuna`), now installed and ML
+`/health` loads all four datasets; `apps/web` had no `.dockerignore` and sent
+~725 MB of build context, now excluded. Earlier failed attempts are recorded.
+
+Evidence: `docs/v3/evidence/2026-12-16-phase1b-compose-closure.md`,
+`2026-12-16-compose-phase1b.json`, harness `compose_phase1b.py` with non-secret
+`compose_phase1b.override.example.yml`. This is single-host Docker Desktop
+verification, not a production deployment or multi-node claim. Timescale, Neo4j
+and ClickHouse remain out of scope for Phase 1b.
 
 Fresh regression (2026-12-15/16, commit `fffefe2`): 71 test files swept one fresh
 process per file; 61 passed, 396 tests passed, 0 assertions failed, 3 perf tests
@@ -258,10 +294,19 @@ stage2 2, stage3 2, stage4 1, stage5 1 and batch scoring 6 passed. Two non-CI
 files hit the known Windows asyncio `socketpair` hang during the sweep and passed
 standalone: `test_distributed_jobs.py` 5 passed, `test_security_b5.py` 15 passed.
 `test_training_serving_parity.py` is CI-ignored; its BAF parity test passed on
-`.venv`, but the replay parametrizations hung for >29 minutes and were terminated;
-the direct realtime check was not reached. Net: **409 non-CI tests passed**
-(0 failed, 3 deselected) plus **25 CI-ignored tests passed**; the only uncompleted
-work is the CI-ignored training/serving replay parity. Ruff
+`.venv`, but an earlier replay parametrization run hung for >29 minutes and was
+terminated. After adding per-parametrization frame teardown cleanup the full
+file was re-run on 2026-12-16 (`.venv` Python 3.12.14, CPU-only,
+`CUDA_VISIBLE_DEVICES=""`): **6 passed in 47.01 s**, including BAF, all four
+replay datasets and the realtime warning check; the earlier hang was not
+reproduced (`docs/v3/evidence/2026-12-16-ml-parity-ci.log`). Net from the
+2026-12-15/16 sweep: **409 non-CI tests passed** (0 failed, 3 deselected) plus
+**25 CI-ignored tests passed**, plus the **6 parity tests** now passing on the
+ML Python 3.12 environment. CI was split accordingly: the core job remains
+Python 3.13 gateway tests and a new `ml-parity` job runs stage 0-5, batch
+scoring and parity on Python 3.12 with CPU PyTorch and `requirements-ml.txt`;
+the workflow YAML parses locally (5 jobs) but has not yet been executed on
+GitHub from this offline session. Ruff
 `E4,E7,E9,F` passed over `apps/api ml scripts tests`. Web: `tsc` clean, `eslint`
 0 errors / 15 warnings, `vitest` 9 files / 50 passed, `next build` compiled,
 Playwright 18 passed on `localhost:3100` and 18 passed on `127.0.0.1:3101`.
@@ -429,10 +474,15 @@ Acceptance:
 
 ## Known blockers / decisions needed
 
-1. **Docker is not running in this environment.** Timescale, Kafka, Neo4j and
-   ClickHouse cannot be verified live until Docker Desktop is started or remote
-   endpoints are provided. Implementation can proceed with contract tests and
-   flag-gated adapters, but those phases cannot reach `VERIFIED` without a runtime.
+1. **Docker daemon lifecycle on this host.** Docker Desktop was started for the
+   Phase 1b Compose closure (engine 29.9.3, Compose 5.7.0) and Compose is now
+   verified for the Phase 1b stack. `com.docker.service` itself may still report
+   Stopped while the Desktop backend runs, and the daemon is not guaranteed to be
+   running after a reboot; start Docker Desktop before any later Compose-based
+   phase. Timescale, Neo4j and ClickHouse are not yet implemented or verified;
+   implementation can proceed with contract tests and flag-gated adapters, but
+   those phases still need a running runtime (local Docker or a remote endpoint)
+   to reach `VERIFIED`.
 2. **Laptop profile.** Running all four new services simultaneously on 16 GB is not
    realistic. The plan must define a minimal profile (e.g. SQLite/Postgres + outbox +
    Redis) and optional profiles for Kafka/Neo4j/ClickHouse.

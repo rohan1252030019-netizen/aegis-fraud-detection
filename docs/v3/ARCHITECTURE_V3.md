@@ -1,9 +1,10 @@
 # AEGIS v3 — Target Architecture
 
-Status: **PARTIALLY IMPLEMENTED** — Phase 1 (event envelope + transactional
+Status: **PARTIALLY IMPLEMENTED** - Phase 1 (event envelope + transactional
 outbox) and Phase 1b (batch/lifecycle producers + Celery consumer) are in the
-code behind flags, benchmarked, and verified live through Redis/Celery on SQLite;
-later phases (Timescale, Redis features, Neo4j, ClickHouse) remain design-stage.
+code behind flags, benchmarked, verified live through Redis/Celery on SQLite,
+PostgreSQL and an isolated 9-service Docker Compose stack; later phases
+(Timescale, Redis features, Neo4j, ClickHouse) remain design-stage.
 Companion: `REPOSITORY_AUDIT.md`, `IMPLEMENTATION_TRACKER.md`
 
 ## 1. Principles
@@ -90,8 +91,13 @@ verified separately: 9 migrations applied and rolled back, 22-table schema parit
 atomic projection upsert fix (`fffefe2`), stale-lease/retry/dead-letter/tenant
 semantics, connection-termination recovery, and a live PostgreSQL + Redis/Celery
 scenario suite (`evidence/2026-12-15-postgresql-verification.md`,
-`evidence/2026-12-15-live-pg-redis-celery.md`). The Docker Compose topology
-remains blocked because the Docker daemon is unavailable on this host.
+`evidence/2026-12-15-live-pg-redis-celery.md`). The 9-service Docker Compose
+topology (postgres, migrate, redis, api, ml-service, web, worker, beat,
+prometheus) was verified on 2026-12-16 in an isolated project: migrations and
+health checks passed, a real producer event drained through beat + Celery worker
+via Redis in 1.867 s, and PostgreSQL, Redis and outbox state survived both a
+restart and a `down`/`up` recreate (`evidence/2026-12-16-phase1b-compose-closure.md`).
+This is single-host Docker Desktop verification, not a production deployment.
 
 ## 4. Event envelope
 

@@ -121,11 +121,14 @@ JSON. A separate live PostgreSQL + Redis/Celery suite is recorded in
 separate file (`evidence/2026-12-15-sqlite-bench.json`) and are not compared as a
 Postgres result. Event-plane throughput is not financial scoring throughput.
 
-The **Docker Compose topology remains BLOCKED** because the Docker daemon
-(`com.docker.service`) is stopped and cannot be started without elevation; WSL2
-Redis/PostgreSQL are real services and an approved local fallback, but they are
-not Compose verification. The scenario harness sources are copied under
-`evidence/harness/` and the raw JSON results are in `evidence/`.
+The **Docker Compose topology was verified on 2026-12-16** on Docker Desktop
+(server 29.9.3, Compose 5.7.0) in an isolated project: 9 services started,
+migrations reached `0009_event_outbox`, API/ML/Web/Prometheus/Redis health checks
+passed, a real producer event drained through beat + worker via Redis in 1.867 s
+with 0 dead letters, and PostgreSQL/Redis/outbox state survived restart and
+`down`/`up`; see `evidence/2026-12-16-phase1b-compose-closure.md`. WSL2 evidence
+from 2026-12-15 remains separate (not Compose). The scenario harness sources are
+copied under `evidence/harness/` and the raw JSON results are in `evidence/`.
 
 
 ## 6. Evidence file format

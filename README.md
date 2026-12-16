@@ -479,13 +479,14 @@ AUDIT_PUBLIC_KEYS_PATH=C:/Users/<you>/.aegis/audit_public_keys.json
 
 Restart the gateway and confirm `GET /api/v1/audit/verify` now reports `signing_configured: true`, new entries increment `signed_events`, and `POST /api/v1/audit/checkpoints` returns `"signed": true`. To rotate: stop signing with the old key, add its public key to `AUDIT_PUBLIC_KEYS_PATH`, then set a new `AUDIT_SIGNING_KEY_ID`/key. Never commit the private key, and never paste it into logs or the database.
 
-### 3. Docker Compose Stack (`7` Services + Optional Prometheus Profile)
+### 3. Docker Compose Stack (`8` Services + Optional Prometheus Profile = `9`)
 
 ```powershell
 # Configure non-default production secrets (never use .env dev defaults in production)
 $env:ENVIRONMENT="production"; $env:DEBUG="false"
 $env:DB_USER="aegis"; $env:DB_PASSWORD="<strong-pg-password>"; $env:DB_NAME="aegis"
 $env:SECRET_KEY="<unique-48-char-secret>"
+$env:AEGIS_PII_MASK_SALT="<unique-pii-mask-salt>"
 
 # Validate config, build images (python:3.13-slim + node:22-alpine), and start stack
 docker compose config --quiet

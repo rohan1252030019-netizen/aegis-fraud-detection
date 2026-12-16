@@ -1,0 +1,9 @@
+.next
+node_modules
+out
+test-results
+playwright-report
+coverage
+*.log
+tsconfig.tsbuildinfo
+.env.local

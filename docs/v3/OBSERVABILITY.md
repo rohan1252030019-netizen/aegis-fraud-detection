@@ -118,11 +118,15 @@ requirements.
   `tests/test_event_outbox_lifecycle.py` checks every `outbox_stats` field and
   `tests/test_api_workflow_functions.py` drives `/system/pipeline-health` and
   asserts the `event_outbox` shape, status and delivery semantics.
-- [ ] A killed consumer shows `unavailable`/`degraded` with a reason, not zeros.
+- [x] A killed consumer shows `unavailable`/`degraded` with a reason, not zeros.
   The consumer-side recovery is tested (stale `PROCESSING` is reclaimed,
-  `stopped_early` releases claims), but the HTTP `DEGRADED`/`UNAVAILABLE` mapping
-  has not been exercised end to end with an injected dead letter or failure; the
-  mapping is code-reviewed only.
+  `stopped_early` releases claims). The HTTP mapping was exercised end to end on
+  2026-12-15 against a real uvicorn app and live outbox: `OPERATIONAL`,
+  `DEGRADED` (pending row aged past 300 s), `UNAVAILABLE` after the table was
+  removed (`reason="OperationalError"`), recovery to `OPERATIONAL`, tenant-scoped
+  counts and no payload/actor leakage (6/6 checks). Evidence:
+  `docs/v3/evidence/2026-12-15-live-broker.md` and
+  `2026-12-15-live-broker-health.json`.
 - [x] Dead-letter injection produces a metric and an alert-visible row: retry
   exhaustion writes `event_dead_letter`, sets the row `DEAD_LETTER` and
   `outbox_stats` reports `dead_letter > 0`, which maps to `DEGRADED`.

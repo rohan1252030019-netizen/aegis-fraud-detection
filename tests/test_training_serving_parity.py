@@ -116,6 +116,12 @@ def test_replay_mode_training_serving_parity(dataset: str):
     max_diff = float(np.max(np.abs(off_probs - np.array(api_probs))))
     assert max_diff < 1e-4
 
+    # The app owns a replay store containing the full parquet frame. Release it
+    # before the next parametrization so several datasets are not retained at
+    # once on memory-constrained Windows hosts.
+    del app, feat_copy, sample_df
+    gc.collect()
+
 
 def test_realtime_single_record_reports_completeness_warning():
     model_path = ROOT / "models" / "ieee_cis" / "lightgbm.joblib"

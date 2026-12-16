@@ -61,6 +61,7 @@ services:
       DEBUG: ${DEBUG:-false}
       DATABASE_URL: postgresql+asyncpg://${DB_USER:-aegis}:${DB_PASSWORD:?Set DB_PASSWORD before starting AEGIS}@postgres:5432/${DB_NAME:-aegis}
       SECRET_KEY: ${SECRET_KEY:?Set a unique SECRET_KEY (32+ chars) before starting AEGIS}
+      AEGIS_PII_MASK_SALT: ${AEGIS_PII_MASK_SALT:?Set an environment-managed AEGIS_PII_MASK_SALT before starting AEGIS}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000}
     depends_on:
       postgres:
@@ -87,6 +88,7 @@ services:
       REDIS_PORT: 6379
       EXECUTION_BACKEND: ${EXECUTION_BACKEND:-celery}
       SECRET_KEY: ${SECRET_KEY:?Set a unique SECRET_KEY (32+ chars) before starting AEGIS}
+      AEGIS_PII_MASK_SALT: ${AEGIS_PII_MASK_SALT:?Set an environment-managed AEGIS_PII_MASK_SALT before starting AEGIS}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000}
       ALLOWED_ORIGIN_REGEX: ${ALLOWED_ORIGIN_REGEX:-}
       AUDIT_ANCHOR_PATH: /app/audit_anchors
@@ -128,6 +130,7 @@ services:
       REDIS_PORT: 6379
       EXECUTION_BACKEND: celery
       SECRET_KEY: ${SECRET_KEY:?Set a unique SECRET_KEY (32+ chars) before starting AEGIS}
+      AEGIS_PII_MASK_SALT: ${AEGIS_PII_MASK_SALT:?Set an environment-managed AEGIS_PII_MASK_SALT before starting AEGIS}
       AUDIT_ANCHOR_PATH: /app/audit_anchors
       UPLOAD_DIR: /app/uploads
       ML_SERVICE_URL: ${ML_SERVICE_URL:-http://ml-service:8080}
@@ -165,6 +168,7 @@ services:
       REDIS_PORT: 6379
       EXECUTION_BACKEND: celery
       SECRET_KEY: ${SECRET_KEY:?Set a unique SECRET_KEY (32+ chars) before starting AEGIS}
+      AEGIS_PII_MASK_SALT: ${AEGIS_PII_MASK_SALT:?Set an environment-managed AEGIS_PII_MASK_SALT before starting AEGIS}
     depends_on:
       redis:
         condition: service_healthy

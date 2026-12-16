@@ -66,11 +66,12 @@ at startup with a named missing dependency, not at request time.
 2. Confirm the broker with `redis-cli ping` and a real task drain; do not accept a
    green health block alone, because `UNAVAILABLE` is reported inside the block
    rather than as an HTTP failure.
-3. On this host the Compose Redis service cannot start (Docker daemon
-   unavailable). The approved local fallback is Redis 7.0.15 in WSL2 Ubuntu
-   24.04, bound loopback-only (`bind 127.0.0.1 -::1`, `protected-mode yes`) and
-   kept alive with a `sleep infinity` process; WSL otherwise stops the broker
-   when idle. Do not expose it beyond loopback or point it at shared data.
+3. The Compose stack (including its Redis service) was verified on 2026-12-16
+   on Docker Desktop in an isolated project (`evidence/2026-12-16-phase1b-compose-closure.md`);
+   make sure Docker Desktop is running before using it. The earlier approved
+   local fallback is Redis 7.0.15 in WSL2 Ubuntu 24.04, bound loopback-only
+   (`bind 127.0.0.1 -::1`, `protected-mode yes`) and kept alive with a
+   `sleep infinity` process; WSL otherwise stops the broker when idle. Do not expose it beyond loopback or point it at shared data.
    PostgreSQL verification likewise used PostgreSQL 16.16 in WSL2 on an
    isolated database through the direct VM IP with `ssl=disable` (the Windows
    localhost relay drops long DDL sessions and TLS over the NAT fails). Use an
