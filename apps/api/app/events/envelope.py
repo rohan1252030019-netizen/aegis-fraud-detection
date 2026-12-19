@@ -150,6 +150,16 @@ EVENT_REGISTRY: dict[tuple[str, int], frozenset[str]] = {
     ("investigation.state_changed", 1): frozenset(
         {"investigation_id", "case_id", "from_state", "to_state", "actor"}
     ),
+    ("monitoring.state_changed", 1): frozenset(
+        {
+            "entity_type",
+            "entity_id",
+            "from_state",
+            "to_state",
+            "policy_id",
+            "actor",
+        }
+    ),
     ("audit.event.appended", 1): frozenset(
         {"audit_event_id", "action", "entity_type", "outcome", "chain_seq"}
     ),
@@ -236,6 +246,17 @@ class EventEnvelope(BaseModel):
         if not text:
             raise ValueError("field must not be empty")
         return text
+
+    @field_validator("org_id")
+    @classmethod
+    def _validate_org_id(cls, value: str) -> str:
+        text = (value or "").strip()
+        if not text:
+            raise ValueError("org_id must not be empty")
+        try:
+            return str(uuid.UUID(text))
+        except (TypeError, ValueError) as exc:
+            raise ValueError("org_id must be a UUID string") from exc
 
     @field_validator("payload")
     @classmethod

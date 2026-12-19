@@ -1,0 +1,238 @@
+{
+  "generated_at": "2026-12-18T12:43:44.400488+00:00",
+  "commit": "296ef8decba6ce2388cc9786d1930ea541b30800",
+  "command": "python scripts/benchmark_v3_event_plane.py --repeat 7 --events 200 --batch-size 25 --single-samples 40",
+  "hardware": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "machine": "AMD64",
+    "processor": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+    "cpu_count_logical": 12,
+    "cpu_count_physical": 8,
+    "ram_total_bytes": 16870227968,
+    "ram_available_bytes": 5475844096,
+    "python": "3.12.14",
+    "sqlite": "3.53.1",
+    "psutil": "7.2.2"
+  },
+  "dataset": {
+    "synthetic": true,
+    "generator": "deterministic synthetic transaction dictionaries in this script",
+    "customer_data": false,
+    "licensed_dataset": false,
+    "events_per_batch": 25,
+    "simulator_total_events": 200,
+    "note": "Laptop SQLite profile benchmark; not customer evidence or production capacity."
+  },
+  "profile": {
+    "database": "throw-away SQLite file per phase",
+    "optional_external_stores_enabled": false,
+    "kafka": false,
+    "neo4j": false,
+    "clickhouse": false,
+    "redis": false,
+    "continuous_ml": false
+  },
+  "percentile_method": "nearest-rank index over the collected samples (small sample; p95 is a host-specific smoke indicator, not a statistically robust tail claim)",
+  "warm_cold_definition": {
+    "unified_ingestion_cold": "first batch on a newly created SQLite database",
+    "unified_ingestion_warm": "second batch of equal size on the same database",
+    "simulator_first_tick": "first tick after create_run",
+    "simulator_warm_ticks": "all subsequent ticks of the same run"
+  },
+  "total_wall_seconds": 45.909,
+  "results": {
+    "unified_ingestion": {
+      "events_per_batch": 25,
+      "repeat": 7,
+      "cold_first_batch_ms": {
+        "n": 7,
+        "min": 175.53,
+        "median": 274.795,
+        "p50": 274.795,
+        "p95": 394.963,
+        "max": 394.963,
+        "samples": [
+          274.795,
+          394.963,
+          392.401,
+          289.341,
+          179.624,
+          204.465,
+          175.53
+        ]
+      },
+      "warm_second_batch_ms": {
+        "n": 7,
+        "min": 115.802,
+        "median": 141.699,
+        "p50": 141.699,
+        "p95": 243.877,
+        "max": 243.877,
+        "samples": [
+          150.892,
+          121.546,
+          155.342,
+          141.699,
+          243.877,
+          124.52,
+          115.802
+        ]
+      },
+      "cold_result_schema": {
+        "accepted": 25,
+        "duplicates": 0,
+        "dead_lettered": 0,
+        "outcome": "SUCCESS"
+      },
+      "warm_result_schema": {
+        "accepted": 25,
+        "duplicates": 0,
+        "dead_lettered": 0,
+        "outcome": "SUCCESS"
+      },
+      "note": "cold = first ingest_records batch on a newly created SQLite database; warm = second batch of the same size on the same database; both include commit."
+    },
+    "simulator_and_consumer": {
+      "run": {
+        "mode": "continuous",
+        "total_events_requested": 200,
+        "events_emitted": 200,
+        "ticks": 8,
+        "tick_ms": {
+          "n": 8,
+          "min": 163.199,
+          "median": 257.992,
+          "p50": 264.202,
+          "p95": 391.995,
+          "max": 391.995,
+          "samples": [
+            264.202,
+            177.899,
+            165.928,
+            251.781,
+            275.422,
+            163.199,
+            272.359,
+            391.995
+          ]
+        },
+        "first_tick_ms": 264.202,
+        "warm_ticks_ms": {
+          "n": 7,
+          "min": 163.199,
+          "median": 251.781,
+          "p50": 251.781,
+          "p95": 391.995,
+          "max": 391.995,
+          "samples": [
+            177.899,
+            165.928,
+            251.781,
+            275.422,
+            163.199,
+            272.359,
+            391.995
+          ]
+        }
+      },
+      "outbox_rows": 217,
+      "consumer": {
+        "single_event_limit1_ms": {
+          "n": 40,
+          "min": 38.36,
+          "median": 85.136,
+          "p50": 85.294,
+          "p95": 122.336,
+          "max": 241.895,
+          "samples": [
+            183.69,
+            110.119,
+            75.171,
+            66.639,
+            58.68,
+            48.794,
+            62.315,
+            84.979,
+            241.895,
+            122.336,
+            101.782,
+            96.671,
+            115.582,
+            97.266,
+            78.22,
+            77.979,
+            68.048,
+            68.389,
+            85.294,
+            101.291,
+            121.732,
+            96.776,
+            93.013,
+            88.742,
+            97.635,
+            66.825,
+            43.154,
+            67.27,
+            38.36,
+            50.825,
+            111.939,
+            63.179,
+            66.627,
+            60.22,
+            93.707,
+            106.867,
+            111.095,
+            78.922,
+            65.283,
+            92.481
+          ]
+        },
+        "batch_drain_ms": {
+          "n": 8,
+          "min": 69.598,
+          "median": 950.336,
+          "p50": 990.493,
+          "p95": 1293.565,
+          "max": 1293.565,
+          "samples": [
+            819.971,
+            1293.565,
+            910.18,
+            769.536,
+            1053.218,
+            1122.117,
+            990.493,
+            69.598
+          ]
+        },
+        "batch_size": 25,
+        "single_event_phase": {
+          "published": 40,
+          "duplicates": 0,
+          "failed": 0,
+          "dead_lettered": 0,
+          "apply_ms_avg": 48.025,
+          "apply_ms_max": 93.0
+        },
+        "batch_phase": {
+          "published": 177,
+          "duplicates": 0,
+          "failed": 0,
+          "dead_lettered": 0,
+          "apply_ms_avg": 37.621,
+          "apply_ms_max": 234.0
+        },
+        "published": 217,
+        "duplicates": 0,
+        "failed": 0,
+        "dead_lettered": 0,
+        "apply_ms_avg": 39.539,
+        "apply_ms_max": 234.0,
+        "final_status_counts": {
+          "PUBLISHED": 217
+        },
+        "batch_throughput_events_per_second": 25.18
+      }
+    }
+  }
+}

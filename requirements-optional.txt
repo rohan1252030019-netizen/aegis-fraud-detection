@@ -1,0 +1,4 @@
+# Optional v3 streaming dependency (not required by the lightweight 16 GB laptop profile).
+# Install only when KAFKA_ENABLED=true is evaluated:
+#   uv pip install --python .venv/Scripts/python.exe -r requirements-optional.txt
+aiokafka==0.15.0

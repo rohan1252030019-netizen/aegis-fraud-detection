@@ -248,7 +248,7 @@ async def backfill_transactions(
         rows = (
             await db.execute(
                 text(
-                    "SELECT org_id, transaction_id, sender_account_id, "
+                    "SELECT org_id, transaction_id, sender_account_id, "  # noqa: S608  # nosec B608 - table name comes from an internal constant whitelist; values are bound params
                     "receiver_account_id, amount, currency, transaction_type, "
                     '"timestamp", created_at '
                     f"FROM transactions WHERE {where_sql} "
@@ -368,7 +368,7 @@ async def _totals(db: AsyncSession, table: str, org_id: uuid.UUID) -> dict[str, 
     row = (
         await db.execute(
             text(
-                "SELECT count(*) AS tx_count, "
+                "SELECT count(*) AS tx_count, "  # noqa: S608  # nosec B608 - table name comes from an internal constant whitelist; values are bound params
                 "COALESCE(sum(amount), 0) AS total_amount, "
                 "COALESCE(avg(amount), 0) AS avg_amount, "
                 "COALESCE(max(amount), 0) AS max_amount, "
@@ -393,7 +393,7 @@ async def _hourly_velocity(
     rows = (
         await db.execute(
             text(
-                "SELECT sender_account_id AS entity_id, "
+                "SELECT sender_account_id AS entity_id, "  # noqa: S608  # nosec B608 - table name comes from an internal constant whitelist; values are bound params
                 'date_trunc(\'hour\', "timestamp") AS bucket, '
                 "count(*) AS tx_count, sum(amount) AS total_amount "
                 f"FROM {table} WHERE org_id = :org "
@@ -420,7 +420,7 @@ async def _daily_entity_features(
     rows = (
         await db.execute(
             text(
-                "SELECT sender_account_id AS entity_id, "
+                "SELECT sender_account_id AS entity_id, "  # noqa: S608  # nosec B608 - table name comes from an internal constant whitelist; values are bound params
                 'date_trunc(\'day\', "timestamp") AS bucket, '
                 "count(*) AS tx_count, sum(amount) AS total_amount, "
                 "avg(amount) AS avg_amount, max(amount) AS max_amount, "

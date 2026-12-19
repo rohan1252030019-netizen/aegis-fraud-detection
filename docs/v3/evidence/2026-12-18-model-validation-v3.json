@@ -1,0 +1,2007 @@
+{
+  "generated_at": "2026-12-18T15:08:06.432449+00:00",
+  "status": "PASS_WITH_FINDINGS",
+  "script": "scripts/validate_models_v3.py",
+  "python": "3.12.14",
+  "datasets": {
+    "baf": {
+      "status": "VALIDATED",
+      "label_note": "synthetic bank-account fraud (BAF)",
+      "target": "fraud_bool",
+      "replay_test": "cache/baf/replay_test.parquet",
+      "replay_test_sha256": "056b98d408ca6fd6678ef65ebeabb6c6f2d24d147cae7f65e905ae4e353e69ce",
+      "replay_rows": 96843,
+      "replay_prevalence": 0.014745515938167962,
+      "metrics_report": "reports/baf_metrics.json",
+      "metrics_report_sha256": "23ac33a133d9e621dec3c8ab6bbfcc66f81387be56971fa8e727d684f79f4fbc",
+      "reported_best_model": "xgboost",
+      "models": {
+        "lightgbm": {
+          "model": "lightgbm",
+          "artifact": "models/baf/lightgbm.joblib",
+          "artifact_sha256": "f6401803edee2b5fa05a21af46087ae4c0633cd406b2f881c4d357a6913e667b",
+          "artifact_bytes": 404861,
+          "dataset": "baf",
+          "input_feature_count": 35,
+          "declared_feature_count": 40,
+          "artifact_threshold_field": 0.09545875810936053,
+          "effective_serving_threshold": 0.09545875810936053,
+          "threshold": 0.09545875810936053,
+          "score_latency_ms_full_replay": 628.22,
+          "rows_per_second_full_replay": 154154.6,
+          "recomputed": {
+            "n_samples": 96843,
+            "n_positives": 1428,
+            "positive_rate": 0.014745515938167962,
+            "pr_auc": 0.198110951093886,
+            "roc_auc": 0.8957981064877872,
+            "recall_at_1pct_fpr": 0.2822128851540616,
+            "precision_at_1000": 0.307,
+            "f1": 0.28007608178792204,
+            "precision": 0.21202303815694745,
+            "recall": 0.41246498599439774,
+            "brier": 0.012923697065561809,
+            "ece": 0.003065,
+            "threshold": 0.09545875810936053,
+            "confusion_matrix": {
+              "tp": 589,
+              "fp": 2189,
+              "tn": 93226,
+              "fn": 839
+            }
+          },
+          "reported": {
+            "n_samples": 96843,
+            "n_positives": 1428,
+            "pr_auc": 0.198110951093886,
+            "roc_auc": 0.8957981064877872,
+            "precision_at_1000": 0.307,
+            "f1": 0.28007608178792204,
+            "precision": 0.21202303815694745,
+            "recall": 0.41246498599439774,
+            "brier": 0.012923697065561809,
+            "ece": 0.0030651709144646194
+          },
+          "vs_report": {
+            "deltas": {
+              "n_samples": 0.0,
+              "n_positives": 0.0,
+              "pr_auc": 0.0,
+              "roc_auc": 0.0,
+              "precision_at_1000": 0.0,
+              "f1": 0.0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "brier": 0.0,
+              "ece": -1.7e-07
+            },
+            "mismatches": []
+          },
+          "vs_artifact_embedded": {
+            "deltas": {
+              "n_samples": 0.0,
+              "n_positives": 0.0,
+              "pr_auc": 0.0,
+              "roc_auc": 0.0,
+              "precision_at_1000": 0.0,
+              "f1": 0.0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "brier": 0.0,
+              "ece": -1.7e-07
+            },
+            "mismatches": []
+          },
+          "artifact_embedded_metrics_status": "MATCH",
+          "recall_at_1pct_fpr_note": "Report value is measured at a validation-selected threshold not available in cache/; recomputed diagnostic is a test-only 1%-negative-quantile recall and is not compared as a mismatch.",
+          "test_only_recall_at_1pct_fpr_diagnostic": 0.2822128851540616,
+          "leakage": {
+            "target": "fraud_bool",
+            "target_in_features": false,
+            "forbidden_feature_hits": [],
+            "leak_prone_features_used": [],
+            "missing_input_columns": []
+          },
+          "serving_parity": {
+            "passed": true,
+            "max_abs_delta": 4.1e-07,
+            "samples": [
+              {
+                "row": 0,
+                "batch": 0.001395,
+                "single": 0.001395,
+                "delta": 9e-08
+              },
+              {
+                "row": 6456,
+                "batch": 0.00027,
+                "single": 0.00027,
+                "delta": 2e-07
+              },
+              {
+                "row": 12912,
+                "batch": 0.095459,
+                "single": 0.095459,
+                "delta": 2.4e-07
+              },
+              {
+                "row": 19368,
+                "batch": 0.005931,
+                "single": 0.005931,
+                "delta": 1.1e-07
+              },
+              {
+                "row": 25824,
+                "batch": 0.00989,
+                "single": 0.00989,
+                "delta": 2e-07
+              },
+              {
+                "row": 32280,
+                "batch": 0.00024,
+                "single": 0.00024,
+                "delta": 1.9e-07
+              },
+              {
+                "row": 38736,
+                "batch": 0.01171,
+                "single": 0.01171,
+                "delta": 4e-07
+              },
+              {
+                "row": 45192,
+                "batch": 0.001033,
+                "single": 0.001033,
+                "delta": 1.4e-07
+              }
+            ],
+            "method": "FraudPredictor.score(precomputed=True, explain=False) vs batch predict_calibrated"
+          },
+          "warnings": [],
+          "status": "VALIDATED"
+        },
+        "logistic_regression": {
+          "model": "logistic_regression",
+          "artifact": "models/baf/logistic_regression.joblib",
+          "artifact_sha256": "35a5e4ac5c532622f3db879643a94ea7826c24c54cc0af6dae4f065dd95b743c",
+          "artifact_bytes": 4397,
+          "dataset": "baf",
+          "input_feature_count": 35,
+          "declared_feature_count": 40,
+          "artifact_threshold_field": 0.10714285714285714,
+          "effective_serving_threshold": 0.10714285714285714,
+          "threshold": 0.10714285714285714,
+          "score_latency_ms_full_replay": 463.22,
+          "rows_per_second_full_replay": 209064.8,
+          "recomputed": {
+            "n_samples": 96843,
+            "n_positives": 1428,
+            "positive_rate": 0.014745515938167962,
+            "pr_auc": 0.1715151619025561,
+            "roc_auc": 0.8843988321105312,
+            "recall_at_1pct_fpr": 0.2703081232492997,
+            "precision_at_1000": 0.277,
+            "f1": 0.2510460251046025,
+            "precision": 0.21897810218978103,
+            "recall": 0.29411764705882354,
+            "brier": 0.013254950527887392,
+            "ece": 0.004164,
+            "threshold": 0.10714285714285714,
+            "confusion_matrix": {
+              "tp": 420,
+              "fp": 1498,
+              "tn": 93917,
+              "fn": 1008
+            }
+          },
+          "reported": {
+            "n_samples": 96843,
+            "n_positives": 1428,
+            "pr_auc": 0.1715151619025561,
+            "roc_auc": 0.8843988321105312,
+            "precision_at_1000": 0.277,
+            "f1": 0.2510460251046025,
+            "precision": 0.21897810218978103,
+            "recall": 0.29411764705882354,
+            "brier": 0.013254950527887392,
+            "ece": 0.0041639876638783855
+          },
+          "vs_report": {
+            "deltas": {
+              "n_samples": 0.0,
+              "n_positives": 0.0,
+              "pr_auc": 0.0,
+              "roc_auc": 0.0,
+              "precision_at_1000": 0.0,
+              "f1": 0.0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "brier": 0.0,
+              "ece": 1e-08
+            },
+            "mismatches": []
+          },
+          "vs_artifact_embedded": {
+            "deltas": {
+              "n_samples": 0.0,
+              "n_positives": 0.0,
+              "pr_auc": 0.0,
+              "roc_auc": 0.0,
+              "precision_at_1000": 0.0,
+              "f1": 0.0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "brier": 0.0,
+              "ece": 1e-08
+            },
+            "mismatches": []
+          },
+          "artifact_embedded_metrics_status": "MATCH",
+          "recall_at_1pct_fpr_note": "Report value is measured at a validation-selected threshold not available in cache/; recomputed diagnostic is a test-only 1%-negative-quantile recall and is not compared as a mismatch.",
+          "test_only_recall_at_1pct_fpr_diagnostic": 0.2703081232492997,
+          "leakage": {
+            "target": "fraud_bool",
+            "target_in_features": false,
+            "forbidden_feature_hits": [],
+            "leak_prone_features_used": [],
+            "missing_input_columns": []
+          },
+          "serving_parity": {
+            "passed": true,
+            "max_abs_delta": 4.6e-07,
+            "samples": [
+              {
+                "row": 0,
+                "batch": 0.002539,
+                "single": 0.002539,
+                "delta": 1.7e-07
+              },
+              {
+                "row": 6456,
+                "batch": 0.000641,
+                "single": 0.000641,
+                "delta": 2.2e-07
+              },
+              {
+                "row": 12912,
+                "batch": 0.03733,
+                "single": 0.03733,
+                "delta": 3.2e-07
+              },
+              {
+                "row": 19368,
+                "batch": 0.002743,
+                "single": 0.002743,
+                "delta": 3.3e-07
+              },
+              {
+                "row": 25824,
+                "batch": 0.010387,
+                "single": 0.010387,
+                "delta": 2.6e-07
+              },
+              {
+                "row": 32280,
+                "batch": 0.000641,
+                "single": 0.000641,
+                "delta": 2.2e-07
+              },
+              {
+                "row": 38736,
+                "batch": 0.002927,
+                "single": 0.002927,
+                "delta": 1.7e-07
+              },
+              {
+                "row": 45192,
+                "batch": 0.000641,
+                "single": 0.000641,
+                "delta": 2.2e-07
+              }
+            ],
+            "method": "FraudPredictor.score(precomputed=True, explain=False) vs batch predict_calibrated"
+          },
+          "warnings": [],
+          "status": "VALIDATED"
+        },
+        "xgboost": {
+          "model": "xgboost",
+          "artifact": "models/baf/xgboost.joblib",
+          "artifact_sha256": "f8491062f57cd2f2bb3c0f090364c562ab84ecb0784c6820bd871bd065e20e4c",
+          "artifact_bytes": 379713,
+          "dataset": "baf",
+          "input_feature_count": 35,
+          "declared_feature_count": 40,
+          "artifact_threshold_field": 0.11252268602540834,
+          "effective_serving_threshold": 0.11252268602540834,
+          "threshold": 0.11252268602540834,
+          "score_latency_ms_full_replay": 506.0,
+          "rows_per_second_full_replay": 191389.3,
+          "recomputed": {
+            "n_samples": 96843,
+            "n_positives": 1428,
+            "positive_rate": 0.014745515938167962,
+            "pr_auc": 0.19840258575152533,
+            "roc_auc": 0.8954161688780736,
+            "recall_at_1pct_fpr": 0.33683473389355745,
+            "precision_at_1000": 0.307,
+            "f1": 0.28376606346708627,
+            "precision": 0.22683438155136268,
+            "recall": 0.3788515406162465,
+            "brier": 0.012904713277725466,
+            "ece": 0.00316,
+            "threshold": 0.11252268602540834,
+            "confusion_matrix": {
+              "tp": 541,
+              "fp": 1844,
+              "tn": 93571,
+              "fn": 887
+            }
+          },
+          "reported": {
+            "n_samples": 96843,
+            "n_positives": 1428,
+            "pr_auc": 0.19840258575152533,
+            "roc_auc": 0.8954161688780736,
+            "precision_at_1000": 0.307,
+            "f1": 0.28376606346708627,
+            "precision": 0.22683438155136268,
+            "recall": 0.3788515406162465,
+            "brier": 0.012904713280685615,
+            "ece": 0.0031602184181396065
+          },
+          "vs_report": {
+            "deltas": {
+              "n_samples": 0.0,
+              "n_positives": 0.0,
+              "pr_auc": 0.0,
+              "roc_auc": 0.0,
+              "precision_at_1000": 0.0,
+              "f1": 0.0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "brier": -0.0,
+              "ece": -2.2e-07
+            },
+            "mismatches": []
+          },
+          "vs_artifact_embedded": {
+            "deltas": {
+              "n_samples": 0.0,
+              "n_positives": 0.0,
+              "pr_auc": 0.0,
+              "roc_auc": 0.0,
+              "precision_at_1000": 0.0,
+              "f1": 0.0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "brier": -0.0,
+              "ece": -2.2e-07
+            },
+            "mismatches": []
+          },
+          "artifact_embedded_metrics_status": "MATCH",
+          "recall_at_1pct_fpr_note": "Report value is measured at a validation-selected threshold not available in cache/; recomputed diagnostic is a test-only 1%-negative-quantile recall and is not compared as a mismatch.",
+          "test_only_recall_at_1pct_fpr_diagnostic": 0.33683473389355745,
+          "leakage": {
+            "target": "fraud_bool",
+            "target_in_features": false,
+            "forbidden_feature_hits": [],
+            "leak_prone_features_used": [],
+            "missing_input_columns": []
+          },
+          "serving_parity": {
+            "passed": true,
+            "max_abs_delta": 4.8e-07,
+            "samples": [
+              {
+                "row": 0,
+                "batch": 0.001643,
+                "single": 0.001643,
+                "delta": 1.2e-07
+              },
+              {
+                "row": 6456,
+                "batch": 0.000498,
+                "single": 0.000498,
+                "delta": 3.6e-07
+              },
+              {
+                "row": 12912,
+                "batch": 0.125649,
+                "single": 0.125649,
+                "delta": 1e-08
+              },
+              {
+                "row": 19368,
+                "batch": 0.011131,
+                "single": 0.011131,
+                "delta": 3e-07
+              },
+              {
+                "row": 25824,
+                "batch": 0.01168,
+                "single": 0.01168,
+                "delta": 1.4e-07
+              },
+              {
+                "row": 32280,
+                "batch": 0.000268,
+                "single": 0.000268,
+                "delta": 4.8e-07
+              },
+              {
+                "row": 38736,
+                "batch": 0.01168,
+                "single": 0.01168,
+                "delta": 1.4e-07
+              },
+              {
+                "row": 45192,
+                "batch": 0.000784,
+                "single": 0.000784,
+                "delta": 4.3e-07
+              }
+            ],
+            "method": "FraudPredictor.score(precomputed=True, explain=False) vs batch predict_calibrated"
+          },
+          "warnings": [],
+          "status": "VALIDATED"
+        }
+      }
+    },
+    "ibm_aml": {
+      "status": "VALIDATED",
+      "label_note": "IBM AML simulated transactions",
+      "target": "is_laundering",
+      "replay_test": "cache/ibm_aml/replay_test.parquet",
+      "replay_test_sha256": "036b4e3f8abe2a6e55be714e9bb4447e0d46eefe700a38da48d4c324893c7a3b",
+      "replay_rows": 764739,
+      "replay_prevalence": 0.0020438345631646876,
+      "metrics_report": "reports/ibm_aml_metrics.json",
+      "metrics_report_sha256": "2b3812c5bcd911f133c8bce5ce7ea426557239a8fc8933342a12aef1c17b82a7",
+      "reported_best_model": "lightgbm",
+      "models": {
+        "lightgbm": {
+          "model": "lightgbm",
+          "artifact": "models/ibm_aml/lightgbm.joblib",
+          "artifact_sha256": "6038235cd325c566d1b8c459f6e5be98e00a4ef63ba7c6c20de0e00e2910ef47",
+          "artifact_bytes": 345826,
+          "dataset": "ibm_aml",
+          "input_feature_count": 17,
+          "declared_feature_count": 21,
+          "artifact_threshold_field": 0.08,
+          "effective_serving_threshold": 0.08,
+          "threshold": 0.08,
+          "score_latency_ms_full_replay": 9362.14,
+          "rows_per_second_full_replay": 81684.2,
+          "recomputed": {
+            "n_samples": 764739,
+            "n_positives": 1563,
+            "positive_rate": 0.0020438345631646876,
+            "pr_auc": 0.3835706329126072,
+            "roc_auc": 0.9747372965141442,
+            "recall_at_1pct_fpr": 0.7370441458733206,
+            "precision_at_1000": 0.57,
+            "f1": 0.44251261918115536,
+            "precision": 0.3939091362955567,
+            "recall": 0.5047984644913628,
+            "brier": 0.0015410187155684818,
+            "ece": 0.000535,
+            "threshold": 0.08,
+            "confusion_matrix": {
+              "tp": 789,
+              "fp": 1214,
+              "tn": 761962,
+              "fn": 774
+            }
+          },
+          "reported": {
+            "n_samples": 764739,
+            "n_positives": 1563,
+            "pr_auc": 0.3835706329126072,
+            "roc_auc": 0.9747372965141442,
+            "precision_at_1000": 0.57,
+            "f1": 0.44251261918115536,
+            "precision": 0.3939091362955567,
+            "recall": 0.5047984644913628,
+            "brier": 0.0015410187155684818,
+            "ece": 0.0005358620118323605
+          },
+          "vs_report": {
+            "deltas": {
+              "n_samples": 0.0,
+              "n_positives": 0.0,
+              "pr_auc": 0.0,
+              "roc_auc": 0.0,
+              "precision_at_1000": 0.0,
+              "f1": 0.0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "brier": 0.0,
+              "ece": -8.6e-07
+            },
+            "mismatches": []
+          },
+          "vs_artifact_embedded": {
+            "deltas": {
+              "n_samples": 0.0,
+              "n_positives": 0.0,
+              "pr_auc": 0.0,
+              "roc_auc": 0.0,
+              "precision_at_1000": 0.0,
+              "f1": 0.0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "brier": 0.0,
+              "ece": -8.6e-07
+            },
+            "mismatches": []
+          },
+          "artifact_embedded_metrics_status": "MATCH",
+          "recall_at_1pct_fpr_note": "Report value is measured at a validation-selected threshold not available in cache/; recomputed diagnostic is a test-only 1%-negative-quantile recall and is not compared as a mismatch.",
+          "test_only_recall_at_1pct_fpr_diagnostic": 0.7370441458733206,
+          "leakage": {
+            "target": "is_laundering",
+            "target_in_features": false,
+            "forbidden_feature_hits": [],
+            "leak_prone_features_used": [],
+            "missing_input_columns": []
+          },
+          "serving_parity": {
+            "passed": true,
+            "max_abs_delta": 4.9e-07,
+            "samples": [
+              {
+                "row": 0,
+                "batch": 5e-06,
+                "single": 5e-06,
+                "delta": 4e-08
+              },
+              {
+                "row": 50982,
+                "batch": 0.001025,
+                "single": 0.001025,
+                "delta": 2.9e-07
+              },
+              {
+                "row": 101965,
+                "batch": 5e-06,
+                "single": 5e-06,
+                "delta": 4e-08
+              },
+              {
+                "row": 152947,
+                "batch": 0.000208,
+                "single": 0.000208,
+                "delta": 4.9e-07
+              },
+              {
+                "row": 203930,
+                "batch": 5e-06,
+                "single": 5e-06,
+                "delta": 4e-08
+              },
+              {
+                "row": 254912,
+                "batch": 0.000991,
+                "single": 0.000991,
+                "delta": 1e-07
+              },
+              {
+                "row": 305895,
+                "batch": 0.000991,
+                "single": 0.000991,
+                "delta": 1e-07
+              },
+              {
+                "row": 356877,
+                "batch": 5e-06,
+                "single": 5e-06,
+                "delta": 4e-08
+              }
+            ],
+            "method": "FraudPredictor.score(precomputed=True, explain=False) vs batch predict_calibrated"
+          },
+          "warnings": [],
+          "status": "VALIDATED"
+        },
+        "logistic_regression": {
+          "model": "logistic_regression",
+          "artifact": "models/ibm_aml/logistic_regression.joblib",
+          "artifact_sha256": "dcfddcb3289cf251d2c1e100c40c38b6f1255e9717776e2c1592da5e8cf93150",
+          "artifact_bytes": 3278,
+          "dataset": "ibm_aml",
+          "input_feature_count": 17,
+          "declared_feature_count": 21,
+          "artifact_threshold_field": 0.012056908608632746,
+          "effective_serving_threshold": 0.012056908608632746,
+          "threshold": 0.012056908608632746,
+          "score_latency_ms_full_replay": 4900.01,
+          "rows_per_second_full_replay": 156068.9,
+          "recomputed": {
+            "n_samples": 764739,
+            "n_positives": 1563,
+            "positive_rate": 0.0020438345631646876,
+            "pr_auc": 0.012589444420417768,
+            "roc_auc": 0.9162988755157414,
+            "recall_at_1pct_fpr": 0.11388355726167626,
+            "precision_at_1000": 0.034,
+            "f1": 0.018689626207475853,
+            "precision": 0.010180154418072634,
+            "recall": 0.11388355726167626,
+            "brier": 0.002024052833683046,
+            "ece": 0.000736,
+            "threshold": 0.012056908608632746,
+            "confusion_matrix": {
+              "tp": 178,
+              "fp": 17307,
+              "tn": 745869,
+              "fn": 1385
+            }
+          },
+          "reported": {
+            "n_samples": 764739,
+            "n_positives": 1563,
+            "pr_auc": 0.012589444420417768,
+            "roc_auc": 0.9162988755157414,
+            "precision_at_1000": 0.034,
+            "f1": 0.01868962620747585,
+            "precision": 0.010180154418072634,
+            "recall": 0.11388355726167626,
+            "brier": 0.002024052833683046,
+            "ece": 0.0007357000107400618
+          },
+          "vs_report": {
+            "deltas": {
+              "n_samples": 0.0,
+              "n_positives": 0.0,
+              "pr_auc": 0.0,
+              "roc_auc": 0.0,
+              "precision_at_1000": 0.0,
+              "f1": 0.0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "brier": 0.0,
+              "ece": 3e-07
+            },
+            "mismatches": []
+          },
+          "vs_artifact_embedded": {
+            "deltas": {
+              "n_samples": 0.0,
+              "n_positives": 0.0,
+              "pr_auc": 0.0,
+              "roc_auc": 0.0,
+              "precision_at_1000": 0.0,
+              "f1": 0.0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "brier": 0.0,
+              "ece": 3e-07
+            },
+            "mismatches": []
+          },
+          "artifact_embedded_metrics_status": "MATCH",
+          "recall_at_1pct_fpr_note": "Report value is measured at a validation-selected threshold not available in cache/; recomputed diagnostic is a test-only 1%-negative-quantile recall and is not compared as a mismatch.",
+          "test_only_recall_at_1pct_fpr_diagnostic": 0.11388355726167626,
+          "leakage": {
+            "target": "is_laundering",
+            "target_in_features": false,
+            "forbidden_feature_hits": [],
+            "leak_prone_features_used": [],
+            "missing_input_columns": []
+          },
+          "serving_parity": {
+            "passed": true,
+            "max_abs_delta": 4.9e-07,
+            "samples": [
+              {
+                "row": 0,
+                "batch": 6e-06,
+                "single": 6e-06,
+                "delta": 4.9e-07
+              },
+              {
+                "row": 50982,
+                "batch": 0.008822,
+                "single": 0.008822,
+                "delta": 2.6e-07
+              },
+              {
+                "row": 101965,
+                "batch": 6e-06,
+                "single": 6e-06,
+                "delta": 4.9e-07
+              },
+              {
+                "row": 152947,
+                "batch": 6e-06,
+                "single": 6e-06,
+                "delta": 4.9e-07
+              },
+              {
+                "row": 203930,
+                "batch": 6e-06,
+                "single": 6e-06,
+                "delta": 4.9e-07
+              },
+              {
+                "row": 254912,
+                "batch": 0.001631,
+                "single": 0.001631,
+                "delta": 2e-08
+              },
+              {
+                "row": 305895,
+                "batch": 0.006178,
+                "single": 0.006178,
+                "delta": 1.8e-07
+              },
+              {
+                "row": 356877,
+                "batch": 6e-06,
+                "single": 6e-06,
+                "delta": 4.9e-07
+              }
+            ],
+            "method": "FraudPredictor.score(precomputed=True, explain=False) vs batch predict_calibrated"
+          },
+          "warnings": [],
+          "status": "VALIDATED"
+        },
+        "xgboost": {
+          "model": "xgboost",
+          "artifact": "models/ibm_aml/xgboost.joblib",
+          "artifact_sha256": "fbefbd66b6dd66873134246e8c41000c1efd92557b42becda869c5d2d615e0d9",
+          "artifact_bytes": 415160,
+          "dataset": "ibm_aml",
+          "input_feature_count": 17,
+          "declared_feature_count": 21,
+          "artifact_threshold_field": 0.09125475285171103,
+          "effective_serving_threshold": 0.09125475285171103,
+          "threshold": 0.09125475285171103,
+          "score_latency_ms_full_replay": 5692.75,
+          "rows_per_second_full_replay": 134335.6,
+          "recomputed": {
+            "n_samples": 764739,
+            "n_positives": 1563,
+            "positive_rate": 0.0020438345631646876,
+            "pr_auc": 0.32930452850497705,
+            "roc_auc": 0.9776306880602152,
+            "recall_at_1pct_fpr": 0.6865003198976327,
+            "precision_at_1000": 0.465,
+            "f1": 0.37847752980739835,
+            "precision": 0.3624121779859485,
+            "recall": 0.3960332693538068,
+            "brier": 0.0016138361063992989,
+            "ece": 0.000696,
+            "threshold": 0.09125475285171103,
+            "confusion_matrix": {
+              "tp": 619,
+              "fp": 1089,
+              "tn": 762087,
+              "fn": 944
+            }
+          },
+          "reported": {
+            "n_samples": 764739,
+            "n_positives": 1563,
+            "pr_auc": 0.32930452850497705,
+            "roc_auc": 0.9776306880602152,
+            "precision_at_1000": 0.465,
+            "f1": 0.37847752980739835,
+            "precision": 0.3624121779859485,
+            "recall": 0.3960332693538068,
+            "brier": 0.0016138361063024768,
+            "ece": 0.0006960067793735532
+          },
+          "vs_report": {
+            "deltas": {
+              "n_samples": 0.0,
+              "n_positives": 0.0,
+              "pr_auc": 0.0,
+              "roc_auc": 0.0,
+              "precision_at_1000": 0.0,
+              "f1": 0.0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "brier": 0.0,
+              "ece": -1e-08
+            },
+            "mismatches": []
+          },
+          "vs_artifact_embedded": {
+            "deltas": {
+              "n_samples": 0.0,
+              "n_positives": 0.0,
+              "pr_auc": 0.0,
+              "roc_auc": 0.0,
+              "precision_at_1000": 0.0,
+              "f1": 0.0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "brier": 0.0,
+              "ece": -1e-08
+            },
+            "mismatches": []
+          },
+          "artifact_embedded_metrics_status": "MATCH",
+          "recall_at_1pct_fpr_note": "Report value is measured at a validation-selected threshold not available in cache/; recomputed diagnostic is a test-only 1%-negative-quantile recall and is not compared as a mismatch.",
+          "test_only_recall_at_1pct_fpr_diagnostic": 0.6865003198976327,
+          "leakage": {
+            "target": "is_laundering",
+            "target_in_features": false,
+            "forbidden_feature_hits": [],
+            "leak_prone_features_used": [],
+            "missing_input_columns": []
+          },
+          "serving_parity": {
+            "passed": true,
+            "max_abs_delta": 4.2e-07,
+            "samples": [
+              {
+                "row": 0,
+                "batch": 0.0,
+                "single": 0.0,
+                "delta": 0.0
+              },
+              {
+                "row": 50982,
+                "batch": 0.001948,
+                "single": 0.001948,
+                "delta": 3.1e-07
+              },
+              {
+                "row": 101965,
+                "batch": 0.0,
+                "single": 0.0,
+                "delta": 0.0
+              },
+              {
+                "row": 152947,
+                "batch": 0.0,
+                "single": 0.0,
+                "delta": 0.0
+              },
+              {
+                "row": 203930,
+                "batch": 0.0,
+                "single": 0.0,
+                "delta": 0.0
+              },
+              {
+                "row": 254912,
+                "batch": 0.0,
+                "single": 0.0,
+                "delta": 0.0
+              },
+              {
+                "row": 305895,
+                "batch": 0.001348,
+                "single": 0.001348,
+                "delta": 2.9e-07
+              },
+              {
+                "row": 356877,
+                "batch": 0.000221,
+                "single": 0.000221,
+                "delta": 8e-08
+              }
+            ],
+            "method": "FraudPredictor.score(precomputed=True, explain=False) vs batch predict_calibrated"
+          },
+          "warnings": [],
+          "status": "VALIDATED"
+        }
+      }
+    },
+    "ieee_cis": {
+      "status": "VALIDATED",
+      "label_note": "IEEE-CIS public fraud dataset",
+      "target": "isFraud",
+      "replay_test": "cache/ieee_cis/replay_test.parquet",
+      "replay_test_sha256": "6b078540a064f1d7860cc950d48fc432eb289a3ba96ab619aa134400d5e2de58",
+      "replay_rows": 88581,
+      "replay_prevalence": 0.03480430340592226,
+      "metrics_report": "reports/ieee_cis_metrics.json",
+      "metrics_report_sha256": "9f81f9a0fb768134c2ddcda5825a727c33b43e74e058d50abb8eaba251093575",
+      "reported_best_model": "lightgbm",
+      "models": {
+        "catboost": {
+          "model": "catboost",
+          "artifact": "models/ieee_cis/catboost.joblib",
+          "artifact_sha256": "10139c70e879c0630e7208131189be28e1cdd7704087d3f32d2804401a58d98e",
+          "artifact_bytes": 852149,
+          "dataset": "ieee_cis",
+          "input_feature_count": 443,
+          "declared_feature_count": 474,
+          "artifact_threshold_field": 0.08830744071954215,
+          "effective_serving_threshold": 0.08830744071954215,
+          "threshold": 0.08830744071954215,
+          "score_latency_ms_full_replay": 5926.0,
+          "rows_per_second_full_replay": 14947.9,
+          "recomputed": {
+            "n_samples": 88581,
+            "n_positives": 3083,
+            "positive_rate": 0.03480430340592226,
+            "pr_auc": 0.4671244690382029,
+            "roc_auc": 0.9017463515942129,
+            "recall_at_1pct_fpr": 0.41907233214401557,
+            "precision_at_1000": 0.805,
+            "f1": 0.38417752050168835,
+            "precision": 0.27341389728096677,
+            "recall": 0.6457995458968537,
+            "brier": 0.02373765811502582,
+            "ece": 0.002672,
+            "threshold": 0.08830744071954215,
+            "confusion_matrix": {
+              "tp": 1991,
+              "fp": 5291,
+              "tn": 80207,
+              "fn": 1092
+            }
+          },
+          "reported": {
+            "n_samples": 88581,
+            "n_positives": 3083,
+            "pr_auc": 0.4671244690382029,
+            "roc_auc": 0.9017463515942129,
+            "precision_at_1000": 0.805,
+            "f1": 0.38417752050168835,
+            "precision": 0.27341389728096677,
+            "recall": 0.6457995458968537,
+            "brier": 0.02373765811502582,
+            "ece": 0.0026717459530455627
+          },
+          "vs_report": {
+            "deltas": {
+              "n_samples": 0.0,
+              "n_positives": 0.0,
+              "pr_auc": 0.0,
+              "roc_auc": 0.0,
+              "precision_at_1000": 0.0,
+              "f1": 0.0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "brier": 0.0,
+              "ece": 2.5e-07
+            },
+            "mismatches": []
+          },
+          "vs_artifact_embedded": {
+            "deltas": {
+              "n_samples": 0.0,
+              "n_positives": 0.0,
+              "pr_auc": 0.0,
+              "roc_auc": 0.0,
+              "precision_at_1000": 0.0,
+              "f1": 0.0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "brier": 0.0,
+              "ece": 2.5e-07
+            },
+            "mismatches": []
+          },
+          "artifact_embedded_metrics_status": "MATCH",
+          "recall_at_1pct_fpr_note": "Report value is measured at a validation-selected threshold not available in cache/; recomputed diagnostic is a test-only 1%-negative-quantile recall and is not compared as a mismatch.",
+          "test_only_recall_at_1pct_fpr_diagnostic": 0.41907233214401557,
+          "leakage": {
+            "target": "isFraud",
+            "target_in_features": false,
+            "forbidden_feature_hits": [],
+            "leak_prone_features_used": [],
+            "missing_input_columns": []
+          },
+          "serving_parity": {
+            "passed": true,
+            "max_abs_delta": 3.9e-07,
+            "samples": [
+              {
+                "row": 0,
+                "batch": 0.000977,
+                "single": 0.000977,
+                "delta": 9e-08
+              },
+              {
+                "row": 5905,
+                "batch": 0.005753,
+                "single": 0.005753,
+                "delta": 3.8e-07
+              },
+              {
+                "row": 11810,
+                "batch": 0.00288,
+                "single": 0.00288,
+                "delta": 3.7e-07
+              },
+              {
+                "row": 17716,
+                "batch": 0.002362,
+                "single": 0.002362,
+                "delta": 3.3e-07
+              },
+              {
+                "row": 23621,
+                "batch": 0.022408,
+                "single": 0.022408,
+                "delta": 1e-07
+              },
+              {
+                "row": 29526,
+                "batch": 0.008426,
+                "single": 0.008426,
+                "delta": 7e-08
+              },
+              {
+                "row": 35432,
+                "batch": 0.00167,
+                "single": 0.00167,
+                "delta": 9e-08
+              },
+              {
+                "row": 41337,
+                "batch": 0.001731,
+                "single": 0.001731,
+                "delta": 8e-08
+              }
+            ],
+            "method": "FraudPredictor.score(precomputed=True, explain=False) vs batch predict_calibrated"
+          },
+          "warnings": [],
+          "status": "VALIDATED"
+        },
+        "lightgbm": {
+          "model": "lightgbm",
+          "artifact": "models/ieee_cis/lightgbm.joblib",
+          "artifact_sha256": "a50e9ebb2b71182ab8e77e27292e7840abd572b34be6873626d57398f42e2144",
+          "artifact_bytes": 3066862,
+          "dataset": "ieee_cis",
+          "input_feature_count": 443,
+          "declared_feature_count": 474,
+          "artifact_threshold_field": 0.07623318385650224,
+          "effective_serving_threshold": 0.07623318385650224,
+          "threshold": 0.07623318385650224,
+          "score_latency_ms_full_replay": 7102.19,
+          "rows_per_second_full_replay": 12472.4,
+          "recomputed": {
+            "n_samples": 88581,
+            "n_positives": 3083,
+            "positive_rate": 0.03480430340592226,
+            "pr_auc": 0.5163072659390374,
+            "roc_auc": 0.8977360053726401,
+            "recall_at_1pct_fpr": 0.45053519299383715,
+            "precision_at_1000": 0.863,
+            "f1": 0.4270323212536729,
+            "precision": 0.321323288568621,
+            "recall": 0.6363931235809277,
+            "brier": 0.022306574585399922,
+            "ece": 0.003869,
+            "threshold": 0.07623318385650224,
+            "confusion_matrix": {
+              "tp": 1962,
+              "fp": 4144,
+              "tn": 81354,
+              "fn": 1121
+            }
+          },
+          "reported": {
+            "n_samples": 88581,
+            "n_positives": 3083,
+            "pr_auc": 0.5163072659390374,
+            "roc_auc": 0.8977360053726401,
+            "precision_at_1000": 0.863,
+            "f1": 0.42703232125367285,
+            "precision": 0.321323288568621,
+            "recall": 0.6363931235809277,
+            "brier": 0.022306574585399922,
+            "ece": 0.0038690208282629655
+          },
+          "vs_report": {
+            "deltas": {
+              "n_samples": 0.0,
+              "n_positives": 0.0,
+              "pr_auc": 0.0,
+              "roc_auc": 0.0,
+              "precision_at_1000": 0.0,
+              "f1": 0.0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "brier": 0.0,
+              "ece": -2e-08
+            },
+            "mismatches": []
+          },
+          "vs_artifact_embedded": {
+            "deltas": {
+              "n_samples": 0.0,
+              "n_positives": 0.0,
+              "pr_auc": 0.0,
+              "roc_auc": 0.0,
+              "precision_at_1000": 0.0,
+              "f1": 0.0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "brier": 0.0,
+              "ece": -2e-08
+            },
+            "mismatches": []
+          },
+          "artifact_embedded_metrics_status": "MATCH",
+          "recall_at_1pct_fpr_note": "Report value is measured at a validation-selected threshold not available in cache/; recomputed diagnostic is a test-only 1%-negative-quantile recall and is not compared as a mismatch.",
+          "test_only_recall_at_1pct_fpr_diagnostic": 0.45053519299383715,
+          "leakage": {
+            "target": "isFraud",
+            "target_in_features": false,
+            "forbidden_feature_hits": [],
+            "leak_prone_features_used": [],
+            "missing_input_columns": []
+          },
+          "serving_parity": {
+            "passed": true,
+            "max_abs_delta": 3.8e-07,
+            "samples": [
+              {
+                "row": 0,
+                "batch": 0.001019,
+                "single": 0.001019,
+                "delta": 2.5e-07
+              },
+              {
+                "row": 5905,
+                "batch": 0.001036,
+                "single": 0.001036,
+                "delta": 1.9e-07
+              },
+              {
+                "row": 11810,
+                "batch": 0.001019,
+                "single": 0.001019,
+                "delta": 2.5e-07
+              },
+              {
+                "row": 17716,
+                "batch": 0.002504,
+                "single": 0.002504,
+                "delta": 3.8e-07
+              },
+              {
+                "row": 23621,
+                "batch": 0.01017,
+                "single": 0.01017,
+                "delta": 4e-08
+              },
+              {
+                "row": 29526,
+                "batch": 0.033404,
+                "single": 0.033404,
+                "delta": 2.6e-07
+              },
+              {
+                "row": 35432,
+                "batch": 0.001019,
+                "single": 0.001019,
+                "delta": 2.5e-07
+              },
+              {
+                "row": 41337,
+                "batch": 0.005695,
+                "single": 0.005695,
+                "delta": 2e-08
+              }
+            ],
+            "method": "FraudPredictor.score(precomputed=True, explain=False) vs batch predict_calibrated"
+          },
+          "warnings": [],
+          "status": "VALIDATED"
+        },
+        "logistic_regression": {
+          "model": "logistic_regression",
+          "artifact": "models/ieee_cis/logistic_regression.joblib",
+          "artifact_sha256": "6bfe9e42f2ff8406ad7516b5a4cc3280cc0ca6cf4ae9d5b17b46494b529cf5a2",
+          "artifact_bytes": 51427,
+          "dataset": "ieee_cis",
+          "input_feature_count": 443,
+          "declared_feature_count": 474,
+          "artifact_threshold_field": 0.08292079207920793,
+          "effective_serving_threshold": 0.08292079207920793,
+          "threshold": 0.08292079207920793,
+          "score_latency_ms_full_replay": 4058.0,
+          "rows_per_second_full_replay": 21828.7,
+          "recomputed": {
+            "n_samples": 88581,
+            "n_positives": 3083,
+            "positive_rate": 0.03480430340592226,
+            "pr_auc": 0.12231053648279673,
+            "roc_auc": 0.774664923790415,
+            "recall_at_1pct_fpr": 0.07849497242945183,
+            "precision_at_1000": 0.144,
+            "f1": 0.21939818872334213,
+            "precision": 0.1415779055518899,
+            "recall": 0.4871878040869283,
+            "brier": 0.034271407788064735,
+            "ece": 0.005323,
+            "threshold": 0.08292079207920793,
+            "confusion_matrix": {
+              "tp": 1502,
+              "fp": 9107,
+              "tn": 76391,
+              "fn": 1581
+            }
+          },
+          "reported": {
+            "n_samples": 88581,
+            "n_positives": 3083,
+            "pr_auc": 0.12231053648279673,
+            "roc_auc": 0.774664923790415,
+            "precision_at_1000": 0.144,
+            "f1": 0.2193981887233421,
+            "precision": 0.1415779055518899,
+            "recall": 0.4871878040869283,
+            "brier": 0.034271407788064735,
+            "ece": 0.005323195204209141
+          },
+          "vs_report": {
+            "deltas": {
+              "n_samples": 0.0,
+              "n_positives": 0.0,
+              "pr_auc": 0.0,
+              "roc_auc": 0.0,
+              "precision_at_1000": 0.0,
+              "f1": 0.0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "brier": 0.0,
+              "ece": -2e-07
+            },
+            "mismatches": []
+          },
+          "vs_artifact_embedded": {
+            "deltas": {
+              "n_samples": 0.0,
+              "n_positives": 0.0,
+              "pr_auc": 0.0,
+              "roc_auc": 0.0,
+              "precision_at_1000": 0.0,
+              "f1": 0.0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "brier": 0.0,
+              "ece": -2e-07
+            },
+            "mismatches": []
+          },
+          "artifact_embedded_metrics_status": "MATCH",
+          "recall_at_1pct_fpr_note": "Report value is measured at a validation-selected threshold not available in cache/; recomputed diagnostic is a test-only 1%-negative-quantile recall and is not compared as a mismatch.",
+          "test_only_recall_at_1pct_fpr_diagnostic": 0.07849497242945183,
+          "leakage": {
+            "target": "isFraud",
+            "target_in_features": false,
+            "forbidden_feature_hits": [],
+            "leak_prone_features_used": [],
+            "missing_input_columns": []
+          },
+          "serving_parity": {
+            "passed": true,
+            "max_abs_delta": 4.9e-07,
+            "samples": [
+              {
+                "row": 0,
+                "batch": 0.01046,
+                "single": 0.01046,
+                "delta": 4.9e-07
+              },
+              {
+                "row": 5905,
+                "batch": 0.006168,
+                "single": 0.006168,
+                "delta": 2.4e-07
+              },
+              {
+                "row": 11810,
+                "batch": 0.016506,
+                "single": 0.016506,
+                "delta": 1.1e-07
+              },
+              {
+                "row": 17716,
+                "batch": 0.016506,
+                "single": 0.016506,
+                "delta": 1.1e-07
+              },
+              {
+                "row": 23621,
+                "batch": 0.016506,
+                "single": 0.016506,
+                "delta": 1.1e-07
+              },
+              {
+                "row": 29526,
+                "batch": 0.016506,
+                "single": 0.016506,
+                "delta": 1.1e-07
+              },
+              {
+                "row": 35432,
+                "batch": 0.016506,
+                "single": 0.016506,
+                "delta": 1.1e-07
+              },
+              {
+                "row": 41337,
+                "batch": 0.016506,
+                "single": 0.016506,
+                "delta": 1.1e-07
+              }
+            ],
+            "method": "FraudPredictor.score(precomputed=True, explain=False) vs batch predict_calibrated"
+          },
+          "warnings": [],
+          "status": "VALIDATED"
+        },
+        "xgboost": {
+          "model": "xgboost",
+          "artifact": "models/ieee_cis/xgboost.joblib",
+          "artifact_sha256": "a8766e528e3ba7d87f90428b6716a0f841be9dd825f2425963dcea9776b81ab8",
+          "artifact_bytes": 1772388,
+          "dataset": "ieee_cis",
+          "input_feature_count": 443,
+          "declared_feature_count": 474,
+          "artifact_threshold_field": 0.09395973154362416,
+          "effective_serving_threshold": 0.09395973154362416,
+          "threshold": 0.09395973154362416,
+          "score_latency_ms_full_replay": 5170.74,
+          "rows_per_second_full_replay": 17131.2,
+          "recomputed": {
+            "n_samples": 88581,
+            "n_positives": 3083,
+            "positive_rate": 0.03480430340592226,
+            "pr_auc": 0.4938594911251086,
+            "roc_auc": 0.8909654194679233,
+            "recall_at_1pct_fpr": 0.47291599091793707,
+            "precision_at_1000": 0.855,
+            "f1": 0.4215786484951732,
+            "precision": 0.32436211114994756,
+            "recall": 0.602011028219267,
+            "brier": 0.022873510277482186,
+            "ece": 0.002941,
+            "threshold": 0.09395973154362416,
+            "confusion_matrix": {
+              "tp": 1856,
+              "fp": 3866,
+              "tn": 81632,
+              "fn": 1227
+            }
+          },
+          "reported": {
+            "n_samples": 88581,
+            "n_positives": 3083,
+            "pr_auc": 0.4938594911251086,
+            "roc_auc": 0.8909654194679233,
+            "precision_at_1000": 0.855,
+            "f1": 0.4215786484951732,
+            "precision": 0.32436211114994756,
+            "recall": 0.602011028219267,
+            "brier": 0.02287351032186743,
+            "ece": 0.002941348168830298
+          },
+          "vs_report": {
+            "deltas": {
+              "n_samples": 0.0,
+              "n_positives": 0.0,
+              "pr_auc": 0.0,
+              "roc_auc": 0.0,
+              "precision_at_1000": 0.0,
+              "f1": 0.0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "brier": -0.0,
+              "ece": -3.5e-07
+            },
+            "mismatches": []
+          },
+          "vs_artifact_embedded": {
+            "deltas": {
+              "n_samples": 0.0,
+              "n_positives": 0.0,
+              "pr_auc": 0.0,
+              "roc_auc": 0.0,
+              "precision_at_1000": 0.0,
+              "f1": 0.0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "brier": -0.0,
+              "ece": -3.5e-07
+            },
+            "mismatches": []
+          },
+          "artifact_embedded_metrics_status": "MATCH",
+          "recall_at_1pct_fpr_note": "Report value is measured at a validation-selected threshold not available in cache/; recomputed diagnostic is a test-only 1%-negative-quantile recall and is not compared as a mismatch.",
+          "test_only_recall_at_1pct_fpr_diagnostic": 0.47291599091793707,
+          "leakage": {
+            "target": "isFraud",
+            "target_in_features": false,
+            "forbidden_feature_hits": [],
+            "leak_prone_features_used": [],
+            "missing_input_columns": []
+          },
+          "serving_parity": {
+            "passed": true,
+            "max_abs_delta": 4.7e-07,
+            "samples": [
+              {
+                "row": 0,
+                "batch": 0.001229,
+                "single": 0.001229,
+                "delta": 2.6e-07
+              },
+              {
+                "row": 5905,
+                "batch": 0.002847,
+                "single": 0.002847,
+                "delta": 3.8e-07
+              },
+              {
+                "row": 11810,
+                "batch": 0.001229,
+                "single": 0.001229,
+                "delta": 2.6e-07
+              },
+              {
+                "row": 17716,
+                "batch": 0.007299,
+                "single": 0.007299,
+                "delta": 2.7e-07
+              },
+              {
+                "row": 23621,
+                "batch": 0.018587,
+                "single": 0.018587,
+                "delta": 3.6e-07
+              },
+              {
+                "row": 29526,
+                "batch": 0.013676,
+                "single": 0.013676,
+                "delta": 4.7e-07
+              },
+              {
+                "row": 35432,
+                "batch": 0.001229,
+                "single": 0.001229,
+                "delta": 2.6e-07
+              },
+              {
+                "row": 41337,
+                "batch": 0.004103,
+                "single": 0.004103,
+                "delta": 4.4e-07
+              }
+            ],
+            "method": "FraudPredictor.score(precomputed=True, explain=False) vs batch predict_calibrated"
+          },
+          "warnings": [],
+          "status": "VALIDATED"
+        }
+      }
+    },
+    "paysim": {
+      "status": "VALIDATED",
+      "label_note": "PaySim simulated mobile-money fraud",
+      "target": "isFraud",
+      "replay_test": "cache/paysim/replay_test.parquet",
+      "replay_test_sha256": "42867e7a6173e27bb570611d16c6cc367ef1d47d49adf169d7e9d6ca3a5282c2",
+      "replay_rows": 955744,
+      "replay_prevalence": 0.004195684199953125,
+      "metrics_report": "reports/paysim_metrics.json",
+      "metrics_report_sha256": "35b01bb36832bd8b5b0fe8373a7bb65ed8523e336c8691c0c9847875106edefd",
+      "reported_best_model": "lightgbm",
+      "models": {
+        "lightgbm": {
+          "model": "lightgbm",
+          "artifact": "models/paysim/lightgbm.joblib",
+          "artifact_sha256": "8bd7b1b4bbe01fcaab84e93fe11807ae44508d8e3bd99c7683629bc9d2ea04de",
+          "artifact_bytes": 16589,
+          "dataset": "paysim",
+          "input_feature_count": 19,
+          "declared_feature_count": 20,
+          "artifact_threshold_field": 0.05,
+          "effective_serving_threshold": 0.05,
+          "threshold": 0.05,
+          "score_latency_ms_full_replay": 1129.24,
+          "rows_per_second_full_replay": 846360.4,
+          "recomputed": {
+            "n_samples": 955744,
+            "n_positives": 4010,
+            "positive_rate": 0.004195684199953125,
+            "pr_auc": 0.9980119378058548,
+            "roc_auc": 0.999126655770931,
+            "recall_at_1pct_fpr": 1.0,
+            "precision_at_1000": 1.0,
+            "f1": 0.9988768251591165,
+            "precision": 0.9997501873594804,
+            "recall": 0.9980049875311721,
+            "brier": 1.3506831894403406e-05,
+            "ece": 1.4e-05,
+            "threshold": 0.05,
+            "confusion_matrix": {
+              "tp": 4002,
+              "fp": 1,
+              "tn": 951733,
+              "fn": 8
+            }
+          },
+          "reported": {
+            "n_samples": 955744,
+            "n_positives": 4010,
+            "pr_auc": 0.9980119378058548,
+            "roc_auc": 0.999126655770931,
+            "precision_at_1000": 1.0,
+            "f1": 0.9988768251591165,
+            "precision": 0.9997501873594804,
+            "recall": 0.9980049875311721,
+            "brier": 1.3506831894403406e-05,
+            "ece": 1.4465820503963876e-05
+          },
+          "vs_report": {
+            "deltas": {
+              "n_samples": 0.0,
+              "n_positives": 0.0,
+              "pr_auc": 0.0,
+              "roc_auc": 0.0,
+              "precision_at_1000": 0.0,
+              "f1": 0.0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "brier": 0.0,
+              "ece": -4.7e-07
+            },
+            "mismatches": []
+          },
+          "vs_artifact_embedded": {
+            "deltas": {
+              "n_samples": 0.0,
+              "n_positives": 0.0,
+              "pr_auc": 0.0,
+              "roc_auc": 0.0,
+              "precision_at_1000": 0.0,
+              "f1": 0.99052052,
+              "precision": 0.9955545,
+              "recall": -0.00199501,
+              "brier": 0.0,
+              "ece": -4.7e-07
+            },
+            "mismatches": [
+              "f1",
+              "precision"
+            ]
+          },
+          "artifact_embedded_metrics_status": "STALE_METADATA",
+          "recall_at_1pct_fpr_note": "Report value is measured at a validation-selected threshold not available in cache/; recomputed diagnostic is a test-only 1%-negative-quantile recall and is not compared as a mismatch.",
+          "test_only_recall_at_1pct_fpr_diagnostic": 1.0,
+          "leakage": {
+            "target": "isFraud",
+            "target_in_features": false,
+            "forbidden_feature_hits": [],
+            "leak_prone_features_used": [
+              "oldbalanceDest",
+              "oldbalanceOrg"
+            ],
+            "missing_input_columns": []
+          },
+          "serving_parity": {
+            "passed": true,
+            "max_abs_delta": 0.0,
+            "samples": [
+              {
+                "row": 0,
+                "batch": 0.0,
+                "single": 0.0,
+                "delta": 0.0
+              },
+              {
+                "row": 63716,
+                "batch": 0.0,
+                "single": 0.0,
+                "delta": 0.0
+              },
+              {
+                "row": 127432,
+                "batch": 0.0,
+                "single": 0.0,
+                "delta": 0.0
+              },
+              {
+                "row": 191148,
+                "batch": 0.0,
+                "single": 0.0,
+                "delta": 0.0
+              },
+              {
+                "row": 254864,
+                "batch": 0.0,
+                "single": 0.0,
+                "delta": 0.0
+              },
+              {
+                "row": 318581,
+                "batch": 0.0,
+                "single": 0.0,
+                "delta": 0.0
+              },
+              {
+                "row": 382297,
+                "batch": 0.0,
+                "single": 0.0,
+                "delta": 0.0
+              },
+              {
+                "row": 446013,
+                "batch": 0.0,
+                "single": 0.0,
+                "delta": 0.0
+              }
+            ],
+            "method": "FraudPredictor.score(precomputed=True, explain=False) vs batch predict_calibrated"
+          },
+          "warnings": [
+            "PaySim replay metrics are near-perfect; post-hoc audit reports note leakage-prone synthetic mechanics. Treat as pipeline validation, not real-world fraud efficacy.",
+            "Legacy PaySim artifacts include balance-derived inputs: oldbalanceDest, oldbalanceOrg. docs/evaluation prose says balance columns are dropped; this is a documentation/feature-policy conflict and a residual model risk.",
+            "Embedded artifact test_metrics do not match the post-hoc re-evaluated report: f1, precision. The artifact's threshold field and scoring still reproduce the report metrics."
+          ],
+          "status": "VALIDATED"
+        },
+        "logistic_regression": {
+          "model": "logistic_regression",
+          "artifact": "models/paysim/logistic_regression.joblib",
+          "artifact_sha256": "78465197a6fde26933fcab40fb947dad2c81650b9e3c948e7ca32cfdda6dff7b",
+          "artifact_bytes": 2663,
+          "dataset": "paysim",
+          "input_feature_count": 19,
+          "declared_feature_count": 20,
+          "artifact_threshold_field": 0.010036870135190496,
+          "effective_serving_threshold": 0.05,
+          "threshold": 0.05,
+          "score_latency_ms_full_replay": 1110.85,
+          "rows_per_second_full_replay": 860371.8,
+          "recomputed": {
+            "n_samples": 955744,
+            "n_positives": 4010,
+            "positive_rate": 0.004195684199953125,
+            "pr_auc": 0.055504778704875066,
+            "roc_auc": 0.893910452996656,
+            "recall_at_1pct_fpr": 0.52643391521197,
+            "precision_at_1000": 0.246,
+            "f1": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "brier": 0.0041671729980816115,
+            "ece": 0.003697,
+            "threshold": 0.05,
+            "confusion_matrix": {
+              "tp": 0,
+              "fp": 0,
+              "tn": 951734,
+              "fn": 4010
+            }
+          },
+          "reported": {
+            "n_samples": 955744,
+            "n_positives": 4010,
+            "pr_auc": 0.055504778704875066,
+            "roc_auc": 0.893910452996656,
+            "precision_at_1000": 0.246,
+            "f1": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "brier": 0.0041671729980816115,
+            "ece": 0.003696444635108937
+          },
+          "vs_report": {
+            "deltas": {
+              "n_samples": 0.0,
+              "n_positives": 0.0,
+              "pr_auc": 0.0,
+              "roc_auc": 0.0,
+              "precision_at_1000": 0.0,
+              "f1": 0.0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "brier": 0.0,
+              "ece": 5.6e-07
+            },
+            "mismatches": []
+          },
+          "vs_artifact_embedded": {
+            "deltas": {
+              "n_samples": 0.0,
+              "n_positives": 0.0,
+              "pr_auc": 0.0,
+              "roc_auc": 0.0,
+              "precision_at_1000": 0.0,
+              "f1": -0.12833427,
+              "precision": -0.2546262,
+              "recall": -0.08578554,
+              "brier": 0.0,
+              "ece": 5.6e-07
+            },
+            "mismatches": [
+              "f1",
+              "precision",
+              "recall"
+            ]
+          },
+          "artifact_embedded_metrics_status": "STALE_METADATA",
+          "recall_at_1pct_fpr_note": "Report value is measured at a validation-selected threshold not available in cache/; recomputed diagnostic is a test-only 1%-negative-quantile recall and is not compared as a mismatch.",
+          "test_only_recall_at_1pct_fpr_diagnostic": 0.52643391521197,
+          "leakage": {
+            "target": "isFraud",
+            "target_in_features": false,
+            "forbidden_feature_hits": [],
+            "leak_prone_features_used": [
+              "oldbalanceDest",
+              "oldbalanceOrg"
+            ],
+            "missing_input_columns": []
+          },
+          "serving_parity": {
+            "passed": true,
+            "max_abs_delta": 5e-07,
+            "samples": [
+              {
+                "row": 0,
+                "batch": 0.000347,
+                "single": 0.000347,
+                "delta": 2.9e-07
+              },
+              {
+                "row": 63716,
+                "batch": 2.2e-05,
+                "single": 2.2e-05,
+                "delta": 5e-07
+              },
+              {
+                "row": 127432,
+                "batch": 2.2e-05,
+                "single": 2.2e-05,
+                "delta": 5e-07
+              },
+              {
+                "row": 191148,
+                "batch": 7.9e-05,
+                "single": 7.9e-05,
+                "delta": 4.6e-07
+              },
+              {
+                "row": 254864,
+                "batch": 7.9e-05,
+                "single": 7.9e-05,
+                "delta": 4.6e-07
+              },
+              {
+                "row": 318581,
+                "batch": 2.2e-05,
+                "single": 2.2e-05,
+                "delta": 5e-07
+              },
+              {
+                "row": 382297,
+                "batch": 0.00015,
+                "single": 0.00015,
+                "delta": 2.7e-07
+              },
+              {
+                "row": 446013,
+                "batch": 2.2e-05,
+                "single": 2.2e-05,
+                "delta": 5e-07
+              }
+            ],
+            "method": "FraudPredictor.score(precomputed=True, explain=False) vs batch predict_calibrated"
+          },
+          "warnings": [
+            "PaySim replay metrics are near-perfect; post-hoc audit reports note leakage-prone synthetic mechanics. Treat as pipeline validation, not real-world fraud efficacy.",
+            "Legacy PaySim artifacts include balance-derived inputs: oldbalanceDest, oldbalanceOrg. docs/evaluation prose says balance columns are dropped; this is a documentation/feature-policy conflict and a residual model risk.",
+            "Embedded artifact test_metrics do not match the post-hoc re-evaluated report: f1, precision, recall. The artifact's threshold field and scoring still reproduce the report metrics."
+          ],
+          "status": "VALIDATED"
+        },
+        "xgboost": {
+          "model": "xgboost",
+          "artifact": "models/paysim/xgboost.joblib",
+          "artifact_sha256": "e30fe5b3493a99c158171e7c2cc8041dc77f43a73f6f916921ab5f249547e478",
+          "artifact_bytes": 93735,
+          "dataset": "paysim",
+          "input_feature_count": 19,
+          "declared_feature_count": 20,
+          "artifact_threshold_field": 0.05,
+          "effective_serving_threshold": 0.05,
+          "threshold": 0.05,
+          "score_latency_ms_full_replay": 2141.75,
+          "rows_per_second_full_replay": 446244.4,
+          "recomputed": {
+            "n_samples": 955744,
+            "n_positives": 4010,
+            "positive_rate": 0.004195684199953125,
+            "pr_auc": 0.9957783856936158,
+            "roc_auc": 0.9978802992518703,
+            "recall_at_1pct_fpr": 1.0,
+            "precision_at_1000": 1.0,
+            "f1": 0.997875796576284,
+            "precision": 1.0,
+            "recall": 0.9957605985037407,
+            "brier": 1.9463141908661827e-05,
+            "ece": 2.1e-05,
+            "threshold": 0.05,
+            "confusion_matrix": {
+              "tp": 3993,
+              "fp": 0,
+              "tn": 951734,
+              "fn": 17
+            }
+          },
+          "reported": {
+            "n_samples": 955744,
+            "n_positives": 4010,
+            "pr_auc": 0.9957783856936158,
+            "roc_auc": 0.9978802992518703,
+            "precision_at_1000": 1.0,
+            "f1": 0.9978757965762839,
+            "precision": 1.0,
+            "recall": 0.9957605985037407,
+            "brier": 1.9463141908661827e-05,
+            "ece": 2.0771651507582738e-05
+          },
+          "vs_report": {
+            "deltas": {
+              "n_samples": 0.0,
+              "n_positives": 0.0,
+              "pr_auc": 0.0,
+              "roc_auc": 0.0,
+              "precision_at_1000": 0.0,
+              "f1": 0.0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "brier": 0.0,
+              "ece": 2.3e-07
+            },
+            "mismatches": []
+          },
+          "vs_artifact_embedded": {
+            "deltas": {
+              "n_samples": 0.0,
+              "n_positives": 0.0,
+              "pr_auc": 0.0,
+              "roc_auc": 0.0,
+              "precision_at_1000": 0.0,
+              "f1": 0.98951949,
+              "precision": 0.99580432,
+              "recall": -0.0042394,
+              "brier": 0.0,
+              "ece": 2.3e-07
+            },
+            "mismatches": [
+              "f1",
+              "precision"
+            ]
+          },
+          "artifact_embedded_metrics_status": "STALE_METADATA",
+          "recall_at_1pct_fpr_note": "Report value is measured at a validation-selected threshold not available in cache/; recomputed diagnostic is a test-only 1%-negative-quantile recall and is not compared as a mismatch.",
+          "test_only_recall_at_1pct_fpr_diagnostic": 1.0,
+          "leakage": {
+            "target": "isFraud",
+            "target_in_features": false,
+            "forbidden_feature_hits": [],
+            "leak_prone_features_used": [
+              "oldbalanceDest",
+              "oldbalanceOrg"
+            ],
+            "missing_input_columns": []
+          },
+          "serving_parity": {
+            "passed": true,
+            "max_abs_delta": 0.0,
+            "samples": [
+              {
+                "row": 0,
+                "batch": 0.0,
+                "single": 0.0,
+                "delta": 0.0
+              },
+              {
+                "row": 63716,
+                "batch": 0.0,
+                "single": 0.0,
+                "delta": 0.0
+              },
+              {
+                "row": 127432,
+                "batch": 0.0,
+                "single": 0.0,
+                "delta": 0.0
+              },
+              {
+                "row": 191148,
+                "batch": 0.0,
+                "single": 0.0,
+                "delta": 0.0
+              },
+              {
+                "row": 254864,
+                "batch": 0.0,
+                "single": 0.0,
+                "delta": 0.0
+              },
+              {
+                "row": 318581,
+                "batch": 0.0,
+                "single": 0.0,
+                "delta": 0.0
+              },
+              {
+                "row": 382297,
+                "batch": 0.0,
+                "single": 0.0,
+                "delta": 0.0
+              },
+              {
+                "row": 446013,
+                "batch": 0.0,
+                "single": 0.0,
+                "delta": 0.0
+              }
+            ],
+            "method": "FraudPredictor.score(precomputed=True, explain=False) vs batch predict_calibrated"
+          },
+          "warnings": [
+            "PaySim replay metrics are near-perfect; post-hoc audit reports note leakage-prone synthetic mechanics. Treat as pipeline validation, not real-world fraud efficacy.",
+            "Legacy PaySim artifacts include balance-derived inputs: oldbalanceDest, oldbalanceOrg. docs/evaluation prose says balance columns are dropped; this is a documentation/feature-policy conflict and a residual model risk.",
+            "Embedded artifact test_metrics do not match the post-hoc re-evaluated report: f1, precision. The artifact's threshold field and scoring still reproduce the report metrics."
+          ],
+          "status": "VALIDATED"
+        }
+      }
+    }
+  },
+  "composite_models": [
+    {
+      "dataset": "ibm_aml",
+      "model": "stacked_ensemble",
+      "artifact": "models/ibm_aml/stacked_ensemble.joblib",
+      "artifact_sha256": "886f85126816dcfb1db215c67dc42b8f9eb954766c92dafb867a2024b297980a",
+      "status": "NOT_RECOMPUTED",
+      "reason": "requires graph/OOF pipeline; metrics are traceable to reports only"
+    }
+  ],
+  "summary": {
+    "datasets_evaluated": 4,
+    "tabular_models_validated": 13,
+    "tabular_models_failed": 0,
+    "composite_models_not_recomputed": 1,
+    "max_parity_delta": 5e-07,
+    "leakage_findings": 0,
+    "leak_prone_feature_models": {
+      "paysim/lightgbm": [
+        "oldbalanceDest",
+        "oldbalanceOrg"
+      ],
+      "paysim/logistic_regression": [
+        "oldbalanceDest",
+        "oldbalanceOrg"
+      ],
+      "paysim/xgboost": [
+        "oldbalanceDest",
+        "oldbalanceOrg"
+      ]
+    },
+    "stale_embedded_metadata_models": [
+      "paysim/lightgbm",
+      "paysim/logistic_regression",
+      "paysim/xgboost"
+    ],
+    "real_world_or_bank_data_validated": false,
+    "note": "Recomputation on public/simulated replay data only. This validates artifact reproducibility, calibration, leakage hygiene and serving parity; it is not an independent real-bank or production validation."
+  },
+  "duration_seconds": 81.92
+}

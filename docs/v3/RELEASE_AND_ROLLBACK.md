@@ -18,21 +18,32 @@ Every v3 capability is off by default on the `core` profile.
 
 | Flag | Default | Enables | Absent-runtime behaviour |
 | :--- | :--- | :--- | :--- |
+| `UNIFIED_INGESTION_ENABLED` | `false` | Service ingestion endpoints + simulator writes | 503 with reason; no records |
 | `EVENT_OUTBOX_ENABLED` | `false` | Outbox rows on domain writes | Nothing; tables idle |
 | `EVENT_OUTBOX_CONSUMER_ENABLED` | `false` | reserved; no code path reads it yet (superseded by `EVENT_OUTBOX_WORKER_ENABLED`) | No effect |
 | `EVENT_OUTBOX_WORKER_ENABLED` | `false` | Celery beat entry `aegis.consume_event_outbox` | Backlog grows visibly; no task is scheduled |
+| `EVENT_OUTBOX_TRANSACTION_ENABLED` | `false` | Per-transaction `transaction.ingested` producer | Batch ingestion events only |
+| `XRPL_CONTINUOUS_EVENTS_ENABLED` | `false` | Per-transaction XRPL events (`source=xrpl`) | XRPL cursor/scoring flow unchanged |
 | `EVENT_OUTBOX_ALERT_ENABLED` | `false` | `alert.*` producers | Alert state changes write no event |
 | `EVENT_OUTBOX_CASE_ENABLED` | `false` | `case.*` producers | Case changes write no event |
 | `EVENT_OUTBOX_INVESTIGATION_ENABLED` | `false` | `investigation.*` producers | Job transitions write no event |
-| `KAFKA_ENABLED` | `false` | Kafka transport | Outbox remains the transport |
-| `REDIS_FEATURES_ENABLED` | `false` | Online feature reads | Batch features |
-| `TIMESCALE_READS_ENABLED` | `false` | Time-series endpoints | OLTP queries, or 503 |
-| `NEO4J_PROJECTION_ENABLED` | `false` | Durable graph | In-process graph |
-| `CLICKHOUSE_ANALYTICS_ENABLED` | `false` | Analytical endpoints | 503 with reason |
+| `KAFKA_ENABLED` | `false` | Optional Kafka sink (`aiokafka` lazy) | Outbox remains authoritative transport |
+| `REDIS_FEATURES_ENABLED` / `REDIS_FEATURES_READS_ENABLED` | `false` | Online feature projection / reads | Batch features; health `DISABLED` |
+| `TIMESCALE_ENABLED` / `TIMESCALE_READS_ENABLED` | `false` | Shadow time-series store / reads | OLTP remains source of truth |
+| `NEO4J_PROJECTION_ENABLED` / `NEO4J_GRAPH_READS_ENABLED` | `false` | Durable graph projection / reads | In-process graph fallback |
+| `CLICKHOUSE_ENABLED` / `CLICKHOUSE_READS_ENABLED` | `false` | Analytics projection / reads | `503` with reason or disabled state |
+| `MULE_MONITORING_ENABLED` | `false` | Stateful monitoring + evidence projection | Monitoring block `DISABLED`, routes fail closed |
+| `SIMULATOR_ENABLED` | `false` | Durable streaming simulator controls/ticks | Simulator APIs fail closed/disabled |
+| `CONTINUOUS_ML_ENABLED` (+ `_ALERT`/`_DEEP`) | `false` | Event-driven ML decisions/alerts/deep jobs | No continuous scoring |
+| `LIVE_MONITORING_ENABLED` | `false` | Live snapshot/timeline/SSE | Explicit `DISABLED` snapshot; timeline/stream 503 |
 
-Profiles: `core` (default), `stream-lite`, `stream`, `analytics`, `graph`.
-Starting a profile without its services is a configuration error and must fail
-at startup with a named missing dependency, not at request time.
+Compose profiles: default (lightweight 16 GB laptop profile:
+Postgres + Redis + ML + migrate + API/worker/beat + web + Prometheus),
+`analytics` (optional Neo4j + ClickHouse) and `streaming` (optional Redpanda/Kafka),
+`observability` (Prometheus). Optional services are never started by default.
+Starting a flag without its service degrades explicitly (`DISABLED`/`UNAVAILABLE`
+/503 with a reason), never silently fabricates data. TimescaleDB stays a shadow
+store with no automatic authoritative cutover.
 
 ## 3. Migrations
 
@@ -97,12 +108,45 @@ at startup with a named missing dependency, not at request time.
 2. Delete the namespace with a bounded scan (never `KEYS *`).
 
 ### Neo4j (Phase 4)
-1. `NEO4J_PROJECTION_ENABLED=false`; in-process graph resumes.
-2. Neo4j is a projection; it can be rebuilt from the outbox.
+1. `NEO4J_GRAPH_READS_ENABLED=false` then `NEO4J_PROJECTION_ENABLED=false`;
+   in-process graph detector resumes as the default read path and health reports
+   `neo4j_graph.status=DISABLED`.
+2. Neo4j is a derived projection; `scripts/neo4j_graph.py clear --org-id ... --yes`
+   removes only one tenant's nodes, and `rebuild`/`backfill` can recreate it from
+   SQL outbox/transactions without touching other tenants. No SQL migration is
+   involved.
 
 ### ClickHouse (Phase 5)
-1. `CLICKHOUSE_ANALYTICS_ENABLED=false`; analytics endpoints return 503.
-2. Tables may stay; replay rebuilds them.
+1. `CLICKHOUSE_READS_ENABLED=false`; analytics endpoints return 503 with reason.
+2. `CLICKHOUSE_ENABLED=false` stops outbox projection; `aegis_events`/
+   `aegis_scores` are derived and can be rebuilt with
+   `scripts/clickhouse_analytics.py --backfill --org-id ...`. No SQL migration.
+
+### Mule monitoring (Phase 6)
+1. `MULE_MONITORING_POLICY_ENABLED=false` then `MULE_MONITORING_ENABLED=false`;
+   existing monitoring rows/evidence remain for review, no automatic action.
+2. Migration `0011_mule_monitoring` is additive/reversible (drop
+   `mule_evidence` and `mule_entity_states` only after backup and with no
+   dependency on stored analyst-review state).
+
+### Live monitoring UI (Phase 7)
+1. `LIVE_MONITORING_ENABLED=false` returns an explicit `DISABLED` snapshot and
+   503 for timeline/SSE; the UI shows the disabled state, never synthetic live
+   data. No schema dependency beyond outbox/monitoring tables.
+
+### Service auth / unified ingestion / simulator / continuous ML (Phase 8 + streaming)
+1. Disable in reverse dependency order: `SIMULATOR_ENABLED=false`,
+   `CONTINUOUS_ML_ENABLED=false`, `UNIFIED_INGESTION_ENABLED=false`; service
+   write endpoints return 503 and simulator ticks stop. Existing service-client
+   rows can remain inactive (revoke via admin route); rotating `SECRET_KEY`
+   invalidates all client digests.
+2. Migrations `0012_service_clients`, `0013_simulator_runs` and
+   `0014_continuous_ml` are additive/reversible; downgrade only after backup and
+   with the corresponding flags off. Continuous ML decisions/alert links remain
+   historical records; no funds/accounts were moved or frozen.
+3. Optional `KAFKA_ENABLED`/`NEO4J_*`/`CLICKHOUSE_*`/`REDIS_FEATURES_*` can be
+   turned off independently; outbox/retry continues and health/reconciliation
+   report explicit disabled/unavailable states.
 
 ### Broken release
 1. Deploy the previous tag; flags default off, so no schema knowledge is needed.

@@ -1,0 +1,307 @@
+{
+  "generated_at": "2026-12-18T13:35:24.656860+00:00",
+  "api_base_url": "http://127.0.0.1:8000",
+  "steps": [],
+  "outbox_rounds": [
+    {
+      "round": 1,
+      "claimed": 5,
+      "published": 5,
+      "duplicates": 0,
+      "dead_lettered": 0,
+      "failed": 0,
+      "retries_scheduled": 0,
+      "processing_ms_total": 3297.0,
+      "processing_ms_max": 2968.0,
+      "stopped_early": false,
+      "errors": []
+    },
+    {
+      "round": 2,
+      "claimed": 3,
+      "published": 3,
+      "duplicates": 0,
+      "dead_lettered": 0,
+      "failed": 0,
+      "retries_scheduled": 0,
+      "processing_ms_total": 62.0,
+      "processing_ms_max": 31.0,
+      "stopped_early": false,
+      "errors": []
+    },
+    {
+      "round": 3,
+      "claimed": 0,
+      "published": 0,
+      "duplicates": 0,
+      "dead_lettered": 0,
+      "failed": 0,
+      "retries_scheduled": 0,
+      "processing_ms_total": 0.0,
+      "processing_ms_max": 0.0,
+      "stopped_early": false,
+      "errors": []
+    },
+    {
+      "round": 1,
+      "claimed": 1,
+      "published": 1,
+      "duplicates": 0,
+      "dead_lettered": 0,
+      "failed": 0,
+      "retries_scheduled": 0,
+      "processing_ms_total": 46.0,
+      "processing_ms_max": 46.0,
+      "stopped_early": false,
+      "errors": []
+    },
+    {
+      "round": 2,
+      "claimed": 0,
+      "published": 0,
+      "duplicates": 0,
+      "dead_lettered": 0,
+      "failed": 0,
+      "retries_scheduled": 0,
+      "processing_ms_total": 0.0,
+      "processing_ms_max": 0.0,
+      "stopped_early": false,
+      "errors": []
+    }
+  ],
+  "checks": {
+    "health_ready": {
+      "status_code": 200,
+      "body": {
+        "status": "READY",
+        "database": {
+          "status": "CONNECTED",
+          "dialect": "postgresql",
+          "server_version": "16.14",
+          "url": "postgresql+asyncpg://***@127.0.0.1:55432/aegis_e2e",
+          "latency_ms": 31.0,
+          "persistent": true,
+          "pool": {
+            "size": 10,
+            "checked_in": 1,
+            "checked_out": 0,
+            "overflow": -9
+          }
+        },
+        "broker": {
+          "status": "OPTIONAL",
+          "note": "Local worker fallback enabled when Redis absent"
+        },
+        "model_registry": {
+          "status": "DEGRADED",
+          "models_total": 7,
+          "degraded_models": [
+            "champion_supervised_v2",
+            "behavioral_isolation_forest",
+            "temporal_transformer",
+            "gnn_hybrid_sage_gat"
+          ],
+          "unavailable_models": [
+            "temporal_transformer"
+          ],
+          "verified_artifacts": []
+        }
+      }
+    },
+    "admin_login_status": 200,
+    "service_client_create_status": 201,
+    "service_client_list_hides_secret": true,
+    "ingest_http": {
+      "status_code": 200,
+      "body": {
+        "org_id": "449267b8-84db-4022-b20f-fdbb1ccb2bdd",
+        "source": "live-verify",
+        "producer": "service:live-verify-8cabe4f4",
+        "total": 1,
+        "accepted": 1,
+        "duplicates": 0,
+        "dead_lettered": 0,
+        "outcome": "SUCCESS",
+        "accepted_event_ids": [
+          "40675f28-0405-577e-8f6a-e782b91468af"
+        ],
+        "dead_letters": []
+      }
+    },
+    "duplicate_ingest": {
+      "org_id": "449267b8-84db-4022-b20f-fdbb1ccb2bdd",
+      "source": "live-verify",
+      "producer": "service:live-verify-8cabe4f4",
+      "total": 1,
+      "accepted": 0,
+      "duplicates": 1,
+      "dead_lettered": 0,
+      "outcome": "SUCCESS",
+      "accepted_event_ids": [],
+      "dead_letters": []
+    },
+    "wrong_service_secret_status": 401,
+    "database_after_ingest": {
+      "transactions": 1,
+      "accounts": [
+        "ACC_LIVE_8cabe4f4",
+        "ACC_RCPT_8cabe4f4"
+      ],
+      "outbox_status": "PENDING",
+      "sender_transactions": 1
+    },
+    "redis_online": {
+      "status": "FRESH",
+      "usable_for_scoring": true,
+      "tx_count_total": 1,
+      "feature_completeness": 0.9852,
+      "schema_version": "2"
+    },
+    "redis_offline_parity": {
+      "status": "MATCH",
+      "fields_compared": 139,
+      "mismatch_count": 0,
+      "mismatches": []
+    },
+    "neo4j": {
+      "status": "OPERATIONAL",
+      "transactions": 1,
+      "edges": [
+        {
+          "source": "ACC_LIVE_8cabe4f4",
+          "target": "ACC_RCPT_8cabe4f4",
+          "amount": 185000.0,
+          "transaction_id": "TX-LIVE-8cabe4f4"
+        }
+      ]
+    },
+    "continuous_ml": {
+      "decisions": 1,
+      "status": "SCORED",
+      "score": 1.0,
+      "flagged": true,
+      "risk_band": "CRITICAL",
+      "alert_id": "14e042fa-b7d4-51a1-927b-7803fb53974c",
+      "deep_job_id": "ml-f2560aab7d6553588cc6132b",
+      "ml_scored_events": 1,
+      "alerts": 1,
+      "monitoring_states": [
+        "NORMAL",
+        "NORMAL"
+      ],
+      "monitoring_evidence": 4
+    },
+    "deep_investigation_job": {
+      "job_id": "ml-f2560aab7d6553588cc6132b",
+      "outcome": "COMPLETED",
+      "worker_id": "live-verify-8cabe4f4"
+    },
+    "investigation_persisted": {
+      "count": 1,
+      "composite_score": 9.7,
+      "risk_level": "LOW",
+      "account_risk_level": "LOW",
+      "account_composite": 9.7
+    },
+    "idempotency_after_replay": {
+      "transactions": 1,
+      "processed_ledger": 9,
+      "redis_tx_count": 1,
+      "neo4j_transactions": 1
+    },
+    "live_snapshot_http": {
+      "status_code": 200,
+      "enabled": true,
+      "status": "OPERATIONAL",
+      "events": 10,
+      "evidence": 4,
+      "empty": false,
+      "consumer_lag_seconds": 0.49,
+      "has_tx_summary": true
+    },
+    "live_timeline_http": {
+      "status_code": 200,
+      "events": 1,
+      "evidence": 2,
+      "empty": false,
+      "has_tx": true
+    },
+    "live_sse": {
+      "events": [
+        "snapshot"
+      ],
+      "end": true
+    },
+    "account_risk_history_http": {
+      "status_code": 200,
+      "timeline": 1,
+      "alerts": 1,
+      "transactions": 1,
+      "monitoring_status": "OPERATIONAL",
+      "monitoring_evidence": 2,
+      "continuous_ml_status": "OPERATIONAL",
+      "insufficient_data": false
+    },
+    "tenant_isolation": {
+      "other_snapshot_status": 200,
+      "other_snapshot_events": 1,
+      "other_snapshot_org_id": "a933169c-d82f-430a-840b-e948ba9379e6",
+      "other_snapshot_has_tenant_a_tx": false,
+      "other_snapshot_has_tenant_a_account": false,
+      "other_risk_history_status": 404,
+      "cross_tenant_ingest": {
+        "org_id": "449267b8-84db-4022-b20f-fdbb1ccb2bdd",
+        "source": "live-verify",
+        "producer": "service:live-verify-8cabe4f4",
+        "total": 1,
+        "accepted": 0,
+        "duplicates": 0,
+        "dead_lettered": 1,
+        "outcome": "FAILED",
+        "accepted_event_ids": [],
+        "dead_letters": [
+          {
+            "event_id": "0f6b0b59-d382-5189-889e-2183096c35ee",
+            "event_type": "transaction.ingested",
+            "error": "ValueError: cross-tenant org_id mismatch"
+          }
+        ]
+      }
+    }
+  },
+  "org_id": "449267b8-84db-4022-b20f-fdbb1ccb2bdd",
+  "account_id": "ACC_LIVE_8cabe4f4",
+  "transaction_id": "TX-LIVE-8cabe4f4",
+  "service_client_id": "bd17b799-ba40-4643-8c62-dcbbdcc51962",
+  "drain1": {
+    "published": 8,
+    "duplicates": 0,
+    "failed": 0,
+    "dead_lettered": 0
+  },
+  "drain2": {
+    "published": 1,
+    "duplicates": 0,
+    "failed": 0,
+    "dead_lettered": 0
+  },
+  "reconciliation": {
+    "status": "OK",
+    "stores": {
+      "clickhouse": {
+        "status": "SKIPPED",
+        "reason": null
+      },
+      "neo4j": {
+        "status": "OK",
+        "reason": null
+      },
+      "feature_store": {
+        "status": "OK",
+        "reason": null
+      }
+    },
+    "mismatches": []
+  },
+  "status": "PASS"
+}

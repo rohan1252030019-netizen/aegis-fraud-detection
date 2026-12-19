@@ -19,6 +19,7 @@ from app.events.policy import (
     BatchEventContext,
     deterministic_event_id,
 )
+from app.events.lifecycle import emit_monitoring_state_changed
 from app.events.producers import (
     emit_ingestion_batch,
     emit_ingestion_completed,
@@ -37,6 +38,7 @@ __all__ = [
     "ConsumeResult",
     "EventEnvelope",
     "UnknownEventError",
+    "emit_monitoring_state_changed",
     "consume_outbox",
     "deterministic_event_id",
     "emit_event",

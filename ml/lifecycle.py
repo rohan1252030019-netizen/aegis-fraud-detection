@@ -82,6 +82,9 @@ async def sync_registry_records(
                 rec.approval_notes = f"Auto-deactivated: artifact verification={ver_status}."
                 await db.flush()
 
+        # Server-defaulted/onupdate columns are expired after flush; reload them
+        # in the async context before serialising (avoids MissingGreenlet on lazy load).
+        await db.refresh(rec)
         rows_out.append(lifecycle_to_dict(rec))
     return rows_out
 

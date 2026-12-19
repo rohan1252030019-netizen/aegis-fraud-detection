@@ -1,0 +1,106 @@
+{
+  "generated_at": "2026-12-18T15:07:07.675566+00:00",
+  "status": "PASS",
+  "network": "testnet",
+  "read_only": true,
+  "rpc_url": "https://s.altnet.rippletest.net:51234/",
+  "ws_url": "wss://s.altnet.rippletest.net:51233",
+  "checks": {
+    "rpc_server_info": {
+      "build_version": "3.5.0",
+      "network_id": 1,
+      "validated_ledger_seq": 593693,
+      "complete_ledgers": "16199-593693",
+      "server_state": "full"
+    },
+    "discovered_payment": {
+      "ledger_index": 593693,
+      "hash": "5C8586053BDB5B72398BD0EBE70BA16A27CFA2ED7F8F21B439A2BFD64385F9BA",
+      "account": "rwNxJGnLuG2mTGmn4dxBu4gtvXVqJDeXhH",
+      "destination": "r9tc9aqnrb5dLxiy9EsBzLAgMmTCGty7iB",
+      "amount_drops": "1201200",
+      "close_time_iso": "2026-12-18T15:07:10Z"
+    },
+    "poll_accounts": {
+      "accounts": [
+        "rwNxJGnLuG2mTGmn4dxBu4gtvXVqJDeXhH",
+        "r9tc9aqnrb5dLxiy9EsBzLAgMmTCGty7iB"
+      ],
+      "poll1_raw_fetched": 2,
+      "poll1_payments_mapped": 1,
+      "poll1_skipped_non_xrp": 0,
+      "poll1_skipped_other": 0,
+      "poll1_rate_limit_hits": 0,
+      "poll1_contains_discovered_payment": true,
+      "poll1_cursors": {
+        "rwNxJGnLuG2mTGmn4dxBu4gtvXVqJDeXhH": [
+          593694,
+          null
+        ],
+        "r9tc9aqnrb5dLxiy9EsBzLAgMmTCGty7iB": [
+          593694,
+          null
+        ]
+      },
+      "poll2_payments_mapped": 1,
+      "poll2_new_hashes": 1,
+      "poll2_overlapping_hashes": 0,
+      "poll2_resumed_from_advanced_cursor": true
+    },
+    "unified_ingestion": {
+      "rows_offered": 1,
+      "first_ingest_inserted": 1,
+      "first_ingest_events_emitted": 1,
+      "transactions_in_db": 1,
+      "outbox_rows": 1,
+      "outbox_event_sources": [
+        "xrpl"
+      ],
+      "duplicate_reingest_inserted": 0,
+      "duplicate_reingest_events_emitted": 0,
+      "outbox_rows_after_duplicate": 1,
+      "cursor_rows_persisted": 2,
+      "cursor_load_matches": true
+    },
+    "websocket": {
+      "ledger_stream": {
+        "messages_received": 1,
+        "ledger_index": 593698
+      },
+      "account_subscribe": {
+        "account": "rwNxJGnLuG2mTGmn4dxBu4gtvXVqJDeXhH",
+        "response_type": "response",
+        "status": "success",
+        "subscribed_accounts": 0
+      },
+      "adapter_stream": {
+        "watched_account": "rwNxJGnLuG2mTGmn4dxBu4gtvXVqJDeXhH",
+        "payment_received_within_window": true,
+        "payment": {
+          "transaction_id": "82E4996CC054D56B94B13F8B8F2867470FF27489398E632C8FA0CBB137ACCAFE",
+          "amount": 1.2012,
+          "currency": "XRP",
+          "timestamp": "2026-12-18T15:07:31Z"
+        },
+        "reconnect_events": []
+      },
+      "reconnect_drill": {
+        "attempts": 2,
+        "subscribes": 2,
+        "errors": 0,
+        "handshake_ok": true,
+        "reconnect_callbacks": [
+          "ConnectionError:0"
+        ]
+      }
+    }
+  },
+  "errors": [],
+  "verdict_checks": {
+    "rpc": true,
+    "poll_and_cursor_dedupe": true,
+    "unified_ingestion_dedupe": true,
+    "websocket_stream_subscribe_reconnect": true
+  },
+  "duration_seconds": 39.04
+}

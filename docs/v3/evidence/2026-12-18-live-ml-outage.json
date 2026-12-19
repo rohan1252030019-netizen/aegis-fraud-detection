@@ -1,0 +1,135 @@
+{
+  "generated_at": "2026-12-18T13:42:28.259669+00:00",
+  "checks": {
+    "ml_stopped": {
+      "pids": [],
+      "health_probe": "ConnectTimeout"
+    },
+    "ml_outage": {
+      "ingest": {
+        "org_id": "449267b8-84db-4022-b20f-fdbb1ccb2bdd",
+        "source": "ml-outage-drill",
+        "producer": "service:ml-outage-cf481a82",
+        "total": 1,
+        "accepted": 1,
+        "duplicates": 0,
+        "dead_lettered": 0,
+        "outcome": "SUCCESS",
+        "accepted_event_ids": [
+          "310051f1-76fd-5cc2-95d9-1efba5f88b80"
+        ],
+        "dead_letters": []
+      },
+      "outbox_rounds": [
+        {
+          "claimed": 4,
+          "published": 4,
+          "duplicates": 0,
+          "dead_lettered": 0,
+          "failed": 0,
+          "retries_scheduled": 0,
+          "processing_ms_total": 11875.0,
+          "processing_ms_max": 6640.0,
+          "stopped_early": false,
+          "errors": []
+        },
+        {
+          "claimed": 2,
+          "published": 2,
+          "duplicates": 0,
+          "dead_lettered": 0,
+          "failed": 0,
+          "retries_scheduled": 0,
+          "processing_ms_total": 63.0,
+          "processing_ms_max": 32.0,
+          "stopped_early": false,
+          "errors": []
+        },
+        {
+          "claimed": 0,
+          "published": 0,
+          "duplicates": 0,
+          "dead_lettered": 0,
+          "failed": 0,
+          "retries_scheduled": 0,
+          "processing_ms_total": 0.0,
+          "processing_ms_max": 0.0,
+          "stopped_early": false,
+          "errors": []
+        }
+      ],
+      "decision_status": "UNAVAILABLE",
+      "decision_error": "MLServiceUnavailableError: ML service unreachable at http://127.0.0.1:8080",
+      "decision_score": null,
+      "decision_flagged": false,
+      "decision_alert_id": null,
+      "outbox_status": "PUBLISHED",
+      "outbox_attempts": 1,
+      "dead_letter_rows_for_org": 0
+    },
+    "ml_restarted_pid": 23368,
+    "ml_recovery": {
+      "ingest": {
+        "org_id": "449267b8-84db-4022-b20f-fdbb1ccb2bdd",
+        "source": "ml-outage-drill",
+        "producer": "service:ml-outage-cf481a82",
+        "total": 1,
+        "accepted": 1,
+        "duplicates": 0,
+        "dead_lettered": 0,
+        "outcome": "SUCCESS",
+        "accepted_event_ids": [
+          "8e867e63-8fdf-56b3-9d7d-6476dc94dabd"
+        ],
+        "dead_letters": []
+      },
+      "outbox_rounds": [
+        {
+          "claimed": 2,
+          "published": 2,
+          "duplicates": 0,
+          "dead_lettered": 0,
+          "failed": 0,
+          "retries_scheduled": 0,
+          "processing_ms_total": 953.0,
+          "processing_ms_max": 922.0,
+          "stopped_early": false,
+          "errors": []
+        },
+        {
+          "claimed": 3,
+          "published": 3,
+          "duplicates": 0,
+          "dead_lettered": 0,
+          "failed": 0,
+          "retries_scheduled": 0,
+          "processing_ms_total": 203.0,
+          "processing_ms_max": 93.0,
+          "stopped_early": false,
+          "errors": []
+        },
+        {
+          "claimed": 0,
+          "published": 0,
+          "duplicates": 0,
+          "dead_lettered": 0,
+          "failed": 0,
+          "retries_scheduled": 0,
+          "processing_ms_total": 0.0,
+          "processing_ms_max": 0.0,
+          "stopped_early": false,
+          "errors": []
+        }
+      ],
+      "decision_status": "SCORED",
+      "decision_error": null,
+      "decision_score": 1.0,
+      "decision_flagged": true,
+      "decision_alert_id": "2e47a09a-440c-5c1f-a9f7-1283d78632e4",
+      "outbox_status": "PUBLISHED",
+      "outbox_attempts": 1,
+      "dead_letter_rows_for_org": 0
+    }
+  },
+  "status": "PASS"
+}

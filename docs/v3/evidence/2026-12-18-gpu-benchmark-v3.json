@@ -1,0 +1,327 @@
+{
+  "generated_at": "2026-12-18T15:21:03.415243+00:00",
+  "status": "PASS",
+  "command": "python scripts/benchmark_gpu_v3.py",
+  "host": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+    "cpu_count_logical": 12,
+    "ram_total_gb": 15.71,
+    "ram_available_gb": 1.76,
+    "gpu": {
+      "name": "NVIDIA GeForce RTX 4050 Laptop GPU",
+      "compute_capability": "8.9",
+      "vram_total_mb": 6140.5,
+      "vram_free_mb": 5080.0,
+      "multi_processor_count": 20
+    }
+  },
+  "runtime": {
+    "python": "3.12.14",
+    "torch": "2.14.1+cu126",
+    "torch_cuda_version": "12.6",
+    "cuda_available": true,
+    "xgboost": "3.4.1"
+  },
+  "workloads": {
+    "xgboost_baf_tabular": {
+      "artifact": "models/baf/xgboost.joblib",
+      "rows": 20000,
+      "features": 40,
+      "device_status": {
+        "cpu": {
+          "available": true,
+          "stats": {
+            "runs": 7,
+            "samples_ms": [
+              84.758,
+              95.065,
+              83.605,
+              86.499,
+              84.149,
+              90.268,
+              90.441
+            ],
+            "median_ms": 86.499,
+            "p95_ms": 95.065,
+            "min_ms": 83.605,
+            "max_ms": 95.065,
+            "items_per_run": 20000,
+            "throughput_items_per_sec": 231217.88,
+            "first_timed_run_ms": 84.758
+          }
+        },
+        "cuda": {
+          "available": true,
+          "dmatrix_on_device": false,
+          "device_flag_set": true,
+          "stats": {
+            "runs": 7,
+            "samples_ms": [
+              33.17,
+              31.85,
+              37.868,
+              43.466,
+              37.947,
+              36.92,
+              35.097
+            ],
+            "median_ms": 36.92,
+            "p95_ms": 43.466,
+            "min_ms": 31.85,
+            "max_ms": 43.466,
+            "items_per_run": 20000,
+            "throughput_items_per_sec": 541713.28,
+            "first_timed_run_ms": 33.17
+          }
+        }
+      },
+      "parity": {
+        "max_abs_delta": 1.1920928955078125e-07,
+        "mean_abs_delta": 3.243889659643173e-09
+      },
+      "speedup_cuda_vs_cpu": 2.343
+    },
+    "gnn_sage_gat": {
+      "model": "HybridGraphSAGEGATNet (gnn_sage_gat.pt)",
+      "items_per_run": 256,
+      "device_status": {
+        "cpu": {
+          "available": true,
+          "cold_first_forward_ms": 52.81,
+          "stats": {
+            "runs": 30,
+            "samples_ms": [
+              4.202,
+              3.997,
+              3.969,
+              4.992,
+              3.889,
+              4.133,
+              4.049,
+              5.032,
+              4.148,
+              4.028,
+              4.143,
+              4.288,
+              3.907,
+              4.223,
+              4.376,
+              4.168,
+              4.328,
+              4.547,
+              3.994,
+              4.074,
+              4.007,
+              4.548,
+              4.18,
+              3.908,
+              4.023,
+              5.466,
+              4.907,
+              3.907,
+              4.165,
+              3.941
+            ],
+            "median_ms": 4.145,
+            "p95_ms": 5.032,
+            "min_ms": 3.889,
+            "max_ms": 5.466,
+            "items_per_run": 256,
+            "throughput_items_per_sec": 61754.45,
+            "first_timed_run_ms": 4.202
+          },
+          "rss_mb_before": 847.0,
+          "rss_mb_after": 850.21
+        },
+        "cuda": {
+          "available": true,
+          "cold_first_forward_ms": 893.848,
+          "stats": {
+            "runs": 30,
+            "samples_ms": [
+              5.7,
+              5.958,
+              3.133,
+              2.941,
+              5.599,
+              5.032,
+              3.153,
+              3.894,
+              3.049,
+              2.922,
+              4.043,
+              3.665,
+              3.779,
+              4.36,
+              3.358,
+              2.859,
+              3.295,
+              5.019,
+              2.878,
+              2.908,
+              4.023,
+              2.941,
+              2.868,
+              2.888,
+              3.659,
+              3.277,
+              3.623,
+              3.252,
+              3.566,
+              3.658
+            ],
+            "median_ms": 3.462,
+            "p95_ms": 5.7,
+            "min_ms": 2.859,
+            "max_ms": 5.958,
+            "items_per_run": 256,
+            "throughput_items_per_sec": 73953.17,
+            "first_timed_run_ms": 5.7
+          },
+          "rss_mb_before": 850.23,
+          "rss_mb_after": 1236.15,
+          "vram_allocated_mb": 8.5,
+          "vram_reserved_mb": 22.0,
+          "vram_peak_allocated_mb": 9.25,
+          "vram_peak_reserved_mb": 22.0
+        }
+      },
+      "parity": {
+        "max_abs_delta": 5.066394805908203e-06,
+        "mean_abs_delta": 6.117625162005424e-07
+      },
+      "speedup_cuda_vs_cpu": 1.197,
+      "artifact": "ml/models/gnn_sage_gat.pt",
+      "input": "seeded synthetic graph: 256 nodes x 52 features, normalized dense adjacency"
+    },
+    "temporal_transformer": {
+      "model": "TransformerSequenceModel (temporal_transformer.pt)",
+      "items_per_run": 64,
+      "device_status": {
+        "cpu": {
+          "available": true,
+          "cold_first_forward_ms": 34.292,
+          "stats": {
+            "runs": 30,
+            "samples_ms": [
+              11.23,
+              10.597,
+              11.435,
+              10.629,
+              12.944,
+              10.758,
+              11.609,
+              12.592,
+              10.133,
+              14.338,
+              22.698,
+              16.227,
+              17.03,
+              9.517,
+              10.574,
+              11.032,
+              11.288,
+              10.72,
+              11.914,
+              11.67,
+              10.995,
+              10.945,
+              10.131,
+              14.152,
+              10.929,
+              11.701,
+              10.339,
+              11.48,
+              10.731,
+              11.235
+            ],
+            "median_ms": 11.232,
+            "p95_ms": 17.03,
+            "min_ms": 9.517,
+            "max_ms": 22.698,
+            "items_per_run": 64,
+            "throughput_items_per_sec": 5697.95,
+            "first_timed_run_ms": 11.23
+          },
+          "rss_mb_before": 1236.57,
+          "rss_mb_after": 1243.67
+        },
+        "cuda": {
+          "available": true,
+          "cold_first_forward_ms": 116.417,
+          "stats": {
+            "runs": 30,
+            "samples_ms": [
+              2.687,
+              3.044,
+              2.347,
+              2.664,
+              2.368,
+              3.141,
+              3.072,
+              2.817,
+              2.445,
+              3.168,
+              3.035,
+              2.742,
+              2.609,
+              3.273,
+              2.938,
+              2.601,
+              2.653,
+              2.471,
+              2.983,
+              2.977,
+              2.825,
+              2.938,
+              3.182,
+              2.975,
+              2.997,
+              3.209,
+              3.172,
+              3.229,
+              3.02,
+              3.043
+            ],
+            "median_ms": 2.976,
+            "p95_ms": 3.229,
+            "min_ms": 2.347,
+            "max_ms": 3.273,
+            "items_per_run": 64,
+            "throughput_items_per_sec": 21506.1,
+            "first_timed_run_ms": 2.687
+          },
+          "rss_mb_before": 1243.68,
+          "rss_mb_after": 1280.44,
+          "vram_allocated_mb": 8.56,
+          "vram_reserved_mb": 24.0,
+          "vram_peak_allocated_mb": 12.06,
+          "vram_peak_reserved_mb": 24.0
+        }
+      },
+      "parity": {
+        "max_abs_delta": 1.1920928955078125e-07,
+        "mean_abs_delta": 3.562308847904205e-08
+      },
+      "speedup_cuda_vs_cpu": 3.774,
+      "artifact": "ml/models/temporal_transformer.pt",
+      "input": "seeded synthetic batch: 64 sequences x 32 steps x 6 features"
+    }
+  },
+  "notes": [
+    "Inputs for tabular scoring are held-out BAF replay rows; GNN and transformer inputs are seeded synthetic tensors (no data leakage).",
+    "PyTorch cold latency is a single first forward after model load; warm stats exclude warmup runs.",
+    "XGBoost timing builds a fresh DMatrix per call (XGBoost caches predictions per DMatrix object); DMatrix construction is included. CUDA timing depends on XGBoost device/DMatrix handling and is reported with device flags.",
+    "Single-host laptop measurements; not production capacity and not a banking-scale guarantee."
+  ],
+  "verdict_checks": {
+    "xgboost_cpu_and_cuda": true,
+    "xgboost_parity": true,
+    "gnn_cpu_and_cuda": true,
+    "gnn_parity": true,
+    "transformer_cpu_and_cuda": true,
+    "transformer_parity": true
+  },
+  "duration_seconds": 6.67
+}

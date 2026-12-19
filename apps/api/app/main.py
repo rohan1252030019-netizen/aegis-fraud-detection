@@ -9,6 +9,7 @@ import os
 import time
 import uuid
 from contextlib import asynccontextmanager
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 # Keep numerical libraries from creating one worker per reported CPU core by
@@ -27,6 +28,7 @@ from fastapi import FastAPI, HTTPException, Request, Response  # noqa: E402
 from fastapi.exceptions import RequestValidationError  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from fastapi.responses import FileResponse, JSONResponse  # noqa: E402
+from sqlalchemy import func, select  # noqa: E402
 
 import app.models  # noqa: E402
 from app.api.v1 import api_router  # noqa: E402
@@ -34,10 +36,26 @@ from app.core.config import settings, validate_runtime_settings  # noqa: E402
 from app.core.ja3 import extract_trusted_ja3_hash  # noqa: E402
 from app.core.observability import (  # noqa: E402
     ACTIVE_LEASES_GAUGE,
+    CLICKHOUSE_AVAILABLE_GAUGE,
     DB_CONNECTED_GAUGE,
+    EVENT_CONSUMER_LAG_SECONDS_GAUGE,
+    EVENT_ERROR_RATE_GAUGE,
+    EVENT_INGEST_RATE_PER_MINUTE_GAUGE,
+    EVENT_OUTBOX_DEAD_LETTER_GAUGE,
+    EVENT_OUTBOX_FAILED_GAUGE,
+    EVENT_OUTBOX_PENDING_GAUGE,
+    FEATURE_STORE_AVAILABLE_GAUGE,
+    FEATURE_STORE_EVENT_LAG_SECONDS_GAUGE,
+    FEATURE_STORE_FRESHNESS_AGE_SECONDS_GAUGE,
+    FEATURE_STORE_FRESH_KEYS_GAUGE,
+    FEATURE_STORE_STALE_KEYS_GAUGE,
     HTTP_ERRORS_TOTAL,
     HTTP_REQUEST_LATENCY_SECONDS,
     HTTP_REQUESTS_TOTAL,
+    KAFKA_CONSUMER_LAG_GAUGE,
+    NEO4J_AVAILABLE_GAUGE,
+    NEO4J_PROJECTED_TRANSACTIONS_GAUGE,
+    NEO4J_PROJECTION_LAG_SECONDS_GAUGE,
     OUTBOX_PENDING_GAUGE,
     QUEUE_DEPTH_GAUGE,
     configure_structured_logging,
@@ -46,8 +64,14 @@ from app.core.observability import (  # noqa: E402
 )
 from app.core.security import decode_token  # noqa: E402
 from app.db.database import AsyncSessionLocal, check_database, init_db  # noqa: E402
+from app.events.outbox import outbox_stats  # noqa: E402
+from app.models.event import EventOutbox  # noqa: E402
 from app.services.audit_log import append_event  # noqa: E402
+from app.services.clickhouse_analytics import clickhouse_status  # noqa: E402
+from app.services.feature_store import feature_store_status  # noqa: E402
 from app.services.job_store import queue_diagnostics  # noqa: E402
+from app.services.kafka_consumer import kafka_consumer_status  # noqa: E402
+from app.services.neo4j_graph import graph_status  # noqa: E402
 from app.worker.celery_app import check_redis_broker  # noqa: E402
 from ml.registry import ModelRegistry  # noqa: E402
 
@@ -296,6 +320,92 @@ def create_app() -> FastAPI:
             OUTBOX_PENDING_GAUGE.set(float(q.get("outbox_pending", 0)))
         except Exception:  # noqa: BLE001
             DB_CONNECTED_GAUGE.set(0.0)
+
+        # Phase 9: event-plane and derived-store metrics computed from live
+        # reads on every scrape. Failure of any block leaves only safe zeros.
+        try:
+            async with AsyncSessionLocal() as db:
+                ev = await outbox_stats(db)
+                since = datetime.now(timezone.utc) - timedelta(seconds=60)
+                recent_ingest = int(
+                    (
+                        await db.execute(
+                            select(func.count())
+                            .select_from(EventOutbox)
+                            .where(EventOutbox.created_at >= since)
+                        )
+                    ).scalar_one()
+                    or 0
+                )
+                total_events = int(
+                    (
+                        await db.execute(
+                            select(func.count()).select_from(EventOutbox)
+                        )
+                    ).scalar_one()
+                    or 0
+                )
+            failed = int(ev.get("failed") or 0)
+            dead = int(ev.get("dead_letter") or 0)
+            EVENT_INGEST_RATE_PER_MINUTE_GAUGE.set(float(recent_ingest))
+            EVENT_OUTBOX_PENDING_GAUGE.set(float(ev.get("pending") or 0))
+            EVENT_OUTBOX_FAILED_GAUGE.set(float(failed))
+            EVENT_OUTBOX_DEAD_LETTER_GAUGE.set(float(dead))
+            EVENT_CONSUMER_LAG_SECONDS_GAUGE.set(
+                float(ev.get("oldest_pending_age_seconds") or 0.0)
+            )
+            EVENT_ERROR_RATE_GAUGE.set(
+                (float(failed + dead) / float(total_events)) if total_events else 0.0
+            )
+        except Exception:  # noqa: BLE001
+            EVENT_INGEST_RATE_PER_MINUTE_GAUGE.set(0.0)
+            EVENT_CONSUMER_LAG_SECONDS_GAUGE.set(0.0)
+            EVENT_ERROR_RATE_GAUGE.set(0.0)
+
+        try:
+            fs = await feature_store_status()
+            available = fs.get("status") in {"OPERATIONAL", "DEGRADED"}
+            FEATURE_STORE_AVAILABLE_GAUGE.set(1.0 if available else 0.0)
+            FEATURE_STORE_FRESH_KEYS_GAUGE.set(float(fs.get("fresh") or 0))
+            FEATURE_STORE_STALE_KEYS_GAUGE.set(float(fs.get("stale") or 0))
+            FEATURE_STORE_FRESHNESS_AGE_SECONDS_GAUGE.set(
+                float(fs.get("max_freshness_age_seconds") or 0.0)
+            )
+            FEATURE_STORE_EVENT_LAG_SECONDS_GAUGE.set(
+                float(fs.get("max_event_lag_seconds") or 0.0)
+            )
+        except Exception:  # noqa: BLE001
+            FEATURE_STORE_AVAILABLE_GAUGE.set(0.0)
+
+        try:
+            gs = await graph_status()
+            available = gs.get("status") in {"OPERATIONAL", "DEGRADED"}
+            NEO4J_AVAILABLE_GAUGE.set(1.0 if available else 0.0)
+            NEO4J_PROJECTION_LAG_SECONDS_GAUGE.set(
+                float(gs.get("projection_lag_seconds") or 0.0)
+            )
+            nodes = gs.get("nodes") if isinstance(gs.get("nodes"), dict) else {}
+            NEO4J_PROJECTED_TRANSACTIONS_GAUGE.set(
+                float(nodes.get("transactions") or 0)
+            )
+        except Exception:  # noqa: BLE001
+            NEO4J_AVAILABLE_GAUGE.set(0.0)
+
+        try:
+            chs = await clickhouse_status()
+            CLICKHOUSE_AVAILABLE_GAUGE.set(
+                1.0 if chs.get("status") == "OPERATIONAL" else 0.0
+            )
+        except Exception:  # noqa: BLE001
+            CLICKHOUSE_AVAILABLE_GAUGE.set(0.0)
+
+        try:
+            KAFKA_CONSUMER_LAG_GAUGE.set(
+                float(kafka_consumer_status().get("lag_messages") or 0)
+            )
+        except Exception:  # noqa: BLE001
+            KAFKA_CONSUMER_LAG_GAUGE.set(0.0)
+
         raw, ctype = render_prometheus_metrics()
         return Response(content=raw, media_type=ctype)
 

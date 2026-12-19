@@ -1,0 +1,13 @@
+﻿{
+    "query1":  "ok 1",
+    "services":  [
+                     "neo4j"
+                 ],
+    "query2":  "ok 1",
+    "profile":  "graph",
+    "started_healthy":  true,
+    "restarted_healthy":  true,
+    "remaining":  [
+
+                  ]
+}

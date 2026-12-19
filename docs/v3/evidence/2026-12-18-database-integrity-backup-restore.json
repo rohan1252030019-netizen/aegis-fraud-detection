@@ -1,0 +1,248 @@
+{
+  "generated_at": "2026-12-18T15:07:27.434676+00:00",
+  "status": "PASS",
+  "engine": "PostgreSQL 16 (pgvector/pgvector:pg16 disposable container)",
+  "synthetic_data_only": true,
+  "scope": "integrity constraints, FK/unique enforcement, tenant isolation, audit hash chain, pg_dump/pg_restore backup recovery",
+  "checks": {
+    "migration_to_head": {
+      "duration_seconds": 8.43,
+      "exit_code": 0,
+      "stdout_tail": [
+        "Database: postgresql+asyncpg://***@127.0.0.1:55433/aegis_verify",
+        "Tables before: 0",
+        "Running alembic upgrade head...",
+        "Tables after:  27 (['accounts', 'alembic_version', 'alerts', 'audit_checkpoints', 'audit_events', 'cases', 'continuous_ml_decisions', 'event_dead_letter', 'event_outbox', 'event_processed', 'event_projection', 'ingestion_jobs', 'investigation_jobs', 'investigations', 'job_outbox', 'ml_scored_events', 'model_lifecycle_records', 'mule_entity_states', 'mule_evidence', 'organizations', 'revoked_tokens', 'service_clients', 'simulator_runs', 'threat_pattern_records', 'transactions', 'users', 'xrpl_account_cursors'])",
+        "Health: CONNECTED (94.0 ms)"
+      ]
+    },
+    "seeded_orgs": [
+      "org-A",
+      "org-B"
+    ],
+    "pre_backup": {
+      "tables": {
+        "organizations": 2,
+        "users": 2,
+        "accounts": 6,
+        "transactions": 6,
+        "alerts": 2,
+        "cases": 2,
+        "investigations": 2,
+        "audit_events": 6,
+        "alembic_version": 1
+      },
+      "constraints": {
+        "by_type": {
+          "CHECK": 236,
+          "FOREIGN KEY": 21,
+          "PRIMARY KEY": 27,
+          "UNIQUE": 12
+        },
+        "check_constraints": 236,
+        "unique_or_pk_indexes": 46,
+        "fk_count": 21,
+        "enforcement": {
+          "duplicate_transaction_rejected": true,
+          "invalid_fk_rejected": true
+        }
+      },
+      "orphan_fks": {
+        "users.org_id->organizations.id": 0,
+        "accounts.org_id->organizations.id": 0,
+        "transactions.org_id->organizations.id": 0,
+        "alerts.org_id->organizations.id": 0,
+        "cases.org_id->organizations.id": 0,
+        "ingestion_jobs.org_id->organizations.id": 0,
+        "investigations.org_id->organizations.id": 0,
+        "audit_events.org_id->organizations.id": 0,
+        "investigation_jobs.org_id->organizations.id": 0,
+        "job_outbox.org_id->organizations.id": 0,
+        "audit_checkpoints.org_id->organizations.id": 0,
+        "threat_pattern_records.org_id->organizations.id": 0,
+        "xrpl_account_cursors.org_id->organizations.id": 0,
+        "event_outbox.org_id->organizations.id": 0,
+        "mule_entity_states.org_id->organizations.id": 0,
+        "mule_entity_states.case_id->cases.id": 0,
+        "mule_evidence.org_id->organizations.id": 0,
+        "mule_evidence.case_id->cases.id": 0,
+        "service_clients.org_id->organizations.id": 0,
+        "simulator_runs.org_id->organizations.id": 0,
+        "continuous_ml_decisions.org_id->organizations.id": 0
+      },
+      "tenant_counts": {
+        "A": {
+          "transactions": 3,
+          "accounts": 3,
+          "alerts": 1,
+          "cases": 1,
+          "investigations": 1,
+          "audit_events": 3
+        },
+        "B": {
+          "transactions": 3,
+          "accounts": 3,
+          "alerts": 1,
+          "cases": 1,
+          "investigations": 1,
+          "audit_events": 3
+        }
+      },
+      "content_digests_md5": {
+        "organizations": "214298e864cccff6af168733c3b27639",
+        "users": "b3e773ea59544d151e1139480b02ae52",
+        "accounts": "1d676d77737581b0a13c8fcdff8b7e7d",
+        "transactions": "ac4664149d015b5ffe7fc6cba631dd2d",
+        "alerts": "b68137ef934b4ec122307419a7247f33",
+        "cases": "726e13e1c7b9c56eb54985e5d216d7ef",
+        "investigations": "09e4dba256218079b36c443f4fb9d898",
+        "audit_events": "6a3f02097278dcad9e95e12b8f4c116e"
+      },
+      "alembic_versions": [
+        "0014_continuous_ml"
+      ],
+      "audit_chain": {
+        "A": {
+          "status": "VERIFIED",
+          "events": 3,
+          "signed_events": 0,
+          "head_hash": "1b18e96c0fc815cf81d4ccf0d112974995e1226c5da8ca2252a5a4f4b4cb3110",
+          "reason": "Every entry hash, sequence link, signature, and checkpoint verifies cleanly."
+        },
+        "B": {
+          "status": "VERIFIED",
+          "events": 3,
+          "signed_events": 0,
+          "head_hash": "b70145e0b9200ee0120ff229686e848107bdac6be063218f332ee69b0da24b4b",
+          "reason": "Every entry hash, sequence link, signature, and checkpoint verifies cleanly."
+        }
+      }
+    },
+    "post_restore": {
+      "tables": {
+        "organizations": 2,
+        "users": 2,
+        "accounts": 6,
+        "transactions": 6,
+        "alerts": 2,
+        "cases": 2,
+        "investigations": 2,
+        "audit_events": 6,
+        "alembic_version": 1
+      },
+      "constraints": {
+        "by_type": {
+          "CHECK": 236,
+          "FOREIGN KEY": 21,
+          "PRIMARY KEY": 27,
+          "UNIQUE": 12
+        },
+        "check_constraints": 236,
+        "unique_or_pk_indexes": 46,
+        "fk_count": 21
+      },
+      "orphan_fks": {
+        "accounts.org_id->organizations.id": 0,
+        "alerts.org_id->organizations.id": 0,
+        "audit_checkpoints.org_id->organizations.id": 0,
+        "audit_events.org_id->organizations.id": 0,
+        "cases.org_id->organizations.id": 0,
+        "continuous_ml_decisions.org_id->organizations.id": 0,
+        "event_outbox.org_id->organizations.id": 0,
+        "ingestion_jobs.org_id->organizations.id": 0,
+        "investigation_jobs.org_id->organizations.id": 0,
+        "investigations.org_id->organizations.id": 0,
+        "job_outbox.org_id->organizations.id": 0,
+        "mule_entity_states.case_id->cases.id": 0,
+        "mule_entity_states.org_id->organizations.id": 0,
+        "mule_evidence.case_id->cases.id": 0,
+        "mule_evidence.org_id->organizations.id": 0,
+        "service_clients.org_id->organizations.id": 0,
+        "simulator_runs.org_id->organizations.id": 0,
+        "threat_pattern_records.org_id->organizations.id": 0,
+        "transactions.org_id->organizations.id": 0,
+        "users.org_id->organizations.id": 0,
+        "xrpl_account_cursors.org_id->organizations.id": 0
+      },
+      "tenant_counts": {
+        "A": {
+          "transactions": 3,
+          "accounts": 3,
+          "alerts": 1,
+          "cases": 1,
+          "investigations": 1,
+          "audit_events": 3
+        },
+        "B": {
+          "transactions": 3,
+          "accounts": 3,
+          "alerts": 1,
+          "cases": 1,
+          "investigations": 1,
+          "audit_events": 3
+        }
+      },
+      "content_digests_md5": {
+        "organizations": "214298e864cccff6af168733c3b27639",
+        "users": "b3e773ea59544d151e1139480b02ae52",
+        "accounts": "1d676d77737581b0a13c8fcdff8b7e7d",
+        "transactions": "ac4664149d015b5ffe7fc6cba631dd2d",
+        "alerts": "b68137ef934b4ec122307419a7247f33",
+        "cases": "726e13e1c7b9c56eb54985e5d216d7ef",
+        "investigations": "09e4dba256218079b36c443f4fb9d898",
+        "audit_events": "6a3f02097278dcad9e95e12b8f4c116e"
+      },
+      "alembic_versions": [
+        "0014_continuous_ml"
+      ],
+      "audit_chain": {
+        "A": {
+          "status": "VERIFIED",
+          "events": 3,
+          "signed_events": 0,
+          "head_hash": "1b18e96c0fc815cf81d4ccf0d112974995e1226c5da8ca2252a5a4f4b4cb3110",
+          "reason": "Every entry hash, sequence link, signature, and checkpoint verifies cleanly."
+        },
+        "B": {
+          "status": "VERIFIED",
+          "events": 3,
+          "signed_events": 0,
+          "head_hash": "b70145e0b9200ee0120ff229686e848107bdac6be063218f332ee69b0da24b4b",
+          "reason": "Every entry hash, sequence link, signature, and checkpoint verifies cleanly."
+        }
+      }
+    }
+  },
+  "errors": [],
+  "server_version": "postgres (PostgreSQL) 16.16 (Debian 16.16-1.pgdg12+1)",
+  "backup": {
+    "method": "pg_dump -Fc (custom format)",
+    "format": "PostgreSQL custom archive",
+    "dump_seconds": 0.342,
+    "bytes": 90348,
+    "sha256": "b2cd88d8b8505b898db7aaa1a21d82608c36de591cea45a636800d4dadbaca65",
+    "contains_all_seeded_rows": true,
+    "rpo_note": "Synchronous dump after commit; in this drill every committed seed row is present after restore (0 rows lost)."
+  },
+  "restore": {
+    "method": "pg_restore --no-owner --exit-on-error into fresh database",
+    "restore_seconds": 4.891,
+    "rto_local_proxy_seconds": 5.233,
+    "rto_note": "Local disposable-host proxy only; real staging/production RTO depends on backup storage, network transfer, WAL replay and orchestration."
+  },
+  "verification": {
+    "row_counts_match": true,
+    "content_digests_match": true,
+    "alembic_version_match": true,
+    "audit_chain_A_valid_before_and_after": true,
+    "audit_chain_B_valid_before_and_after": true,
+    "zero_orphan_fks_before": true,
+    "zero_orphan_fks_after": true,
+    "unique_constraint_enforced": true,
+    "fk_constraint_enforced": true,
+    "tenant_isolation_counts_symmetric": true,
+    "rows_lost": 0,
+    "all_passed": true
+  },
+  "duration_seconds": 23.26
+}

@@ -1,0 +1,67 @@
+{
+  "generated_at": "2026-12-18T15:25:30.664790+00:00",
+  "status": "PASS",
+  "synthetic_data_only": true,
+  "drills": {
+    "postgres_outage_restart": {
+      "seeded_row": "committed-before-outage",
+      "outage_detected": true,
+      "outage_seconds": 5.45,
+      "recovered": true,
+      "recovered_row": "committed-before-outage",
+      "recovery_seconds": 4.51,
+      "passed": true
+    },
+    "kafka_broker_interruption_consumer_restart": {
+      "topic": "aegis.recovery.5a1535db",
+      "group_id": "aegis-recovery-5a1535db",
+      "before_outage": {
+        "processed": 1,
+        "dead_lettered": 0
+      },
+      "broker_outage": {
+        "explicit_failure_or_exception": true,
+        "error_type": "KafkaConnectionError"
+      },
+      "after_recovery": {
+        "processed": 1,
+        "dead_lettered": 0,
+        "transactions_in_db": [
+          "TX-REC-K-1",
+          "TX-REC-K-2"
+        ],
+        "first_event_not_reprocessed": true
+      },
+      "passed": true
+    },
+    "outbox_worker_crash_lease_recovery": {
+      "simulated_crashed_processing_rows": 1,
+      "recovered_claimed": 1,
+      "recovered_published": 1,
+      "failed": 0,
+      "dead_lettered": 0,
+      "outbox_status_after": "PUBLISHED",
+      "attempts_after": 2,
+      "processed_ledger_rows": 1,
+      "passed": true
+    },
+    "ollama_unavailable_fallback": {
+      "base_url_unreachable": "http://127.0.0.1:65534 (closed port; Ollama not running on host)",
+      "is_available": false,
+      "fallback_provider": "Deterministic Grounded Synthesis",
+      "fallback_model": "rule-based-v1",
+      "narrative_present": true,
+      "verification_status": "UNVERIFIED",
+      "elapsed_seconds": 1.318,
+      "ssrf_metadata_endpoint_blocked": true,
+      "passed": true
+    }
+  },
+  "prior_drills_reference": [
+    "docs/v3/evidence/2026-12-18-live-failure-drills.json (Redis/Neo4j/ClickHouse outage + recovery)",
+    "docs/v3/evidence/2026-12-18-live-ml-outage.json (ML outage; no misleading NORMAL risk)",
+    "docs/v3/evidence/2026-12-18-live-restart-recovery.json (API restart)",
+    "docs/v3/evidence/2026-12-18-redis-aof-restart.json (Redis AOF restart persistence)"
+  ],
+  "duration_seconds": 33.75
+}

@@ -1,0 +1,45 @@
+﻿graph profile lifecycle 2026-12-18T21:12:11.9289466+05:30
+docker :  Network aegis_h08_verify_aegis_network Creating 
+At line:1 char:531
++ ... | Out-Null; docker compose -p aegis_h08_verify --profile graph up -d  ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ( Network aegis_...twork Creating :String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+ Network aegis_h08_verify_aegis_network Creating 
+ Volume aegis_h08_verify_neo4j_data Creating 
+ Volume aegis_h08_verify_neo4j_data Creating 
+ Volume aegis_h08_verify_neo4j_data Created 
+ Volume aegis_h08_verify_neo4j_data Created 
+ Network aegis_h08_verify_aegis_network Created 
+ Network aegis_h08_verify_aegis_network Created 
+ Container aegis_neo4j Creating 
+ Container aegis_neo4j Created 
+ Container aegis_neo4j Starting 
+ Container aegis_neo4j Started 
+started_healthy=True
+query1=ok 1
+docker :  Container aegis_neo4j Restarting 
+At line:1 char:1117
++ ...  utf8 $log; docker compose -p aegis_h08_verify restart neo4j 2>&1 | O ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ( Container aegis_neo4j Restarting :String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+ Container aegis_neo4j Started 
+restart_healthy=True
+query2=ok 1
+docker :  Container aegis_neo4j Stopping 
+At line:1 char:1692
++ ...  utf8 $log; docker compose -p aegis_h08_verify --profile graph down - ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ( Container aegis_neo4j Stopping :String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+ Container aegis_neo4j Stopped 
+ Container aegis_neo4j Removing 
+ Container aegis_neo4j Removed 
+ Network aegis_h08_verify_aegis_network Removing 
+ Volume aegis_h08_verify_neo4j_data Removing 
+ Volume aegis_h08_verify_neo4j_data Removed 
+ Network aegis_h08_verify_aegis_network Removed 

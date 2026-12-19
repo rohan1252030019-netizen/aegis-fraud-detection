@@ -335,6 +335,7 @@ class XrplIngestionService:
             "txs_fetched": 0,
             "txs_persisted": 0,
             "txs_skipped_duplicate": 0,
+            "events_emitted": 0,
             "skipped_non_xrp": 0,
             "accounts_scored": 0,
             "accounts_abstained": 0,
@@ -458,6 +459,7 @@ class XrplIngestionService:
         self._metrics["last_poll_at"] = datetime.now(timezone.utc).isoformat()
 
         persisted_count = 0
+        events_emitted = 0
         skipped_dup = 0
         scored_cnt = 0
         abstained_cnt = 0
@@ -471,8 +473,11 @@ class XrplIngestionService:
                 poll_res.clean_df,
                 batch_size=max(1, settings.INGESTION_BATCH_SIZE),
                 max_rows=settings.MAX_INGEST_ROWS,
+                emit_transaction_events=settings.XRPL_CONTINUOUS_EVENTS_ENABLED,
+                event_source="xrpl",
             )
             persisted_count = int(persist_meta["inserted"])
+            events_emitted = int(persist_meta.get("events_emitted", 0))
             skipped_dup = int(persist_meta["skipped_existing"] + persist_meta["skipped_duplicate_in_file"])
             await upsert_accounts(db, org_id, persist_meta["activity"], batch_size=max(1, settings.INGESTION_BATCH_SIZE))
 
@@ -561,6 +566,7 @@ class XrplIngestionService:
 
         self._metrics["txs_persisted"] += persisted_count
         self._metrics["txs_skipped_duplicate"] += skipped_dup
+        self._metrics["events_emitted"] += events_emitted
         self._metrics["accounts_scored"] += scored_cnt
         self._metrics["accounts_abstained"] += abstained_cnt
         self._metrics["alerts_created"] += alerts_cnt
@@ -569,6 +575,7 @@ class XrplIngestionService:
         return {
             "raw_fetched": poll_res.raw_fetched,
             "persisted": persisted_count,
+            "events_emitted": events_emitted,
             "skipped_duplicate": skipped_dup,
             "skipped_non_xrp": poll_res.skipped_non_xrp,
             "accounts_scored": scored_cnt,
@@ -578,8 +585,8 @@ class XrplIngestionService:
         }
 
     async def _run_loop(self) -> None:
-        assert self._org_id is not None and self._active_config is not None
-        assert self._stop_event is not None
+        if self._org_id is None or self._active_config is None or self._stop_event is None:
+            raise RuntimeError("XRPL subscription service is not configured")
 
         if self._active_config.mode == "subscribe":
             adapter = XrplIngestionAdapter(self._active_config)
@@ -594,10 +601,19 @@ class XrplIngestionService:
                     clean_df, report = adapter.pipeline.process([rec])
                     if not clean_df.empty:
                         async with db_mod.AsyncSessionLocal() as db:
-                            meta = await persist_transactions(db, self._org_id, clean_df)
+                            meta = await persist_transactions(
+                                db,
+                                self._org_id,
+                                clean_df,
+                                emit_transaction_events=settings.XRPL_CONTINUOUS_EVENTS_ENABLED,
+                                event_source="xrpl",
+                            )
                             await upsert_accounts(db, self._org_id, meta["activity"])
                             self._metrics["txs_fetched"] += 1
                             self._metrics["txs_persisted"] += int(meta["inserted"])
+                            self._metrics["events_emitted"] += int(
+                                meta.get("events_emitted", 0)
+                            )
                             await db.commit()
                 except Exception as exc:
                     self._metrics["last_error"] = f"{type(exc).__name__}: {exc}"

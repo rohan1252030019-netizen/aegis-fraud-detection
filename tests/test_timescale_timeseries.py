@@ -55,7 +55,7 @@ def test_migration_0010_is_guarded_noop_and_reversible_on_sqlite(tmp_path: Path)
     db_file = tmp_path / f"timescale_migration_{uuid.uuid4().hex[:8]}.db"
     cfg = _alembic_cfg(f"sqlite:///{db_file.as_posix()}")
 
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0010_timescale_timeseries")
     con = sqlite3.connect(db_file)
     version = con.execute("SELECT version_num FROM alembic_version").fetchone()[0]
     tables_up = {
@@ -81,7 +81,7 @@ def test_migration_0010_is_guarded_noop_and_reversible_on_sqlite(tmp_path: Path)
     assert version_down == "0009_event_outbox"
     assert "transactions" in tables_down
 
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0010_timescale_timeseries")
     con = sqlite3.connect(db_file)
     version_again = con.execute(
         "SELECT version_num FROM alembic_version"

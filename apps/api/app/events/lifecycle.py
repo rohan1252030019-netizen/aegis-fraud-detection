@@ -69,6 +69,12 @@ def investigations_enabled() -> bool:
     )
 
 
+def monitoring_enabled() -> bool:
+    return bool(
+        settings.EVENT_OUTBOX_ENABLED and settings.EVENT_OUTBOX_MONITORING_ENABLED
+    )
+
+
 def transition_event_id(
     *,
     domain: str,
@@ -589,6 +595,56 @@ async def emit_investigation_interrupted(
     )
 
 
+async def emit_monitoring_state_changed(
+    db: AsyncSession,
+    state: Any,
+    *,
+    from_state: str | None,
+    to_state: str,
+    actor_id: str | None,
+    policy_id: str | None = None,
+    reason: str | None = None,
+    audit_event: Any | None = None,
+    correlation_id: str | None = None,
+) -> str | None:
+    """Emit ``monitoring.state_changed`` for one explicit state transition.
+
+    Returns the deterministic event id when the monitoring producer is enabled
+    (even if a retry dedupes the outbox insert), otherwise ``None``.
+    """
+    if not monitoring_enabled():
+        return None
+    entity_type = str(state.entity_type)
+    entity_id = str(state.entity_id)
+    event_id = transition_event_id(
+        domain="monitoring",
+        event_type="monitoring.state_changed",
+        aggregate_id=f"{state.org_id}:{entity_type}:{entity_id}",
+        discriminator=_audit_id(audit_event)
+        or f"{from_state or 'NONE'}->{to_state}:{getattr(state, 'state_changed_at', '')}",
+    )
+    await emit_event(
+        db,
+        event_type="monitoring.state_changed",
+        org_id=state.org_id,
+        aggregate_type="mule_entity",
+        aggregate_id=f"{entity_type}:{entity_id}",
+        event_id=event_id,
+        payload={
+            "entity_type": entity_type,
+            "entity_id": entity_id,
+            "from_state": from_state or "UNASSESSED",
+            "to_state": to_state,
+            "policy_id": policy_id,
+            "reason": reason,
+            "actor_id": _actor(actor_id),
+        },
+        correlation_id=correlation_id,
+        occurred_at=_occurred(getattr(state, "state_changed_at", None)),
+    )
+    return event_id
+
+
 async def _emit_investigation(
     db: AsyncSession,
     record: Any,
@@ -632,6 +688,8 @@ __all__ = [
     "emit_investigation_interrupted",
     "emit_investigation_requested",
     "emit_investigation_started",
+    "emit_monitoring_state_changed",
     "investigations_enabled",
+    "monitoring_enabled",
     "transition_event_id",
 ]

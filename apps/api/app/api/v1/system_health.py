@@ -18,8 +18,11 @@ from app.events.outbox import outbox_stats
 from app.models.transaction import Transaction
 from app.services.audit_crypto import signing_status
 from app.services.audit_log import append_event, list_checkpoints, verify_chain
+from app.services.clickhouse_analytics import clickhouse_status
 from app.services.feature_store import feature_store_status, get_entity_features
+from app.services.kafka_transport import kafka_status
 from app.services.investigation_manager import investigation_manager
+from app.services.neo4j_graph import graph_status
 from app.services.pipeline_orchestrator import pipeline_orchestrator
 from ml.behavioral.detector import BEHAVIORAL_FEATURES
 from ml.drift import assess_feature_drift, assess_v21_feature_drift_from_transactions
@@ -110,6 +113,37 @@ async def get_pipeline_health(auth: CurrentAuth):
             "reason": type(exc).__name__,
         }
 
+    try:
+        neo4j_graph = await graph_status(
+            org_id=auth.org_id
+        )
+    except Exception as exc:  # noqa: BLE001 - health must never crash on metrics
+        neo4j_graph = {
+            "status": "UNAVAILABLE",
+            "enabled": bool(settings.NEO4J_PROJECTION_ENABLED),
+            "reads_enabled": False,
+            "reason": type(exc).__name__,
+        }
+
+    try:
+        clickhouse = await clickhouse_status()
+    except Exception as exc:  # noqa: BLE001 - health must never crash on metrics
+        clickhouse = {
+            "status": "UNAVAILABLE",
+            "enabled": bool(settings.CLICKHOUSE_ENABLED),
+            "reads_enabled": bool(settings.CLICKHOUSE_READS_ENABLED),
+            "reason": type(exc).__name__,
+        }
+
+    try:
+        kafka = await kafka_status(probe=False)
+    except Exception as exc:  # noqa: BLE001 - health must never crash on metrics
+        kafka = {
+            "status": "UNAVAILABLE",
+            "enabled": bool(settings.KAFKA_ENABLED),
+            "reason": type(exc).__name__,
+        }
+
     is_celery = queue_diag.get("active_backend") == "celery"
     services = {
         "temporal_engine": {
@@ -184,7 +218,10 @@ async def get_pipeline_health(auth: CurrentAuth):
             "recent_jobs_preview": len(job_counts),
         },
         "event_outbox": event_outbox,
+        "kafka": kafka,
         "feature_store": feature_store,
+        "neo4j_graph": neo4j_graph,
+        "clickhouse": clickhouse,
         "audit_trail": {
             "status": "DEGRADED" if audit_chain.get("status") == "BROKEN" else "OPERATIONAL",
             "mode": (

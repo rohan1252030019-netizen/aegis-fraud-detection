@@ -303,7 +303,7 @@ class LiveGNNService:
                 for a in accounts
             }
 
-        assert self._model is not None
+        assert self._model is not None  # noqa: S101 - invariant checked inside trusted serving path
         idx_to_node = {idx: name for name, idx in node_idx.items()}
         with torch.no_grad():
             logits, attn = self._model.forward_with_attention(X, adj)

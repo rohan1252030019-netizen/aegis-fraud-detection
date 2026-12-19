@@ -1,0 +1,262 @@
+{
+  "generated_at": "2026-12-18T14:01:06.288641+00:00",
+  "command": "python scripts/benchmark_v3_live_stack.py (events=80, actual measured batches=4x20, repeat env)",
+  "hardware": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "machine": "AMD64",
+    "cpu_count_logical": 12,
+    "ram_total_bytes": 16870227968,
+    "ram_available_bytes": 1035243520,
+    "python": "3.12.14"
+  },
+  "dataset": {
+    "synthetic": true,
+    "customer_data": false,
+    "records_measured": 80,
+    "records_warmup": 20,
+    "batch_size": 20,
+    "repeat": 4
+  },
+  "stack": {
+    "api": "http://127.0.0.1:8000",
+    "postgresql": "16.x (disposable Docker)",
+    "redis": "7.4.9 (disposable Docker)",
+    "neo4j": "5-community (disposable Docker, heap 512m)",
+    "ml_service": "real uvicorn src.api.app:app on :8080",
+    "outbox_projection": "Redis + Neo4j + real ML + mule monitoring"
+  },
+  "ingest_http": {
+    "latency_ms": {
+      "n": 4,
+      "median": 724.984,
+      "p50": 758.009,
+      "p95": 836.442,
+      "max": 836.442,
+      "samples": [
+        293.969,
+        691.959,
+        758.009,
+        836.442
+      ]
+    },
+    "accepted": 80,
+    "duplicates": 0,
+    "dead_lettered": 0,
+    "throughput_events_per_second": 31.0
+  },
+  "outbox_drain": {
+    "batch_size": 20,
+    "rounds": 16,
+    "latency_ms": {
+      "n": 16,
+      "median": 1364.631,
+      "p50": 1507.479,
+      "p95": 8200.903,
+      "max": 8623.373,
+      "samples": [
+        187.744,
+        494.308,
+        723.086,
+        767.105,
+        772.29,
+        898.227,
+        1101.193,
+        1221.783,
+        1507.479,
+        1620.864,
+        1686.883,
+        6277.418,
+        7130.218,
+        7566.344,
+        8200.903,
+        8623.373
+      ]
+    },
+    "claimed": 306,
+    "published": 306,
+    "duplicates": 0,
+    "failed": 0,
+    "dead_lettered": 0,
+    "apply_ms_avg": 157.173,
+    "apply_ms_max": 2140.0,
+    "throughput_events_per_second": 6.27,
+    "round_details": [
+      {
+        "claimed": 20,
+        "published": 20,
+        "duplicates": 0,
+        "failed": 0,
+        "dead_lettered": 0,
+        "wall_ms": 8623.373,
+        "apply_ms_total": 8531.0,
+        "apply_ms_max": 2140.0
+      },
+      {
+        "claimed": 20,
+        "published": 20,
+        "duplicates": 0,
+        "failed": 0,
+        "dead_lettered": 0,
+        "wall_ms": 6277.418,
+        "apply_ms_total": 6265.0,
+        "apply_ms_max": 672.0
+      },
+      {
+        "claimed": 20,
+        "published": 20,
+        "duplicates": 0,
+        "failed": 0,
+        "dead_lettered": 0,
+        "wall_ms": 7130.218,
+        "apply_ms_total": 7109.0,
+        "apply_ms_max": 578.0
+      },
+      {
+        "claimed": 20,
+        "published": 20,
+        "duplicates": 0,
+        "failed": 0,
+        "dead_lettered": 0,
+        "wall_ms": 7566.344,
+        "apply_ms_total": 7532.0,
+        "apply_ms_max": 672.0
+      },
+      {
+        "claimed": 20,
+        "published": 20,
+        "duplicates": 0,
+        "failed": 0,
+        "dead_lettered": 0,
+        "wall_ms": 8200.903,
+        "apply_ms_total": 8172.0,
+        "apply_ms_max": 688.0
+      },
+      {
+        "claimed": 20,
+        "published": 20,
+        "duplicates": 0,
+        "failed": 0,
+        "dead_lettered": 0,
+        "wall_ms": 1101.193,
+        "apply_ms_total": 1078.0,
+        "apply_ms_max": 391.0
+      },
+      {
+        "claimed": 20,
+        "published": 20,
+        "duplicates": 0,
+        "failed": 0,
+        "dead_lettered": 0,
+        "wall_ms": 723.086,
+        "apply_ms_total": 703.0,
+        "apply_ms_max": 93.0
+      },
+      {
+        "claimed": 20,
+        "published": 20,
+        "duplicates": 0,
+        "failed": 0,
+        "dead_lettered": 0,
+        "wall_ms": 767.105,
+        "apply_ms_total": 750.0,
+        "apply_ms_max": 94.0
+      },
+      {
+        "claimed": 20,
+        "published": 20,
+        "duplicates": 0,
+        "failed": 0,
+        "dead_lettered": 0,
+        "wall_ms": 898.227,
+        "apply_ms_total": 829.0,
+        "apply_ms_max": 94.0
+      },
+      {
+        "claimed": 20,
+        "published": 20,
+        "duplicates": 0,
+        "failed": 0,
+        "dead_lettered": 0,
+        "wall_ms": 1686.883,
+        "apply_ms_total": 1594.0,
+        "apply_ms_max": 110.0
+      },
+      {
+        "claimed": 20,
+        "published": 20,
+        "duplicates": 0,
+        "failed": 0,
+        "dead_lettered": 0,
+        "wall_ms": 772.29,
+        "apply_ms_total": 719.0,
+        "apply_ms_max": 94.0
+      },
+      {
+        "claimed": 20,
+        "published": 20,
+        "duplicates": 0,
+        "failed": 0,
+        "dead_lettered": 0,
+        "wall_ms": 1620.864,
+        "apply_ms_total": 1531.0,
+        "apply_ms_max": 110.0
+      },
+      {
+        "claimed": 20,
+        "published": 20,
+        "duplicates": 0,
+        "failed": 0,
+        "dead_lettered": 0,
+        "wall_ms": 1507.479,
+        "apply_ms_total": 1438.0,
+        "apply_ms_max": 94.0
+      },
+      {
+        "claimed": 20,
+        "published": 20,
+        "duplicates": 0,
+        "failed": 0,
+        "dead_lettered": 0,
+        "wall_ms": 494.308,
+        "apply_ms_total": 484.0,
+        "apply_ms_max": 46.0
+      },
+      {
+        "claimed": 20,
+        "published": 20,
+        "duplicates": 0,
+        "failed": 0,
+        "dead_lettered": 0,
+        "wall_ms": 1221.783,
+        "apply_ms_total": 1188.0,
+        "apply_ms_max": 94.0
+      },
+      {
+        "claimed": 6,
+        "published": 6,
+        "duplicates": 0,
+        "failed": 0,
+        "dead_lettered": 0,
+        "wall_ms": 187.744,
+        "apply_ms_total": 172.0,
+        "apply_ms_max": 47.0
+      }
+    ]
+  },
+  "final_state": {
+    "transactions": 100,
+    "accounts": 200,
+    "outbox_counts": {
+      "PUBLISHED": 306
+    },
+    "decision_counts": {
+      "SCORED": 100
+    },
+    "dead_letters": 0,
+    "feature_store_status": "OPERATIONAL",
+    "feature_entities": 200,
+    "neo4j_status": "OPERATIONAL",
+    "neo4j_transactions": 100
+  },
+  "caveats": "Single-host disposable Docker services + real ML service on a Windows 16 GB laptop; synthetic transactions only. Not a production capacity claim. Percentiles are nearest-rank over a small batch sample."
+}

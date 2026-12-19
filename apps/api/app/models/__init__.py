@@ -8,6 +8,10 @@ from app.models.job import InvestigationJobRecord, JobOutbox
 from app.models.mlops import ModelLifecycleRecord
 from app.models.threat_memory import ThreatPatternRecordModel
 from app.models.ml_scored_event import MlScoredEvent
+from app.models.monitoring import MuleEntityState, MuleEvidence
+from app.models.service_client import ServiceClient
+from app.models.simulator import SimulatorRun
+from app.models.continuous_ml import ContinuousMlDecision
 from app.models.event import (
     EventDeadLetter,
     EventOutbox,
@@ -33,6 +37,11 @@ __all__ = [
     "ModelLifecycleRecord",
     "ThreatPatternRecordModel",
     "MlScoredEvent",
+    "MuleEntityState",
+    "MuleEvidence",
+    "ServiceClient",
+    "SimulatorRun",
+    "ContinuousMlDecision",
     "EventOutbox",
     "EventProcessed",
     "EventProjection",

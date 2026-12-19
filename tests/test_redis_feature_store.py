@@ -118,6 +118,7 @@ def _tx_kwargs(
     location="Mumbai",
     country="IN",
     channel="UPI",
+    currency="USD",
     transaction_id=None,
 ):
     return {
@@ -133,6 +134,7 @@ def _tx_kwargs(
         "location": location,
         "country": country,
         "channel": channel,
+        "currency": currency,
     }
 
 
@@ -229,7 +231,7 @@ def test_flags_default_off_and_disabled_store_fails_closed(monkeypatch):
 
         envelope = EventEnvelope(
             event_type="transaction.ingested",
-            org_id="org-1",
+            org_id=str(uuid.uuid4()),
             aggregate_type="account",
             aggregate_id="ACC_S",
             payload=_tx_payload(),
@@ -788,7 +790,7 @@ def test_live_device_novelty_flag_is_true_then_false(live_redis):
 @requires_redis
 def test_live_idempotency_blocks_duplicate_event_and_replay_double_count(live_redis):
     async def run():
-        org = "org-idem"
+        org = str(uuid.uuid4())
         kwargs = _tx_kwargs(org_id=org, sender="ACC_I", receiver="ACC_J", amount=75.0)
         first = await apply_transaction_event(**kwargs)
         assert first["applied"] is True and first["duplicate"] is False
@@ -1090,3 +1092,264 @@ def test_live_feature_read_endpoint_and_pipeline_health_block(
             settings.REDIS_FEATURES_ENABLED = True
 
     asyncio.run(run())
+
+
+@requires_redis
+def test_live_all_rolling_windows_stats_reactivation_and_offline_parity(
+    tmp_path: Path, live_redis
+):
+    from decimal import Decimal
+
+    from redis.asyncio import Redis
+
+    from app.models.transaction import Transaction
+    from app.services.feature_store import (
+        FEATURE_WINDOWS,
+        compare_online_offline_features,
+        compute_offline_entity_features,
+    )
+
+    engine, factory = _factory(tmp_path, "parity.db")
+    try:
+        async def run():
+            org_id = await _new_org(factory, "ParityBank")
+            now = datetime.now(timezone.utc)
+            entity = "ACC_PARITY"
+            outgoing_ages = [
+                (30, "RCPT-0", 11.0, "DEV-1", "US", "mobile", "10.0.0.1"),
+                (240, "RCPT-1", 12.0, "DEV-1", "US", "web", "10.0.0.2"),
+                (720, "RCPT-0", 13.0, "DEV-2", "GB", "api", "10.0.0.1"),
+                (2700, "RCPT-2", 14.0, "DEV-2", "GB", "branch", "10.0.0.3"),
+                (10800, "RCPT-0", 15.0, "DEV-1", "US", "mobile", "10.0.0.1"),
+                (43200, "RCPT-1", 16.0, "DEV-3", "DE", "card", "10.0.0.4"),
+                (259200, "RCPT-0", 17.0, "DEV-1", "US", "mobile", "10.0.0.1"),
+                (1209600, "RCPT-2", 18.0, "DEV-1", "US", "web", "10.0.0.5"),
+                (3888000, "RCPT-0", 19.0, "DEV-1", "US", "api", "10.0.0.1"),
+            ]
+            incoming_ages = [
+                (120, "SRC-A", 21.0),
+                (600, "SRC-A", 22.0),
+                (5000, "SRC-B", 23.0),
+                (100000, "SRC-A", 24.0),
+                (900000, "SRC-C", 25.0),
+            ]
+            # Apply oldest -> newest so the reactivation window (>24h gap) is
+            # exercised before the most recent event.
+            tx_rows: list[Transaction] = []
+            sequence = 0
+            for age, counterparty, amount, device, country, channel, ip in sorted(
+                outgoing_ages, reverse=True
+            ):
+                sequence += 1
+                occurred = now - timedelta(seconds=age)
+                txid = f"TX-PAR-OUT-{sequence}"
+                await apply_transaction_event(
+                    **_tx_kwargs(
+                        org_id=org_id,
+                        sender=entity,
+                        receiver=counterparty,
+                        amount=amount,
+                        occurred_at=occurred,
+                        transaction_id=txid,
+                        device_id=device,
+                        country=country,
+                        channel=channel,
+                        ip_address=ip,
+                        location=country,
+                    )
+                )
+                tx_rows.append(
+                    Transaction(
+                        org_id=org_id,
+                        transaction_id=txid,
+                        sender_account_id=entity,
+                        receiver_account_id=counterparty,
+                        amount=Decimal(str(amount)),
+                        currency="USD",
+                        timestamp=occurred,
+                        metadata_json={
+                            "device_id": device,
+                            "country": country,
+                            "channel": channel,
+                            "ip_address": ip,
+                            "location": country,
+                        },
+                    )
+                )
+            for age, sender_id, amount in sorted(incoming_ages, reverse=True):
+                sequence += 1
+                occurred = now - timedelta(seconds=age)
+                txid = f"TX-PAR-IN-{sequence}"
+                await apply_transaction_event(
+                    **_tx_kwargs(
+                        org_id=org_id,
+                        sender=sender_id,
+                        receiver=entity,
+                        amount=amount,
+                        occurred_at=occurred,
+                        transaction_id=txid,
+                        device_id="SRC-DEV",
+                        country="FR",
+                        channel="api",
+                        ip_address="10.9.9.9",
+                        location="Paris",
+                    )
+                )
+                tx_rows.append(
+                    Transaction(
+                        org_id=org_id,
+                        transaction_id=txid,
+                        sender_account_id=sender_id,
+                        receiver_account_id=entity,
+                        amount=Decimal(str(amount)),
+                        currency="USD",
+                        timestamp=occurred,
+                        metadata_json={
+                            "device_id": "SRC-DEV",
+                            "country": "FR",
+                            "channel": "api",
+                            "ip_address": "10.9.9.9",
+                            "location": "Paris",
+                        },
+                    )
+                )
+            async with factory() as db:
+                db.add_all(tx_rows)
+                await db.commit()
+
+            online = await get_entity_features(org_id, entity)
+            assert online["status"] == "FRESH"
+            assert online["usable_for_scoring"] is False
+            f = online["features"]
+            assert f["feature_completeness"] == 1.0
+            expected_counts = [1, 2, 3, 4, 5, 6, 7, 8]
+            for (name, _seconds), expected in zip(FEATURE_WINDOWS, expected_counts):
+                assert f[f"velocity_count_{name}"] == expected
+                assert f[f"outflow_count_{name}"] == expected
+                assert f[f"velocity_avg_amount_{name}"] > 0
+                assert f[f"velocity_max_amount_{name}"] >= f[f"velocity_avg_amount_{name}"]
+                assert f[f"velocity_std_amount_{name}"] >= 0
+            assert f["velocity_std_amount_1h"] > 0
+            assert f["unique_counterparties_total"] == 6
+            assert f["is_new_counterparty"] is False
+            old = await get_entity_features(org_id, entity)
+            assert old["features"]["is_reactivated"] is False
+            assert old["features"]["device_count"] == 3
+            assert old["features"]["country_count"] == 3
+            assert old["features"]["channel_count"] == 5
+            assert old["features"]["ip_count"] == 5
+            assert old["features"]["currency_count"] == 1
+            assert old["features"]["last_currency"] == "USD"
+            assert old["features"]["is_cold_start"] is False
+            assert old["features"]["has_sufficient_history"] is True
+            assert old["features"]["last_amount"] == pytest.approx(11.0)
+
+            # An event >24h after the last one sets is_reactivated and the gap.
+            reactivated = await apply_transaction_event(
+                **_tx_kwargs(
+                    org_id=org_id,
+                    sender=entity,
+                    receiver="RCPT-0",
+                    amount=30.0,
+                    occurred_at=now + timedelta(hours=25),
+                    transaction_id="TX-PAR-FUTURE",
+                    device_id="DEV-1",
+                    country="US",
+                    channel="mobile",
+                    ip_address="10.0.0.1",
+                )
+            )
+            assert reactivated["applied"] is True
+            after_future = await get_entity_features(org_id, entity)
+            assert after_future["features"]["is_reactivated"] is True
+            assert after_future["features"]["inactivity_gap_seconds"] > 86000
+            assert after_future["features"]["last_amount"] == pytest.approx(30.0)
+
+            # Offline parity on the original fixture (the future event is not in
+            # SQL yet, so compare before it by clearing the future Redis state
+            # through a fresh server-side fixture is not needed: compare the
+            # receiver-only entity fixture instead for exact time alignment).
+            async with factory() as db:
+                offline = await compute_offline_entity_features(db, org_id, entity)
+                assert offline["transactions_scanned"] == 14
+                assert offline["features"]["velocity_count_30d"] == 8
+                assert offline["features"]["inflow_count_30d"] == 5
+                assert offline["features"]["unique_counterparties_total"] == 6
+
+            # Exact READ-vs-offline parity is verified on a fresh entity with
+            # no later mutation so the as-of window is unambiguous.
+            parity_org = str(uuid.uuid4())
+            parity_entity = "ACC_PARITY_CHECK"
+            parity_now = datetime.now(timezone.utc)
+            parity_tx: list[Transaction] = []
+            parity_spec = sorted(
+                [
+                    (20, "C1", 5.0),
+                    (200, "C2", 15.0),
+                    (2000, "C1", 25.0),
+                    (20000, "C2", 35.0),
+                    (200000, "C1", 45.0),
+                    (2000000, "C2", 55.0),
+                ],
+                reverse=True,
+            )
+            for index, (age, counterparty, amount) in enumerate(parity_spec):
+                occurred = parity_now - timedelta(seconds=age)
+                txid = f"PAR-CHECK-{index}"
+                currency = "USD" if index % 2 == 0 else "EUR"
+                await apply_transaction_event(
+                    **_tx_kwargs(
+                        org_id=parity_org,
+                        sender=parity_entity if index % 2 == 0 else counterparty,
+                        receiver=counterparty if index % 2 == 0 else parity_entity,
+                        amount=amount,
+                        occurred_at=occurred,
+                        transaction_id=txid,
+                        currency=currency,
+                    )
+                )
+                parity_tx.append(
+                    Transaction(
+                        org_id=uuid.UUID(parity_org),
+                        transaction_id=txid,
+                        sender_account_id=parity_entity if index % 2 == 0 else counterparty,
+                        receiver_account_id=counterparty if index % 2 == 0 else parity_entity,
+                        amount=Decimal(str(amount)),
+                        currency=currency,
+                        timestamp=occurred,
+                        metadata_json={
+                            "device_id": "D1" if index % 2 == 0 else None,
+                            "country": "US" if index % 2 == 0 else None,
+                            "channel": "web" if index % 2 == 0 else None,
+                            "ip_address": "10.1.1.1" if index % 2 == 0 else None,
+                        },
+                    )
+                )
+            async with factory() as db:
+                db.add_all(parity_tx)
+                await db.commit()
+
+            async with factory() as db:
+                parity = await compare_online_offline_features(
+                    db,
+                    parity_org,
+                    parity_entity,
+                    as_of=datetime.now(timezone.utc),
+                    tolerance=1e-2,
+                )
+            assert parity["status"] == "MATCH", parity["mismatches"]
+            assert parity["online_status"] == "FRESH"
+            assert parity["mismatch_count"] == 0
+            assert parity["fields_compared"] >= 120
+            assert parity["feature_completeness"] == 1.0
+
+            # Make sure the client cleanup path works and Redis is reachable.
+            client = Redis.from_url(LIVE_REDIS_URL, decode_responses=True)
+            try:
+                assert await client.ping() is True
+            finally:
+                await client.aclose()
+
+        asyncio.run(run())
+    finally:
+        asyncio.run(engine.dispose())

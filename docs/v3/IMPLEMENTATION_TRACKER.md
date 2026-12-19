@@ -491,127 +491,363 @@ Evidence (2026-12-17 local; `2026-12-16T20:16:56Z`-`20:17:41Z`, 44.9 s):
 
 ---
 
-## Phase 4 — Neo4j graph projection
+## Phase 4 - Neo4j graph projection
 
-Status: **NOT STARTED**
+Status: **IMPLEMENTED (unit/fake verified); live Neo4j runtime BLOCKED**
 
 Goal: durable account/device/beneficiary graph, synchronized from events, with the
 existing in-process graph checks preserved as a fallback.
 
 Acceptance:
-- [ ] Nodes/relationships for accounts, devices, beneficiaries, transactions.
-- [ ] Projection consumer is idempotent and tenant-scoped.
-- [ ] Fan-in/fan-out/cycle queries return the same findings as the v2 detector on a
-  fixed fixture.
-- [ ] Feature-flagged; absence of Neo4j degrades to the current path, never 500.
+- [x] Nodes/relationships for accounts, devices, beneficiaries, transactions
+  (`NEO4J` projection Cypher, tenant-namespaced keys, checkpoints) - verified
+  against the in-memory fake driver.
+- [x] Projection consumer is idempotent and tenant-scoped - fake-driver tests
+  cover duplicate replay, tenant isolation, backfill, correction and rebuild.
+- [x] Fan-in/fan-out/cycle queries return the same findings as the v2 detector on
+  a fixed fixture - fixture parity and per-account cycle bounds tested on fake.
+- [x] Feature-flagged; absence of Neo4j degrades to the current path, never 500 -
+  `NEO4J_PROJECTION_ENABLED=false` fail-closed; unavailable graph falls back to
+  in-process SQL detector with degraded marker.
+- [ ] Live Neo4j server verification (real driver, constraints, real Cypher,
+  production-volume backfill) - **blocked**: Docker Desktop daemon unavailable.
+
+Evidence:
+- `apps/api/app/services/neo4j_graph.py`, `scripts/neo4j_graph.py`
+  (`status|backfill|findings|rebuild|correct|clear`), `events/outbox.py` hook,
+  `api/v1/analytics_graph.py` read preference/fallback, `api/v1/system_health.py`
+  `neo4j_graph` block, `tests/test_neo4j_graph.py` (**8 passed**, SQLite/fake),
+  `tests/test_reconciliation.py` (count-only report + sanitized unavailable),
+  `docker-compose.yml` optional `analytics` profile `neo4j` service (not started).
+- Live runtime evidence: none (existing evidence in `docs/v3/evidence/` predates
+  Phase 4).
+
+Remaining: run `tests/test_neo4j_graph.py` and a real projection/backfill/findings
+smoke against an isolated Neo4j 5.26 container when Docker Desktop is available;
+record raw evidence under `docs/v3/evidence/`.
 
 ---
 
-## Phase 5 — ClickHouse analytics projection
+## Phase 5 - ClickHouse analytics projection
 
-Status: **NOT STARTED**
+Status: **IMPLEMENTED (unit/fake verified); live ClickHouse runtime BLOCKED**
 
 Goal: high-volume analytical reads (trends, cohorts, alert funnels) without loading
 the OLTP database.
 
 Acceptance:
-- [ ] Event and score tables with tenant/time ordering keys.
-- [ ] Idempotent inserts (dedupe by event id) and a replay/backfill path.
-- [ ] Analytics endpoints are flag-gated and return `503` with a clear reason when
-  ClickHouse is absent.
-- [ ] Parity test for one aggregate between SQL and ClickHouse on a fixture.
+- [x] Event and score tables with tenant/time ordering keys
+  (`ReplacingMergeTree`, `(org_id, event_type, occurred_at, event_id)` and
+  `(org_id, dataset, occurred_at, score_id)`), `FINAL` reads.
+- [x] Idempotent inserts (dedupe by event id) and a replay/backfill path
+  (`scripts/clickhouse_analytics.py --status|--schema|--backfill`; pre-insert
+  event-id filtering and bounded `(occurred_at, event_id)` pages).
+- [x] Analytics endpoints are flag-gated and return `503` with a clear reason when
+  ClickHouse is absent (`CLICKHOUSE_ENABLED` + `CLICKHOUSE_READS_ENABLED`).
+- [x] Parity test for aggregates between SQL outbox and ClickHouse on a fixture -
+  fake-backend parity test plus reconciliation event-id/mismatch tests.
+- [ ] Live ClickHouse 24.8 server verification (real DDL/HTTP/insert/backfill) -
+  **blocked**: Docker Desktop daemon unavailable.
+
+Evidence:
+- `apps/api/app/services/clickhouse_analytics.py`,
+  `apps/api/app/api/v1/analytics_clickhouse.py`, `scripts/clickhouse_analytics.py`,
+  `events/outbox.py` hook, health `clickhouse` block,
+  `tests/test_clickhouse_analytics.py` (**5 passed**, fake backend),
+  `tests/test_reconciliation.py` (event-id parity/mismatch/unavailable/truncated),
+  optional `docker-compose.yml` `analytics` profile `clickhouse` service.
+
+Remaining: live DDL/backfill/read smoke against isolated ClickHouse; record raw
+evidence. TimescaleDB remains a separate shadow store with no automatic cutover.
 
 ---
 
-## Phase 6 — Stateful investigation engine
+## Phase 6 - Stateful investigation engine
 
-Status: **NOT STARTED**
+Status: **IMPLEMENTED (SQLite/API verified); live PostgreSQL/Compose unverified**
 
 Goal: investigations that accumulate evidence across events and time, not one-shot
 jobs.
 
 Acceptance:
-- [ ] Entity state machine with explicit transitions and audit entries.
-- [ ] Evidence timeline is append-only and references event ids.
-- [ ] Case linkage survives restarts; leases prevent double processing.
-- [ ] No automatic freeze/close/money movement; every transition is analyst- or
-  policy-explicit and reversible.
-- [ ] Tests for restart recovery, duplicate events, and tenant isolation.
+- [x] Entity state machine with explicit transitions and audit entries
+  (`UNASSESSED -> NORMAL/MONITORED/SUSPICIOUS/HIGH_RISK/UNDER_INVESTIGATION/REVIEWED`
+  with reversible transitions and `MULE_MONITORING_*` audit actions).
+- [x] Evidence timeline is append-only and references event ids
+  (`mule_evidence` unique per org/entity/event/type; no update/delete path).
+- [x] Case linkage survives restarts; leases prevent double processing (expired
+  lease reclaim; reload/case linkage tests).
+- [x] No automatic freeze/close/money movement; every transition is analyst- or
+  policy-explicit and reversible (policy assessment only suggests review states).
+- [x] Tests for restart recovery, duplicate events, and tenant isolation.
+- [x] Migration `0011_mule_monitoring` reversible round-trip on SQLite.
+- [ ] Live PostgreSQL migration/API/worker runtime verification - **blocked**:
+  Docker/PostgreSQL runtime unavailable.
+
+Evidence: `apps/api/app/models/monitoring.py`,
+`apps/api/app/services/mule_monitoring.py`, `apps/api/app/api/v1/monitoring.py`,
+`apps/api/alembic/versions/0011_mule_monitoring.py`,
+`tests/test_mule_monitoring.py` (**7 passed**), `tests/test_live_monitoring.py`
+(snapshot/timeline reads monitoring evidence).
+
+Remaining: run migration 0011 + API/worker tests on isolated PostgreSQL; verify
+monitoring routes/UI in a live stack.
 
 ---
 
-## Phase 7 — Live monitoring UI
+## Phase 7 - Live monitoring UI
 
-Status: **NOT STARTED**
+Status: **IMPLEMENTED (Vitest + demo-mode Playwright + build verified); live-stack browser E2E unverified**
 
 Goal: show stream health, lag, entity timelines, and investigation state honestly.
 
 Acceptance:
-- [ ] Live/stream route with connection state, last event time, consumer lag.
-- [ ] Entity timeline fed by the event store, with empty/stale/error states.
-- [ ] Demo mode remains explicit; no synthetic data presented as live.
-- [ ] 422/error formatting reuses `formatApiDetail`; Playwright covers crash paths.
+- [x] Live/stream route with connection state, last event time, consumer lag -
+  `/live-monitoring` page with snapshot polling, bounded SSE via header JWT,
+  explicit connecting/streaming/reconnecting/polling fallback states.
+- [x] Entity timeline fed by the event store, with empty/stale/error states -
+  `GET /api/v1/live/entities/{entity_id}/timeline`, entity lookup form,
+  empty/stale/error/DISABLED states; tenant-scoped whitelisted summaries only.
+- [x] Demo mode remains explicit; no synthetic data presented as live - demo
+  notice, queries suppressed, Playwright asserts no fabricated live telemetry.
+- [x] 422/error formatting reuses `formatApiDetail`; Playwright covers route
+  crash paths - stream/HTTP errors formatted via `formatApiDetail`/`getErrorMessage`;
+  Playwright covers `/live-monitoring` demo path and smoke route; Vitest covers
+  error/stale/empty/timeline states.
+- [ ] Live-stack browser E2E (real API + SSE stream in browser against Postgres)
+  - **blocked**: live stack unavailable; Playwright config runs demo mode only.
+
+Evidence:
+- Backend: `apps/api/app/services/live_monitoring.py`,
+  `apps/api/app/api/v1/live_monitoring.py`, `tests/test_live_monitoring.py`
+  (**4 passed**: disabled, tenant snapshot/no raw payload, timeline, API auth/
+  tenant/SSE/error).
+- Frontend: `apps/web/src/app/(dashboard)/live-monitoring/page.tsx`,
+  `src/hooks/useLiveMonitoringStream.ts`, `src/lib/liveStream.ts`, nav/hooks/types;
+  `apps/web/tests/unit/liveMonitoring.test.tsx` + `liveMonitoringStream.test.ts`
+  (**12 passed**); full `npm test` **11 files / 62 tests passed**;
+  `npx tsc --noEmit` clean; `npm run lint` **0 errors / 15 pre-existing warnings**;
+  `npm run build` succeeded (route `/live-monitoring` static);
+  Playwright `live-monitoring.spec.ts` + smoke `/live-monitoring` **2 passed**.
+
+Remaining: live-stack Playwright run with real backend/SSE and feature flag on;
+visual audit on 16 GB laptop profile. No investigation-state actions are surfaced
+as automatic.
 
 ---
 
-## Phase 8 — Security and tenancy for the event plane
+## Phase 8 - Security and tenancy for the event plane
 
-Status: **NOT STARTED**
+Status: **IMPLEMENTED (unit/API verified); live runtime/security hardening unverified**
 
 Goal: the controls that protect HTTP also protect events and projections.
 
 Acceptance:
-- [ ] Every event carries and is validated against `org_id`; cross-tenant reads are
-  impossible in tests.
-- [ ] Service-to-service authentication for producers/consumers (no shared ambient
-  trust), secrets never in repo or logs.
-- [ ] Schema validation rejects unknown/incompatible versions with a dead-letter path.
-- [ ] Audit events are emitted for replay, projection rebuild, and admin actions.
-- [ ] Threat model documented; no compliance certification claimed.
+- [x] Every event carries and is validated against `org_id`; cross-tenant reads
+  are impossible in tests - unified ingestion binds from service context,
+  rejects/dead-letters mismatched `org_id`, tenant-scoped read APIs/tests.
+- [x] Service-to-service authentication for producers/consumers (no shared ambient
+  trust), secrets never in repo or logs - `aegis_sk_` one-time secret, salted
+  HMAC-SHA256 keyed by `SECRET_KEY`, header credentials, scopes
+  `ingest:write|events:read|events:consume`, expiry/rotation/revocation, admin
+  routes, per-client rate limit.
+- [x] Schema validation rejects unknown/incompatible versions with a dead-letter
+  path - envelope registry validation + dead-letter with payload SHA-256 only.
+- [x] Audit events are emitted for replay, projection rebuild, and admin actions -
+  `PROJECTION_REBUILT`, `ANALYTICS_BACKFILL_REPLAYED`, `SERVICE_CLIENT_*`,
+  `UNIFIED_INGESTION_*` audit actions tested.
+- [x] Threat model documented; no compliance certification claimed -
+  `docs/v3/THREAT_MODEL.md`.
+- [ ] Live multi-service runtime verification and independent security review -
+  **blocked** by unavailable Docker/live backends; dependency audit and full
+  repository secret scan not run in this session.
+
+Evidence:
+- `apps/api/app/models/service_client.py`,
+  `apps/api/app/services/service_auth.py`,
+  `apps/api/app/services/unified_ingestion.py`,
+  `apps/api/app/api/v1/service_clients.py`, `apps/api/app/api/v1/ingestion.py`,
+  `apps/api/app/core/service_dependencies.py`,
+  `apps/api/alembic/versions/0012_service_clients.py`,
+  `tests/test_service_ingestion_security.py` (**8 passed**), `docs/v3/THREAT_MODEL.md`.
+- Flags and env examples updated (`.env.example`, config); all default false.
+  XRPL continuous events are additionally flag-gated by
+  `XRPL_CONTINUOUS_EVENTS_ENABLED` and emit source `xrpl`; regression
+  `tests/test_xrpl_continuous_events.py` **3 passed**, `test_xrpl_connector.py`
+  **5 passed**, `test_event_outbox_ingestion.py` **9 passed**,
+  `test_event_producers.py` **13 passed**.
 
 ---
 
-## Phase 9 — Observability, benchmarks, and failure drills
+## Phase 9 - Observability, benchmarks, and failure drills
 
-Status: **NOT STARTED**
+Status: **IMPLEMENTED (fake-backed drills, SQLite metrics, real SQLite laptop benchmark); live infra drills unverified**
 
 Goal: measurable claims only.
 
 Acceptance:
-- [ ] Metrics: ingest rate, consumer lag, feature freshness, projection lag, error rate.
-- [ ] Reproducible benchmark script (hardware, dataset, warm/cold, p50/p95) with raw
-  output committed under `docs/v3/evidence/`.
-- [ ] Failure drills: broker down, Redis down, Neo4j down, ClickHouse down, replay
-  storm; each degrades explicitly and recovers.
-- [ ] No metric is copied from a prior report or fabricated.
+- [x] Metrics: ingest rate, consumer lag, feature freshness, projection lag, error
+  rate - added Prometheus gauges in `core/observability.py` and computed live in
+  `/metrics`: `aegis_event_ingest_rate_per_minute`,
+  `aegis_event_consumer_lag_seconds`, `aegis_event_outbox_pending|failed|dead_letter`,
+  `aegis_event_error_rate`, `aegis_feature_store_*`,
+  `aegis_neo4j_projection_lag_seconds`, `aegis_clickhouse_available`.
+  `tests/test_phase9_metrics.py` **2 passed**.
+- [x] Reproducible benchmark script (hardware, dataset, warm/cold, p50/p95) with
+  raw output under `docs/v3/evidence/` - `scripts/benchmark_v3_event_plane.py`;
+  real run 2026-12-18 on synthetic SQLite laptop profile produced
+  `docs/v3/evidence/2026-12-18-v3-event-plane-benchmark.{md,json}` (warm/cold
+  unified ingestion, simulator ticks, consumer single/batch drains, p50/p95,
+  hardware/RAM/Python/SQLite). Synthetic dataset labelled; no fabricated metrics.
+- [x] Failure drills: broker down, Redis down, Neo4j down, ClickHouse down, replay
+  storm; each degrades explicitly and recovers - `tests/test_phase9_failure_drills.py`
+  **5 passed** with fakes/failing callables, asserting PENDING/no published row,
+  rollback of `event_processed`, sanitized error, retry recovery; replay storm
+  15 duplicates/0 published/audited rebuild.
+- [x] Tenant reconciliation CLI/report: `apps/api/app/services/reconciliation.py`
+  + `scripts/reconcile_v3.py` with explicit `OK|MISMATCH|INCOMPLETE|ERROR`,
+  per-store `OK|MISMATCH|UNAVAILABLE|INCOMPLETE|DISABLED`, sanitized CLI errors;
+  `tests/test_reconciliation.py` **5 passed**.
+- [ ] Failure drills against live Kafka/Redis/Neo4j/ClickHouse services and
+  production-volume benchmark - **blocked**: Docker/live backends unavailable;
+  live Redis/Neo4j/ClickHouse/Kafka evidence not produced.
 
 ---
 
-## Phase 10 — Release and readiness verdict
+## Phase 10 - Release and readiness verdict
 
-Status: **NOT STARTED**
+Status: **PARTIAL / release verdict NOT READY for full v3 runtime (blocked on live infrastructure verification)**
 
 Acceptance:
-- [ ] All prior phases either VERIFIED or explicitly BLOCKED with a reason.
-- [ ] Windows / RTX 4050 6 GB / 16 GB runbook tested in the supported profile.
-- [ ] Rollback plan for every migration and flag.
-- [ ] Final evidence-based verdict; “not ready” is an acceptable outcome.
+- [x] All prior phases either VERIFIED or explicitly BLOCKED with a reason -
+  Phases 0-3 retain recorded evidence; Phases 4-9 are implemented with
+  SQLite/fake/unit verification and explicit live-runtime blockers (Docker daemon
+  unavailable). No unverified runtime claim is labelled VERIFIED.
+- [ ] Windows / RTX 4050 6 GB / 16 GB runbook tested in the supported profile -
+  the SQLite/CPU laptop profile was exercised (focused suites, Vitest, Playwright
+  demo, Next build, benchmark on 15.71 GiB RAM host); the GPU/RTX 4050 path and
+  full optional-service Compose profile were not run.
+- [x] Rollback plan for every migration and flag - `docs/v3/RELEASE_AND_ROLLBACK.md`
+  updated for migrations 0011-0014 and all new flags (disable flag; optional
+  projections are derived/rebuildable; downgrade additive tables only after
+  backup).
+- [x] Final evidence-based verdict written - `docs/v3/UPGRADE_STATUS_AUDIT.md`
+  contains the previous-vs-current 21-component re-audit with honest verdicts,
+  test/evidence references and blockers.
+
+---
+
+---
+
+## 2026-12-18 live runtime verification closure
+
+Docker Desktop was started and isolated disposable services were run sequentially
+(PostgreSQL 16.14, TimescaleDB 2.32.3, Redis 7.4.9, Neo4j 5-community, ClickHouse 24.8,
+Redpanda 24.2.7) and removed afterwards; unrelated containers were untouched. Live evidence
+is under `docs/v3/evidence/2026-12-18-*` and the independent updated re-audit/verdict is
+`docs/v3/FINAL_COMPLETION_REPORT.md` (development readiness on isolated stack: verified;
+staging/production readiness: NOT READY due external blockers).
+
+| Phase | Updated status | Live evidence |
+| :--- | :--- | :--- |
+| 4 Neo4j | VERIFIED live (unit + real server) | `live-neo4j-integration.log` 2 passed, pipeline + failure fallback/backfill |
+| 5 ClickHouse | PARTIAL (live projection/backfill verified; broader endpoints remain) | `live-clickhouse-integration.log` 1 passed, failure drill backfill/reconciliation |
+| 6 Mule monitoring | VERIFIED live (backend/API + risk-history UI) | pipeline monitoring states/evidence; risk history live Playwright |
+| 7 Live monitoring UI | VERIFIED live (no demo/mocks) | `web-playwright-live.log` 1 passed; screenshots |
+| 8 Security/tenancy | VERIFIED live locally; staging hardening pending | pipeline isolation tests, secret scan 0 findings, pip-audit/npm audit 0 known vulnerabilities in API/venv (torch CUDA skipped) |
+| 9 Observability/reconciliation/drills | VERIFIED live on disposable stack | failure drills, ML outage, API restart, reconciliation mismatch/rebuild JSON |
+| 10 Release readiness | Development verified; staging NOT READY | `RELEASE_READINESS.md`, `FINAL_COMPLETION_REPORT.md`; staging/backup/WORM/CI/XRPL Testnet/licensed data/GPU remain blocked |
+
+Post-live implementation fixes: unified ingestion persists Transaction/Account rows in the
+same transaction as the outbox event; continuous ML maps payloads to dataset schemas;
+Redis schema v2 rolling windows/statistics/counterparty/reactivation/completeness + offline
+parity CLI; account risk-history endpoint/UI; `/simulator` UI; Kafka async `partitions_for`
+fix; `filelock==4.3.0` / `setuptools==84.1.0` pins. New docs:
+`ARCHITECTURE.md`, `API_REFERENCE.md`, `DEPLOYMENT_GUIDE.md`, `STREAMING_PIPELINE.md`,
+`FEATURE_ENGINE.md`, `NEO4J_GRAPH_MODEL.md`, `CLICKHOUSE_ANALYTICS.md`, `SIMULATOR_GUIDE.md`,
+`DATABASE_MIGRATION.md`, `DISASTER_RECOVERY.md`, `BENCHMARK_RESULTS.md`,
+`KNOWN_LIMITATIONS.md`, `RELEASE_READINESS.md`, `FINAL_COMPLETION_REPORT.md`.
 
 ---
 
 ## Known blockers / decisions needed
 
-1. **Docker daemon lifecycle on this host.** Docker Desktop was started for the
-   Phase 1b Compose closure (engine 29.9.3, Compose 5.7.0) and Compose is now
-   verified for the Phase 1b stack. `com.docker.service` itself may still report
-   Stopped while the Desktop backend runs, and the daemon is not guaranteed to be
-   running after a reboot; start Docker Desktop before any later Compose-based
-   phase. Timescale, Neo4j and ClickHouse are not yet implemented or verified;
-   implementation can proceed with contract tests and flag-gated adapters, but
-   those phases still need a running runtime (local Docker or a remote endpoint)
-   to reach `VERIFIED`.
-2. **Laptop profile.** Running all four new services simultaneously on 16 GB is not
-   realistic. The plan must define a minimal profile (e.g. SQLite/Postgres + outbox +
-   Redis) and optional profiles for Kafka/Neo4j/ClickHouse.
-3. **Scope.** v3 is a multi-phase build, not a single change. Each phase lands behind
-   a flag with its own migration and tests; no phase replaces the working v2 path.
+1. **Docker daemon lifecycle on this host.** Docker Desktop was not running at first in
+   this session (`docker info` failed; local service ports closed); it was started for live
+   verification and disposable services were run and removed. Compose optional profiles
+   (`analytics`: Neo4j + ClickHouse; `streaming`: Redpanda) are configured and services were
+   verified individually, but the full `docker compose --profile ... up` lifecycle was not
+   exhaustively run. Optional Compose profiles require explicit
+   `NEO4J_PASSWORD`/`CLICKHOUSE_PASSWORD` env values (no committed default); `.env.example`
+   leaves them blank. Start Docker Desktop or provide isolated/staging endpoints for
+   staging verification and backup/restore/WORM checks.
+2. **Laptop profile.** Running all optional services simultaneously on 16 GB is
+   not realistic. The default Compose profile remains Postgres + Redis + ML +
+   API/worker/beat + web + prometheus; Neo4j/ClickHouse/Redpanda are opt-in
+   profiles, and all v3 feature flags default `false`. Validated in this session:
+   SQLite/CPU profile only, not the optional-service stack.
+3. **Scope / branch state.** v3 remains a multi-phase build on
+   `fix/audit-findings-v1`; work is uncommitted, not pushed, and not merged to
+   `main`. TimescaleDB remains a shadow store with no automatic authoritative
+   cutover. No compliance certification, no autonomous account freeze/payment,
+   and no synthetic data presented as live/customer evidence.
+
+---
+
+## Final Hardening Phase (2026-12-18) - Closure Re-Audit
+
+**Final verdict:** `CONDITIONAL STAGING READY` (local candidate verified for isolated staging
+after host prerequisites; production NOT READY; no banking-grade claim). See
+`FINAL_HARDENING_TRACKER.md` (H-01..H-16), `FINAL_RELEASE_READINESS.md`,
+`STAGING_RELEASE_GATE.md`, `STAGING_DEPLOYMENT_GUIDE.md` and `KNOWN_LIMITATIONS.md`.
+
+### Closed in final phase
+
+- **Kafka application consumer group (H-01 PASS):** business consumer, retries/sanitized DLQ,
+  manual offsets, lag metric/status, rebalance listener, worker task, CLI, config flags,
+  optional `Dockerfile.kafka`/`kafka-consumer` service; unit 4 passed + live Redpanda 1 passed;
+  broker interruption/restart recovery PASS.
+- **Redis features v3 + AOF (H-02 PASS):** currency/cold-start/derived features + parity;
+  live 15 passed; AOF restart persistence PASS.
+- **ClickHouse analytics (H-04 PASS):** 9 endpoints total (added throughput, volume,
+  risk distribution, alert trends, investigation summary, projection health); unit + live CH
+  parity tests passed.
+- **Alert/case/evidence + functional audit (H-03/H-05/H-16 PASS):** continuous ML alert dedup,
+  deep escalation idempotency, case/evidence tests; live browser audit of production Next.js
+  standalone + real FastAPI across 14/14 routes and 6/6 interactions with 0 page/console
+  errors and 0 unexpected 5xx (`2026-12-18-live-dashboard-audit.json`).
+- **Model validation (H-06 PASS_WITH_FINDINGS):** 13 tabular artifacts re-scored, 0 failed,
+  0 hard label/ID leakage, parity max 4.9e-7; PaySim balance-feature/stale-metadata findings
+  and composite not-recomputed declared; no real-bank validation.
+- **Database integrity/backup restore (H-07 PASS):** PostgreSQL 16 constraints/FK/unique/
+  tenant/audit chain verified; real `pg_dump -Fc` + `pg_restore` 0 rows lost, digests/Alembic/
+  chain hashes identical. TimescaleDB remains shadow-only.
+- **Docker profiles (H-08 PASS_WITH_HOST_LIMIT):** base + all named profiles config valid;
+  healthchecks/resource limits/grace periods; fixed Neo4j `NEO4J_PASSWORD` strict-config
+  crash and 1 GB limit restart loop; `graph` profile lifecycle start/healthy/query/restart/down
+  verified; other heavy optional lifecycles not run (~1.9 GB free RAM).
+- **GPU (H-09 PASS):** real RTX 4050 CUDA vs CPU: XGBoost 2.34x, GNN 1.20x, transformer 3.77x;
+  parity <=5.07e-6; VRAM <=24 MB peak reserved.
+- **Security (H-10 PASS_WITH_GAPS):** Bandit/ruff SAST 0, secret scan 0, pip-audit 0, npm prod
+  audit 0, SBOMs; 21 dev-tool npm advisories and no container scan/pentest remain.
+- **Recovery (H-11 PASS):** 4/4 new drills (PostgreSQL outage/restart, Redpanda interruption/
+  consumer restart, outbox crash lease recovery, Ollama fallback + SSRF block) plus prior drills.
+- **XRPL (H-12 PASS):** live read-only Testnet RPC poll/cursor/dedupe/unified ingestion/outbox/
+  WebSocket/stream/reconnect; fixed cursor range clamp bug + unit test (XRPL tests 9 passed).
+- **Performance (H-13 PASS_WITH_LIMITS):** sustained 10 & 25 TPS, 50/100/250 not sustained
+  (producer plateau ~32-33 TPS) but all drained with 0 loss; 1000 TPS not supported/claimed.
+- **CI/docs (H-14/H-15):** workflows updated and local equivalents passed; all required v3
+  reports created; working tree remains uncommitted.
+
+### Local CI-equivalent results
+
+- Backend focused suites: **83 passed, 11 skipped** in 251.64 s
+  (`logs-2026-12-18/local-ci-backend-tests.log`; skips are live-service env-gated tests
+  verified separately in their live logs).
+- Ruff `E4,E7,E9,F` across `apps/api`, `ml`, `scripts`, `tests`: **All checks passed** after
+  removing 21 unused imports/variables (15 safe auto-fixes + 6 manual fixes); Ruff `S`
+  (`--ignore S110,S112`) on `apps/api/app ml`: **All checks passed**.
+- Frontend: ESLint **0 errors / 15 pre-existing warnings**; Vitest **13 files / 69 tests
+  passed**; `tsc --noEmit` **exit 0** (`logs-2026-12-18/local-ci-web-{lint,vitest,tsc}.log`).
+- Hosted GitHub Actions: not executed (unavailable in this session).
+

@@ -19,13 +19,25 @@ jobs:
         run: |
           pip install -r apps/api/requirements.txt
           pip install --index-url https://download.pytorch.org/whl/cpu torch==2.11.0+cpu
-          pip install pytest pytest-asyncio pytest-cov ruff pip-audit bandit
+          pip install pytest pytest-asyncio pytest-cov ruff pip-audit bandit cyclonedx-bom
       - name: Ruff Static Lint
         run: ruff check --select E4,E7,E9,F apps/api ml scripts tests
-      - name: Security SAST & Dependency Audit
+      - name: Ruff Security Rules (bandit subset)
+        run: ruff check --select S --ignore S110,S112 apps/api/app ml
+      - name: Security SAST, Dependency Audit, Secret Scan & SBOM
         run: |
           bandit -r apps/api/app ml -ll
           pip-audit -r apps/api/requirements.txt
+          pip-audit -r requirements-optional.txt
+          python scripts/secret_scan_v3.py ci-secret-scan.json
+          cyclonedx-py requirements apps/api/requirements.txt -o api-sbom.cdx.json
+      - name: Upload Security Evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: aegis-security-evidence
+          path: |
+            api-sbom.cdx.json
+            ci-secret-scan.json
       - name: Core Unit, Security & Distributed Jobs Suites (with Coverage)
         # Gateway/event-plane tests run on Python 3.13. ML/parity suites use
         # Python 3.12 in the ml-parity job below so they are not silently skipped.
@@ -135,6 +147,15 @@ jobs:
           cache-dependency-path: apps/web/package-lock.json
       - run: npm ci
       - run: npx tsc --noEmit
+      - run: npm run lint
+      - run: npm test
       - run: npm run build
-      - name: Audit Production Dependencies (Informational)
-        run: npm audit --omit=dev || true
+      - name: Audit Production Dependencies (blocking)
+        run: npm audit --omit=dev --audit-level=high
+      - name: Generate Web CycloneDX SBOM
+        run: npm sbom --sbom-format cyclonedx > web-sbom.cdx.json
+      - name: Upload Web SBOM
+        uses: actions/upload-artifact@v4
+        with:
+          name: aegis-web-sbom
+          path: apps/web/web-sbom.cdx.json

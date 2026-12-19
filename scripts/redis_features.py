@@ -1,14 +1,16 @@
-"""Inspect and clear the Phase 3 Redis online feature store.
+"""Inspect, reconcile and clear the Phase 3 Redis online feature store.
 
 Examples:
     python scripts/redis_features.py status
     python scripts/redis_features.py status --org-id <uuid>
     python scripts/redis_features.py read --org-id <uuid> --entity-id ACC_001
+    python scripts/redis_features.py parity --org-id <uuid> --entity-id ACC_001
     python scripts/redis_features.py clear --org-id <uuid> --yes
 
 Everything goes through the bounded ``SCAN`` helpers in
-``app.services.feature_store`` (never ``KEYS *``). ``clear`` deletes only one
-tenant's namespace and requires an explicit ``--yes``.
+``app.services.feature_store`` (never ``KEYS *``). ``parity`` compares the
+online Redis projection with SQL-offline rolling aggregates; it is read-only.
+``clear`` deletes only one tenant's namespace and requires an explicit ``--yes``.
 """
 from __future__ import annotations
 
@@ -43,6 +45,32 @@ async def _run(args: argparse.Namespace) -> dict[str, Any]:
         if not args.org_id or not args.entity_id:
             raise SystemExit("read requires --org-id and --entity-id")
         return await get_entity_features(args.org_id, args.entity_id)
+    if args.command == "parity":
+        if not args.org_id or not args.entity_id:
+            raise SystemExit("parity requires --org-id and --entity-id")
+        from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+        from app.core.config import settings
+        from app.db.database import build_async_engine
+        from app.services.feature_store import compare_online_offline_features
+
+        engine = build_async_engine(args.database_url or settings.DATABASE_URL)
+        factory = async_sessionmaker(
+            engine,
+            class_=AsyncSession,
+            expire_on_commit=False,
+            autoflush=False,
+        )
+        try:
+            async with factory() as db:
+                return await compare_online_offline_features(
+                    db,
+                    args.org_id,
+                    args.entity_id,
+                    tolerance=float(args.tolerance),
+                )
+        finally:
+            await engine.dispose()
     if args.command == "clear":
         if not args.org_id:
             raise SystemExit("clear requires --org-id")
@@ -63,6 +91,14 @@ def main() -> int:
     p_read.add_argument("--org-id", required=True)
     p_read.add_argument("--entity-id", required=True)
 
+    p_parity = sub.add_parser(
+        "parity", help="compare Redis online features against SQL offline aggregates"
+    )
+    p_parity.add_argument("--org-id", required=True)
+    p_parity.add_argument("--entity-id", required=True)
+    p_parity.add_argument("--database-url", default=None)
+    p_parity.add_argument("--tolerance", type=float, default=1e-3)
+
     p_clear = sub.add_parser("clear", help="delete one tenant's feature namespace")
     p_clear.add_argument("--org-id", required=True)
     p_clear.add_argument("--yes", action="store_true")
@@ -77,6 +113,8 @@ def main() -> int:
     if args.command == "read" and payload.get("status") == "UNAVAILABLE":
         return 2
     if args.command == "status" and payload.get("status") == "UNAVAILABLE":
+        return 2
+    if args.command == "parity" and payload.get("status") != "MATCH":
         return 2
     return 0
 

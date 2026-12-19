@@ -359,6 +359,46 @@ async def _apply_event(db: AsyncSession, envelope: EventEnvelope) -> bool:
         from app.services.feature_store import apply_transaction_event_from_envelope
 
         await apply_transaction_event_from_envelope(envelope)
+    # Phase 4 opt-in projection: transaction events also upsert the Neo4j graph
+    # (tenant-scoped MERGE on natural keys). A Neo4j failure propagates so the
+    # outbox consumer rolls back event_processed and retries; replay is
+    # idempotent because the write contains no incrementing counters.
+    if (
+        envelope.event_type == "transaction.ingested"
+        and settings.NEO4J_PROJECTION_ENABLED
+    ):
+        from app.services.neo4j_graph import project_transaction_event_from_envelope
+
+        await project_transaction_event_from_envelope(envelope)
+    # Phase 5 opt-in projection: every validated outbox event is appended to the
+    # ClickHouse analytics tables (plus derived score rows). A ClickHouse failure
+    # propagates so the consumer retries; event-id filtering makes replay safe.
+    if settings.CLICKHOUSE_ENABLED:
+        from app.services.clickhouse_analytics import project_event_to_clickhouse
+
+        await project_event_to_clickhouse(envelope)
+    # Phase 6 opt-in projection: supported events append to the tenant's
+    # monitoring evidence timeline and optionally trigger the explicit policy.
+    if settings.MULE_MONITORING_ENABLED:
+        from app.services.mule_monitoring import record_monitoring_from_envelope
+
+        await record_monitoring_from_envelope(db, envelope)
+    # Continuous ML fast path: consumes validated transaction events and writes
+    # an idempotent decision. Transient ML outages are recorded as UNAVAILABLE
+    # decisions rather than dead-lettering the underlying transaction.
+    if (
+        envelope.event_type == "transaction.ingested"
+        and settings.CONTINUOUS_ML_ENABLED
+    ):
+        from app.services.continuous_ml import score_transaction_event_from_envelope
+
+        await score_transaction_event_from_envelope(db, envelope)
+    # Optional Kafka sink: only active when explicitly enabled. Failures
+    # propagate so the outbox consumer retries instead of claiming delivery.
+    if settings.KAFKA_ENABLED:
+        from app.services.kafka_transport import publish_envelope
+
+        await publish_envelope(envelope)
     return True
 
 
@@ -512,7 +552,11 @@ def _record_latency(result: ConsumeResult, elapsed_seconds: float) -> None:
 
 
 async def rebuild_projection(
-    session_factory: Callable[[], AsyncSession], org_id: str, *, limit: int | None = None
+    session_factory: Callable[[], AsyncSession],
+    org_id: str,
+    *,
+    limit: int | None = None,
+    actor_id: str | None = None,
 ) -> dict[str, int]:
     """Drop and replay one tenant's projection from the outbox.
 
@@ -560,6 +604,29 @@ async def rebuild_projection(
             update(EventProjection)
             .where(EventProjection.org_id == org_uuid)
             .values(rebuilt_at=utcnow())
+        )
+        await db.commit()
+
+    # Phase 8: a projection rebuild is an audited administrative action.
+    from app.services.audit_log import append_event
+
+    async with session_factory() as db:
+        await append_event(
+            db,
+            org_id=org_uuid,
+            actor_id=actor_id or "system",
+            action="PROJECTION_REBUILT",
+            entity_type="EVENT_PROJECTION",
+            entity_id=str(org_uuid),
+            payload={
+                "replayed": replayed,
+                "skipped": skipped,
+                "limit": limit,
+            },
+            description=(
+                f"Rebuilt event projection for tenant {org_uuid}: "
+                f"{replayed} replayed, {skipped} skipped."
+            ),
         )
         await db.commit()
 

@@ -82,6 +82,7 @@ async def emit_transaction_ingested(
     account_balance: float | None = None,
     ja3_hash: str | None = None,
     producer: str = "aegis-api",
+    emit_enabled: bool | None = None,
 ) -> bool:
     """Emit one ``transaction.ingested`` event in the caller's transaction.
 
@@ -90,7 +91,9 @@ async def emit_transaction_ingested(
     retrying a producer never creates a second event or double-counts an entity's
     online features.
     """
-    if not transaction_events_enabled():
+    if emit_enabled is None:
+        emit_enabled = transaction_events_enabled()
+    if not (emit_enabled and settings.EVENT_OUTBOX_ENABLED):
         return False
     if occurred_at.tzinfo is None or occurred_at.tzinfo.utcoffset(occurred_at) is None:
         occurred_utc = occurred_at.replace(tzinfo=timezone.utc)

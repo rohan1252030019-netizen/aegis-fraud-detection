@@ -1,0 +1,257 @@
+{
+  "generated_at": "2026-12-18T15:32:15.614910+00:00",
+  "status": "PASS",
+  "mode": "live production Next.js build + real FastAPI API, NEXT_PUBLIC_DEMO_MODE=false on a disposable SQLite DB",
+  "synthetic_data_only": true,
+  "routes_checked": [
+    "/dashboard",
+    "/transactions",
+    "/accounts",
+    "/alerts",
+    "/cases",
+    "/graph",
+    "/models",
+    "/audit",
+    "/data-import",
+    "/batch-scoring",
+    "/live-scoring",
+    "/health",
+    "/live-monitoring",
+    "/simulator"
+  ],
+  "evidence": {
+    "routes": [
+      {
+        "route": "/dashboard",
+        "status": 200,
+        "h1_count": 1,
+        "heading": "Security & Fraud Overview",
+        "body_chars": 1851,
+        "demo_mode_visible": false,
+        "title": "AEGIS \u2014 Multi-Layer AML & Mule Detection Console",
+        "passed": true,
+        "screenshot": "docs/v3/evidence/2026-12-18-live-audit-dashboard.png"
+      },
+      {
+        "route": "/transactions",
+        "status": 200,
+        "h1_count": 1,
+        "heading": "Transaction Ledger",
+        "body_chars": 1428,
+        "demo_mode_visible": false,
+        "title": "AEGIS \u2014 Multi-Layer AML & Mule Detection Console",
+        "passed": true
+      },
+      {
+        "route": "/accounts",
+        "status": 200,
+        "h1_count": 1,
+        "heading": "Monitored Accounts",
+        "body_chars": 1352,
+        "demo_mode_visible": false,
+        "title": "AEGIS \u2014 Multi-Layer AML & Mule Detection Console",
+        "passed": true,
+        "screenshot": "docs/v3/evidence/2026-12-18-live-audit-accounts.png"
+      },
+      {
+        "route": "/alerts",
+        "status": 200,
+        "h1_count": 1,
+        "heading": "Security Alerts",
+        "body_chars": 1751,
+        "demo_mode_visible": false,
+        "title": "AEGIS \u2014 Multi-Layer AML & Mule Detection Console",
+        "passed": true,
+        "screenshot": "docs/v3/evidence/2026-12-18-live-audit-alerts.png"
+      },
+      {
+        "route": "/cases",
+        "status": 200,
+        "h1_count": 1,
+        "heading": "Case Management & Investigation",
+        "body_chars": 1544,
+        "demo_mode_visible": false,
+        "title": "AEGIS \u2014 Multi-Layer AML & Mule Detection Console",
+        "passed": true,
+        "screenshot": "docs/v3/evidence/2026-12-18-live-audit-cases.png"
+      },
+      {
+        "route": "/graph",
+        "status": 200,
+        "h1_count": 1,
+        "heading": "Graph Network Correlation",
+        "body_chars": 1318,
+        "demo_mode_visible": false,
+        "title": "AEGIS \u2014 Multi-Layer AML & Mule Detection Console",
+        "passed": true
+      },
+      {
+        "route": "/models",
+        "status": 200,
+        "h1_count": 1,
+        "heading": "Model Intelligence & Lifecycle",
+        "body_chars": 6403,
+        "demo_mode_visible": false,
+        "title": "AEGIS \u2014 Multi-Layer AML & Mule Detection Console",
+        "passed": true,
+        "screenshot": "docs/v3/evidence/2026-12-18-live-audit-models.png"
+      },
+      {
+        "route": "/audit",
+        "status": 200,
+        "h1_count": 1,
+        "heading": "Cryptographic Audit Trail",
+        "body_chars": 2060,
+        "demo_mode_visible": false,
+        "title": "AEGIS \u2014 Multi-Layer AML & Mule Detection Console",
+        "passed": true
+      },
+      {
+        "route": "/data-import",
+        "status": 200,
+        "h1_count": 1,
+        "heading": "Data Ingestion",
+        "body_chars": 2485,
+        "demo_mode_visible": false,
+        "title": "AEGIS \u2014 Multi-Layer AML & Mule Detection Console",
+        "passed": true
+      },
+      {
+        "route": "/batch-scoring",
+        "status": 200,
+        "h1_count": 1,
+        "heading": "Batch CSV Scoring",
+        "body_chars": 1507,
+        "demo_mode_visible": false,
+        "title": "AEGIS \u2014 Multi-Layer AML & Mule Detection Console",
+        "passed": true
+      },
+      {
+        "route": "/live-scoring",
+        "status": 200,
+        "h1_count": 1,
+        "heading": "Live ML Scoring",
+        "body_chars": 1800,
+        "demo_mode_visible": false,
+        "title": "AEGIS \u2014 Multi-Layer AML & Mule Detection Console",
+        "passed": true
+      },
+      {
+        "route": "/health",
+        "status": 200,
+        "h1_count": 1,
+        "heading": "System Health",
+        "body_chars": 905,
+        "demo_mode_visible": false,
+        "title": "AEGIS \u2014 Multi-Layer AML & Mule Detection Console",
+        "passed": true,
+        "screenshot": "docs/v3/evidence/2026-12-18-live-audit-health.png"
+      },
+      {
+        "route": "/live-monitoring",
+        "status": 200,
+        "h1_count": 1,
+        "heading": "Live Monitoring",
+        "body_chars": 2735,
+        "demo_mode_visible": false,
+        "title": "AEGIS \u2014 Multi-Layer AML & Mule Detection Console",
+        "passed": true,
+        "screenshot": "docs/v3/evidence/2026-12-18-live-audit-live-monitoring.png"
+      },
+      {
+        "route": "/simulator",
+        "status": 200,
+        "h1_count": 1,
+        "heading": "Streaming Simulator",
+        "body_chars": 1597,
+        "demo_mode_visible": false,
+        "title": "AEGIS \u2014 Multi-Layer AML & Mule Detection Console",
+        "passed": true,
+        "screenshot": "docs/v3/evidence/2026-12-18-live-audit-simulator.png"
+      }
+    ],
+    "interactions": {
+      "login": {
+        "login_status": 200,
+        "url": "http://127.0.0.1:3000/dashboard",
+        "demo_mode_visible": false,
+        "demo_mode_badge": false,
+        "passed": true
+      },
+      "live_monitoring": {
+        "recent_tenant_events_visible": true,
+        "seeded_entity_visible": true,
+        "sse_connected_visible": true,
+        "timeline_api_status": 200,
+        "timeline_api_entity": "ACC-LIVE-AUDIT-1",
+        "timeline_api_events": 2,
+        "timeline_api_evidence": 1,
+        "timeline_empty": false,
+        "timeline_events_label": true,
+        "timeline_evidence_label": true,
+        "passed": true
+      },
+      "account_risk_history": {
+        "heading": true,
+        "risk_history_api_status": 200,
+        "risk_timeline_entries": 1,
+        "alerts": 1,
+        "recent_transactions": 2,
+        "monitoring_status": "OPERATIONAL",
+        "continuous_ml_status": "DISABLED",
+        "timeline_label": true,
+        "monitoring_label": true,
+        "passed": true
+      },
+      "simulator": {
+        "run_created": true,
+        "paused": true,
+        "stopped": true,
+        "passed": true
+      },
+      "cases_controls": {
+        "target_account_input": true,
+        "seeded_case_visible": true,
+        "passed": true
+      },
+      "audit_controls": {
+        "seal_checkpoint_button": true,
+        "verify_controls": true,
+        "passed": true
+      }
+    },
+    "page_errors": [],
+    "console_errors": [],
+    "unexpected_5xx": [],
+    "login_api": {
+      "status": 200,
+      "ok": true
+    },
+    "passed": true
+  },
+  "boot": {
+    "api_live_status": 200,
+    "web_login_status": 200,
+    "seeded": {
+      "tx_id": "TX-LIVE-AUDIT-1",
+      "account_id": "ACC-LIVE-AUDIT-1"
+    }
+  },
+  "summary": {
+    "routes_total": 14,
+    "routes_passed": 14,
+    "route_failures": [],
+    "interactions": {
+      "login": true,
+      "live_monitoring": true,
+      "account_risk_history": true,
+      "simulator": true,
+      "cases_controls": true,
+      "audit_controls": true
+    },
+    "page_errors": 0,
+    "console_errors": 0,
+    "unexpected_5xx": 0
+  },
+  "duration_seconds": 80.23
+}
