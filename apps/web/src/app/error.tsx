@@ -26,7 +26,7 @@ export default function GlobalError({
           The console does not substitute synthetic data for a failed request. Inspect the
           message below, then retry.
         </p>
-        <pre className="mt-3 overflow-x-auto rounded bg-background p-3 text-[11px] font-mono text-foreground/90">
+        <pre className="mt-3 overflow-x-auto rounded bg-background p-3 text-2xs font-mono text-foreground/90">
           {error.digest ? `digest: ${error.digest}\n` : ""}
           {error.message || "Unknown rendering error"}
         </pre>

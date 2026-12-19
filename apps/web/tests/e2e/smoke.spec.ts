@@ -17,6 +17,8 @@ const ROUTES: Array<{ path: string; heading: RegExp }> = [
   { path: "/models", heading: /model intelligence/i },
   { path: "/audit", heading: /audit trail/i },
   { path: "/health", heading: /system health/i },
+  { path: "/live-monitoring", heading: /live monitoring/i },
+  { path: "/simulator", heading: /streaming simulator/i },
   { path: "/data-import", heading: /data ingestion/i },
 ];
 

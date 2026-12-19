@@ -192,7 +192,7 @@ export function MlCaseEvidencePanel({ caseItem, onCaseUpdated }: MlCaseEvidenceP
             </div>
             <div className="flex flex-wrap gap-1.5 pt-1">
               {(Array.isArray(evidence.nodes) ? evidence.nodes : []).map((n: any) => (
-                <Badge key={String(n.id)} variant="outline" className="font-mono text-[11px]">
+                <Badge key={String(n.id)} variant="outline" className="font-mono text-2xs">
                   {String(n.id)}
                 </Badge>
               ))}

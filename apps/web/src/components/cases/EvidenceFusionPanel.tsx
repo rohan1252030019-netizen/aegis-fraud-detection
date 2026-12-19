@@ -63,7 +63,7 @@ export function EvidenceFusionPanel({ data }: { data: any }) {
               ? `${Math.round(risk.confidence * 100)}%`
               : "not reported"}
           </p>
-          <p className="mt-1.5 font-mono text-[11px] text-warning">
+          <p className="mt-1.5 font-mono text-2xs text-warning">
             {risk?.score_type || v2?.score_type || "UNVALIDATED_RISK_INDEX"} · Calibration:{" "}
             {risk?.calibration_status || v2?.calibration_status || "not reported"}
           </p>
@@ -72,7 +72,7 @@ export function EvidenceFusionPanel({ data }: { data: any }) {
           {abstain ? (
             <>
               <div className="font-mono text-2xl font-semibold text-warning">ABSTAIN</div>
-              <span className="text-[11px] text-muted-foreground">No automated decision</span>
+              <span className="text-2xs text-muted-foreground">No automated decision</span>
             </>
           ) : (
             <>
@@ -80,7 +80,7 @@ export function EvidenceFusionPanel({ data }: { data: any }) {
                 {risk?.composite_score ?? "—"}
                 <span className="text-sm font-normal text-muted-foreground">/100</span>
               </div>
-              <span className="text-[11px] text-muted-foreground">Composite risk index</span>
+              <span className="text-2xs text-muted-foreground">Composite risk index</span>
             </>
           )}
         </div>
@@ -182,7 +182,7 @@ export function EvidenceFusionPanel({ data }: { data: any }) {
         <LayerChips title="Excluded layers" layers={excludedLayers} />
 
         {v2 && (
-          <div className="grid gap-2 border-t border-border/50 pt-3 text-[11px] sm:grid-cols-2">
+          <div className="grid gap-2 border-t border-border/50 pt-3 text-2xs sm:grid-cols-2">
             <Field label="Active primary model" value={v2.active_primary_model} mono />
             <Field label="Model version" value={v2.model_version} mono />
             <Field label="Composite v2" value={v2.composite_v2_score} mono />
@@ -208,7 +208,7 @@ export function EvidenceFusionPanel({ data }: { data: any }) {
           </div>
         )}
 
-        <p className="flex items-start gap-1.5 text-[11px] text-muted-foreground">
+        <p className="flex items-start gap-1.5 text-2xs text-muted-foreground">
           <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>
             {risk?.calibration_note ||

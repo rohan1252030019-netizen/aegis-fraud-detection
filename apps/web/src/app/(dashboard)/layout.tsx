@@ -6,30 +6,44 @@ import { Sidebar } from "@/components/layout/Sidebar";
 import { Navbar } from "@/components/layout/Navbar";
 import { ApiModeBanner } from "@/components/layout/ApiModeBanner";
 import { RiskIndexDisclosure } from "@/components/layout/RiskIndexDisclosure";
+import { ToastProvider } from "@/components/ui/toast";
 import { isDemoMode } from "@/lib/api";
 import { AUTH_TOKEN_KEY, cacheAuthUser, clearAuthSession } from "@/hooks/useAuth";
 import { useMe } from "@/hooks/api";
+import { cn } from "@/lib/utils";
 
-export default function DashboardLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+const SIDEBAR_KEY = "aegis-sidebar-collapsed";
+
+export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const [authorized, setAuthorized] = useState(false);
 
   useEffect(() => {
     if (isDemoMode() || localStorage.getItem(AUTH_TOKEN_KEY)) {
       setAuthorized(true);
-      return;
+    } else {
+      clearAuthSession();
+      router.replace("/login");
     }
-    clearAuthSession();
-    router.replace("/login");
+    try {
+      setCollapsed(localStorage.getItem(SIDEBAR_KEY) === "1");
+    } catch {
+      // storage unavailable
+    }
   }, [router]);
 
-  // Refresh the identity from the backend. The role/org shown in the shell must
-  // come from `GET /auth/me`, not from a stale localStorage guess.
+  useEffect(() => {
+    try {
+      if (collapsed) localStorage.setItem(SIDEBAR_KEY, "1");
+      else localStorage.removeItem(SIDEBAR_KEY);
+    } catch {
+      // storage unavailable
+    }
+  }, [collapsed]);
+
+  // Refresh the identity from the backend so role shown in the shell is authoritative.
   const me = useMe(authorized);
   useEffect(() => {
     if (me.data) cacheAuthUser(me.data);
@@ -44,35 +58,44 @@ export default function DashboardLayout({
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex">
-      {/* Desktop Sidebar */}
-      <div className="hidden w-60 shrink-0 md:block">
-        <Sidebar />
-      </div>
-
-      {/* Mobile Drawer */}
-      {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 md:hidden flex">
-          <div
-            className="fixed inset-0 bg-[hsl(220_30%_8%/0.32)] dark:bg-black/60"
-            onClick={() => setMobileMenuOpen(false)}
-            aria-hidden="true"
-          />
-          <div className="relative z-50">
-            <Sidebar onCloseMobile={() => setMobileMenuOpen(false)} />
-          </div>
+    <ToastProvider>
+      <div className="flex min-h-screen bg-background text-foreground">
+        {/* Desktop Sidebar spacer + fixed sidebar */}
+        <div
+          className={cn(
+            "hidden shrink-0 transition-[width] duration-200 md:block",
+            collapsed ? "w-[76px]" : "w-[264px]"
+          )}
+          aria-hidden="true"
+        />
+        <div className="hidden md:block">
+          <Sidebar collapsed={collapsed} onToggleCollapse={() => setCollapsed((value) => !value)} />
         </div>
-      )}
 
-      {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0">
-        <Navbar onOpenMobileMenu={() => setMobileMenuOpen(true)} />
-        <ApiModeBanner />
-        <RiskIndexDisclosure />
-        <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 md:px-6 lg:px-8">
-          {children}
-        </main>
+        {/* Mobile drawer */}
+        {mobileMenuOpen && (
+          <div className="fixed inset-0 z-50 flex md:hidden">
+            <div
+              className="fixed inset-0 bg-slate-950/45"
+              onClick={() => setMobileMenuOpen(false)}
+              aria-hidden="true"
+            />
+            <div className="relative z-50 animate-slide-in">
+              <Sidebar onCloseMobile={() => setMobileMenuOpen(false)} />
+            </div>
+          </div>
+        )}
+
+        {/* Main content */}
+        <div className="flex min-w-0 flex-1 flex-col">
+          <Navbar onOpenMobileMenu={() => setMobileMenuOpen(true)} />
+          <ApiModeBanner />
+          <RiskIndexDisclosure />
+          <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-6 sm:px-6 md:px-8 md:py-8">
+            {children}
+          </main>
+        </div>
       </div>
-    </div>
+    </ToastProvider>
   );
 }

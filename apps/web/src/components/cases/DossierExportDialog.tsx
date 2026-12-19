@@ -119,7 +119,7 @@ export function DossierExportDialog({ open, onClose, data, caseNumber, demo, onB
       widthClassName="max-w-2xl"
       footer={
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[11px] text-muted-foreground">
+          <span className="text-2xs text-muted-foreground">
             Draft export for compliance review · not a filed regulatory submission · not cryptographically signed.
           </span>
           <button
@@ -133,7 +133,7 @@ export function DossierExportDialog({ open, onClose, data, caseNumber, demo, onB
       }
     >
       {demo && (
-        <div className="mb-3 rounded-md border border-warning/25 bg-warning/[0.06] p-2.5 text-[11px] text-foreground">
+        <div className="mb-3 rounded-md border border-warning/25 bg-warning/[0.06] p-2.5 text-2xs text-foreground">
           Demo mode is on. Dossier export is disabled because the data is synthetic.
         </div>
       )}

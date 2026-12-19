@@ -24,16 +24,16 @@ export function Tabs({ value, onValueChange, children, className }: TabsProps) {
 export function TabsList({
   children,
   className,
-}: {
-  children: React.ReactNode;
-  className?: string;
-}) {
+  ...props
+}: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
+      role="tablist"
       className={cn(
-        "inline-flex h-9 items-center gap-0.5 rounded-md border border-border bg-muted p-0.5 text-muted-foreground",
+        "inline-flex min-h-10 max-w-full items-center gap-1 overflow-x-auto rounded-lg border border-border bg-muted/70 p-1 text-muted-foreground",
         className
       )}
+      {...props}
     >
       {children}
     </div>
@@ -57,12 +57,12 @@ export function TabsTrigger({
   return (
     <button
       type="button"
+      role="tab"
+      aria-selected={isSelected}
       onClick={() => context.onValueChange(value)}
       className={cn(
-        "focus-ring-self inline-flex h-full items-center justify-center gap-1.5 whitespace-nowrap rounded-[5px] px-3 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
-        isSelected
-          ? "bg-card text-foreground shadow-sm"
-          : "hover:text-foreground",
+        "focus-ring-self inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50",
+        isSelected ? "bg-card text-foreground shadow-xs" : "hover:bg-hover hover:text-foreground",
         className
       )}
     >

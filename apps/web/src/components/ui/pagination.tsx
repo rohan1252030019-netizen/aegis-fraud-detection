@@ -14,7 +14,6 @@ interface PaginationFooterProps {
   canNext: boolean;
   onPrev: () => void;
   onNext: () => void;
-  /** Noun shown in the footer, e.g. "accounts". */
   noun: string;
 }
 
@@ -33,7 +32,7 @@ export function PaginationFooter({
   if (total === 0) return null;
 
   return (
-    <div className="flex flex-col gap-2 border-t border-border/60 bg-muted/10 px-4 py-3 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-2 border-t border-border bg-muted/20 px-4 py-3 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
       <div>
         Showing <span className="font-medium text-foreground">{rangeStart}</span> to{" "}
         <span className="font-medium text-foreground">{rangeEnd}</span> of{" "}
@@ -45,12 +44,12 @@ export function PaginationFooter({
           size="sm"
           onClick={onPrev}
           disabled={!canPrev}
-          className="h-7 w-7 p-0"
+          className="h-8 w-8 p-0"
           aria-label={`Previous page of ${noun}`}
         >
           <ChevronLeft className="h-4 w-4" aria-hidden="true" />
         </Button>
-        <span className="font-mono text-xs" aria-live="polite">
+        <span className="tabular text-xs text-foreground" aria-live="polite">
           {page} / {totalPages}
         </span>
         <Button
@@ -58,7 +57,7 @@ export function PaginationFooter({
           size="sm"
           onClick={onNext}
           disabled={!canNext}
-          className="h-7 w-7 p-0"
+          className="h-8 w-8 p-0"
           aria-label={`Next page of ${noun}`}
         >
           <ChevronRight className="h-4 w-4" aria-hidden="true" />

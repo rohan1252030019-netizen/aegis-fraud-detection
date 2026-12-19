@@ -6,7 +6,6 @@ import { Skeleton } from "./skeleton";
 interface StatCardProps {
   title: string;
   value: string | number;
-  /** Kept for API compatibility; KPI cells no longer render decorative icon tiles. */
   icon?: LucideIcon;
   description?: string;
   trend?: {
@@ -22,19 +21,17 @@ interface StatCardProps {
 
 const badgeClasses = {
   default: "border-border bg-muted text-muted-foreground",
-  destructive: "border-danger/25 bg-danger/[0.07] text-danger",
-  warning: "border-warning/25 bg-warning/[0.07] text-warning",
-  success: "border-success/25 bg-success/[0.07] text-success",
-  cyan: "border-info/25 bg-info/[0.07] text-info",
+  destructive: "border-danger/25 bg-danger/10 text-danger",
+  warning: "border-warning/25 bg-warning/10 text-warning",
+  success: "border-success/25 bg-success/10 text-success",
+  cyan: "border-info/25 bg-info/10 text-info",
 };
 
-/**
- * One KPI cell. Designed to sit inside <StatGrid>, which draws the shared frame
- * and hairline dividers; used alone it carries its own border.
- */
+/** One KPI card: large readable value, short label, optional context line. */
 export function StatCard({
   title,
   value,
+  icon: Icon,
   description,
   trend,
   loading = false,
@@ -43,37 +40,44 @@ export function StatCard({
   className,
 }: StatCardProps) {
   return (
-    <div className={cn("min-w-0 bg-card px-5 py-4", className)}>
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium leading-4 text-muted-foreground">{title}</span>
-        {badge && (
-          <span
-            className={cn(
-              "inline-flex h-5 items-center rounded border px-1.5 text-2xs font-medium leading-none",
-              badgeClasses[badgeVariant]
-            )}
-          >
-            {badge}
-          </span>
-        )}
+    <div className={cn("min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs", className)}>
+      <div className="flex items-start justify-between gap-3">
+        <span className="text-[13px] font-medium leading-5 text-muted-foreground">{title}</span>
+        <div className="flex items-center gap-2">
+          {badge && (
+            <span
+              className={cn(
+                "inline-flex h-6 items-center rounded-full border px-2 text-2xs font-medium leading-none",
+                badgeClasses[badgeVariant]
+              )}
+            >
+              {badge}
+            </span>
+          )}
+          {Icon && (
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+              <Icon className="h-4 w-4" aria-hidden="true" />
+            </span>
+          )}
+        </div>
       </div>
 
-      <div className="mt-2 flex h-8 items-end">
+      <div className="mt-3 flex items-end">
         {loading ? (
-          <Skeleton className="h-7 w-20" />
+          <Skeleton className="h-9 w-24" />
         ) : (
-          <span className="tabular text-[26px] font-semibold leading-8 tracking-[-0.02em] text-foreground">
+          <span className="tabular text-[32px] font-semibold leading-10 tracking-[-0.03em] text-foreground">
             {value}
           </span>
         )}
       </div>
 
       {(description || trend) && (
-        <p className="mt-1.5 flex items-center gap-1.5 text-xs leading-5 text-muted-foreground">
+        <p className="mt-2 flex items-center gap-1.5 text-xs leading-5 text-muted-foreground">
           {trend && (
             <span
               className={cn(
-                "font-medium",
+                "font-semibold",
                 trend.neutral ? "text-muted-foreground" : trend.positive ? "text-success" : "text-danger"
               )}
             >
@@ -87,15 +91,9 @@ export function StatCard({
   );
 }
 
-/** Shared frame for a row of KPIs: one bordered panel split by hairlines, not separate cards. */
 export function StatGrid({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <div
-      className={cn(
-        "grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border shadow-xs lg:grid-cols-4",
-        className
-      )}
-    >
+    <div className={cn("grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4", className)}>
       {children}
     </div>
   );

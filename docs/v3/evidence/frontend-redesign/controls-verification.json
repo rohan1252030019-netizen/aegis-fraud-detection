@@ -1,0 +1,158 @@
+{
+  "generated_at": "2026-12-19T08:14:06.188566+00:00",
+  "base_url": "http://localhost:3000",
+  "backend": "http://127.0.0.1:8000",
+  "checks_total": 16,
+  "checks_passed": 16,
+  "checks_failed": [],
+  "page_errors": [],
+  "console_errors": [
+    "http://localhost:3000/login: Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ],
+  "console_errors_expected": [
+    "http://localhost:3000/login: Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ],
+  "console_errors_unexpected": [],
+  "checks": {
+    "login_error_handling": {
+      "passed": true,
+      "http_status": 401,
+      "alert_text": "Invalid email or password."
+    },
+    "sidebar_collapse_persistence": {
+      "passed": true,
+      "width_before": 264,
+      "width_collapsed": 76,
+      "width_after_reload": 76,
+      "width_expanded": 264
+    },
+    "profile_menu_and_quick_find": {
+      "passed": true,
+      "menu_has_email": true,
+      "options": [
+        "Security Alerts\n\nDetection triage, evidence and related cases"
+      ],
+      "deep_link_search_value": "UI_0010",
+      "deep_link_first_row": "AC\n\nACC_UI_0010\n\nMonitored account\n\n\tCONFIRMED_MULE\t\nCritica",
+      "graph_focus": "Focus: ACC_UI_0010"
+    },
+    "accounts_deep_link_tabs_pagination": {
+      "passed": true,
+      "deep_value": "ACC_UI",
+      "deep_rows": 20,
+      "range_before": "Showing 1 to 20 of 50272 accounts",
+      "range_page2": "Showing 21 to 40 of 50272 accounts",
+      "critical_rows": 11
+    },
+    "graph_zoom_center_and_account_link": {
+      "passed": true,
+      "node_count": 110,
+      "zoom_text": "100%",
+      "zoom_after_in": "130%",
+      "zoom_after_reset": "100%",
+      "zoom_after_fit": "52%",
+      "inspector_open": true,
+      "centered": true,
+      "view_account_href": "/accounts?search=ACC_UI_0068",
+      "account_deep_link_search": "ACC_UI_0068"
+    },
+    "transactions_filters": {
+      "passed": true,
+      "pressed_on": "true",
+      "pressed_off": "false",
+      "filter_rows": 15,
+      "filter_first": "TXN_9004\n\tACC_1001\tACC_2042\t$45,000.00\tSep 14, 2026, 11:00 AM\t\nUnknown / missing\n\t\nProcessed\nBank"
+    },
+    "alerts_triage_ack_resolve": {
+      "passed": true,
+      "ack_ok": true,
+      "resolve_ok": true,
+      "row_status_reflected": false,
+      "dialog_before": "Alert details\n\nAEGIS Multi-Layer Alert: High Risk Account ACC_1001\n\nHigh\nHigh\nNew\n\nAlert\n\nAEGIS Multi-Layer Alert: High "
+    },
+    "cases_note_and_save_controls": {
+      "passed": true,
+      "note_added_msg": true,
+      "note_visible": true,
+      "saved_msg": true,
+      "timeline_has_note": true
+    },
+    "live_monitoring_filter_timeline_details": {
+      "passed": true,
+      "type_options": [
+        "ALL",
+        "transaction.ingested"
+      ],
+      "filter_ok": true,
+      "filter_values": {
+        "selected_then": "transaction.ingested",
+        "heading": "Recent tenant events (9)",
+        "raw_type_matches": 9
+      },
+      "events_visible": true,
+      "evidence_visible": true,
+      "details_open": 12
+    },
+    "simulator_validation_controls_lifecycle": {
+      "passed": true,
+      "validation_ok": true,
+      "created": true,
+      "controls_msg": true,
+      "tps_updated": true,
+      "paused": true,
+      "resumed": true,
+      "tick_feedback": true,
+      "stopped": true
+    },
+    "live_scoring_reset_scenario_score": {
+      "passed": true,
+      "reset_ok": true,
+      "scenario_ok": true,
+      "scored": true,
+      "sample_score": "100.0%"
+    },
+    "batch_scoring_upload_results_download": {
+      "passed": true,
+      "rows_scored_visible": true,
+      "download_name": "baf_scored.csv",
+      "error_visible": false,
+      "results_text": "Rows scored"
+    },
+    "data_import_upload_pipeline_results": {
+      "passed": true,
+      "summary_visible": true,
+      "success_text": true,
+      "error_text": ""
+    },
+    "audit_filters_verify_export_dialogs": {
+      "passed": true,
+      "rows_initial": 50,
+      "auth_rows": 12,
+      "failed_rows": 0,
+      "filter_empty_ok": true,
+      "rows_restored": 50,
+      "success_rows": 47,
+      "success_ok": true,
+      "verify_ok": true,
+      "seal_dialog_open": true,
+      "seal_closed": true,
+      "export_name": "aegis-audit-manifest-0cde8a63-6bf2-41eb-a823-9422956dc24e.json",
+      "detail_ok": true
+    },
+    "models_health_dashboard_refresh": {
+      "passed": true,
+      "models_ok": true,
+      "health_ok": true,
+      "dash_ok": true,
+      "cards_before": 9,
+      "cards_after": 10
+    },
+    "profile_menu_sign_out": {
+      "passed": true,
+      "logged_out": true,
+      "re_login_url": "http://localhost:3000/dashboard"
+    }
+  },
+  "status": "PASS",
+  "duration_seconds": 171.77
+}

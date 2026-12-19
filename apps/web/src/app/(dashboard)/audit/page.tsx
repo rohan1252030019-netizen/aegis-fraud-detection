@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useAuditCheckpoints, useAuditEvents, useAuditVerify } from "@/hooks/api";
 import { usePermissions } from "@/components/ui/rbac";
 import { PermissionButton } from "@/components/ui/rbac";
@@ -15,6 +15,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
+import { SearchBar } from "@/components/ui/search-bar";
+import { Select } from "@/components/ui/select";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { formatDateTime } from "@/lib/format";
+import { TechnicalDetails } from "@/components/ui/technical-details";
+import { StatCard, StatGrid } from "@/components/ui/stat-card";
 import {
   AlertTriangle,
   Download,
@@ -39,11 +45,25 @@ export default function AuditPage() {
   const [confirmSeal, setConfirmSeal] = useState(false);
   const [sealing, setSealing] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [search, setSearch] = useState("");
+  const [outcomeFilter, setOutcomeFilter] = useState("ALL");
+  const [selectedEvent, setSelectedEvent] = useState<AuditEventItem | null>(null);
 
   const verify = verifyQuery.data;
   const status = auditChainStatus(verify?.status);
   const signingConfigured = verify?.signing?.signing_configured;
   const loading = eventsQuery.isLoading || verifyQuery.isLoading || checkpointsQuery.isLoading;
+
+  const filteredEvents = useMemo(() => {
+    const rows = eventsQuery.data?.items ?? [];
+    const query = search.trim().toLowerCase();
+    return rows.filter((event) => {
+      const matchesOutcome = outcomeFilter === "ALL" || (event.outcome ?? "").toUpperCase() === outcomeFilter;
+      const haystack = `${event.action} ${event.entity_type} ${event.entity_id ?? ""} ${event.actor_email ?? ""} ${event.entry_hash}`.toLowerCase();
+      return matchesOutcome && (!query || haystack.includes(query));
+    });
+  }, [eventsQuery.data, search, outcomeFilter]);
+
 
   function refresh() {
     void eventsQuery.refetch();
@@ -93,37 +113,42 @@ export default function AuditPage() {
     {
       key: "seq",
       header: "Seq",
-      className: "w-20",
+      className: "w-16 whitespace-nowrap",
       cell: (event) => <span className="font-mono text-xs">#{event.seq}</span>,
     },
     {
       key: "action",
       header: "Action",
+      className: "whitespace-nowrap",
       cell: (event) => <span className="font-mono text-xs font-medium">{event.action}</span>,
     },
     {
       key: "entity",
       header: "Entity",
       className: "w-44",
-      cell: (event) => (
-        <span className="font-mono text-[11px] text-muted-foreground">
-          {event.entity_type}
-          {event.entity_id ? ` · ${truncateMiddle(event.entity_id, 8, 6)}` : ""}
-        </span>
-      ),
+      cell: (event) => {
+        const entityText = `${event.entity_type}${event.entity_id ? ` · ${truncateMiddle(event.entity_id, 6, 4)}` : ""}`;
+        return (
+          <span className="block max-w-[160px] truncate font-mono text-2xs text-muted-foreground" title={entityText}>
+            {entityText}
+          </span>
+        );
+      },
     },
     {
       key: "actor",
       header: "Actor",
-      className: "w-52",
+      className: "w-40",
       cell: (event) => (
-        <span className="text-xs text-muted-foreground">{event.actor_email || "system"}</span>
+        <span className="block max-w-[150px] truncate text-xs text-muted-foreground" title={event.actor_email || "system"}>
+          {event.actor_email || "system"}
+        </span>
       ),
     },
     {
       key: "outcome",
       header: "Outcome",
-      className: "w-32",
+      className: "w-28 whitespace-nowrap",
       cell: (event) => (
         <span
           className={
@@ -139,13 +164,15 @@ export default function AuditPage() {
     {
       key: "hash",
       header: "Entry hash / key",
-      className: "w-56",
-      cell: (event) => (
-        <span className="font-mono text-[11px] text-muted-foreground" title={event.entry_hash}>
-          {truncateMiddle(event.entry_hash, 12, 8)}
-          {event.key_id ? ` (${event.key_id})` : " (unsigned)"}
-        </span>
-      ),
+      className: "w-44",
+      cell: (event) => {
+        const hashText = `${truncateMiddle(event.entry_hash, 10, 6)}${event.key_id ? ` (${event.key_id})` : " (unsigned)"}`;
+        return (
+          <span className="block max-w-[165px] truncate font-mono text-2xs text-muted-foreground" title={`${event.entry_hash}${event.key_id ? ` (${event.key_id})` : " (unsigned)"}`}>
+            {hashText}
+          </span>
+        );
+      },
     },
     {
       key: "created",
@@ -154,7 +181,7 @@ export default function AuditPage() {
       headerClassName: "text-right",
       cell: (event) => (
         <span className="whitespace-nowrap font-mono text-xs text-muted-foreground">
-          {event.created_at ? new Date(event.created_at).toLocaleString() : "not reported"}
+          {formatDateTime(event.created_at)}
         </span>
       ),
     },
@@ -255,42 +282,40 @@ export default function AuditPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border shadow-xs lg:grid-cols-4">
-        <div className="bg-card px-5 py-4">
-            <p className="text-xs text-muted-foreground">Verification</p>
-            <div className="mt-1 flex items-center gap-2">
-              {status.tone === "ok" ? (
-                <ShieldCheck className="h-4 w-4 text-success" aria-hidden="true" />
-              ) : status.tone === "bad" ? (
-                <ShieldAlert className="h-4 w-4 text-danger" aria-hidden="true" />
-              ) : (
-                <ShieldAlert className="h-4 w-4 text-warning" aria-hidden="true" />
-              )}
-              <span className="text-[22px] font-semibold leading-8">{loading ? "…" : status.label}</span>
-            </div>
-            {verify?.reason && <p className="mt-1 text-[11px] text-muted-foreground">{verify.reason}</p>}
-          </div>
-        <div className="bg-card px-5 py-4">
-            <p className="text-xs text-muted-foreground">Chained events</p>
-            <p className="mt-1 tabular text-[22px] font-semibold leading-8">
-              {typeof verify?.events === "number" ? verify.events : "not reported"}
-            </p>
-          </div>
-        <div className="bg-card px-5 py-4">
-            <p className="text-xs text-muted-foreground">Ed25519 signed</p>
-            <p className="mt-1 flex items-center gap-1.5 tabular text-[22px] font-semibold leading-8">
-                            {typeof verify?.signed_events === "number" ? verify.signed_events : "not reported"}
-            </p>
-          </div>
-        <div className="bg-card px-5 py-4">
-            <p className="text-xs text-muted-foreground">Anchored checkpoints</p>
-            <p className="mt-1 tabular text-[22px] font-semibold leading-8">
-              {typeof verify?.checkpoints_verified === "number"
-                ? verify.checkpoints_verified
-                : checkpointsQuery.data?.items?.length ?? "not reported"}
-            </p>
-          </div>
-      </div>
+      <StatGrid>
+        <StatCard
+          title="Verification"
+          value={verifyQuery.isLoading ? "..." : status.label}
+          icon={status.tone === "ok" ? ShieldCheck : ShieldAlert}
+          loading={verifyQuery.isLoading}
+          description={verify?.reason || "Chain integrity checked exactly as reported by the backend."}
+        />
+        <StatCard
+          title="Chained events"
+          value={typeof verify?.events === "number" ? verify.events : "not reported"}
+          icon={Link2}
+          loading={verifyQuery.isLoading}
+          description="Hash-chained events in this tenant scope."
+        />
+        <StatCard
+          title="Ed25519 signed"
+          value={typeof verify?.signed_events === "number" ? verify.signed_events : "not reported"}
+          icon={ShieldX}
+          loading={verifyQuery.isLoading}
+          description="Chain entries carrying an Ed25519 signature."
+        />
+        <StatCard
+          title="Anchored checkpoints"
+          value={
+            typeof verify?.checkpoints_verified === "number"
+              ? verify.checkpoints_verified
+              : checkpointsQuery.data?.items?.length ?? "not reported"
+          }
+          icon={RefreshCw}
+          loading={verifyQuery.isLoading || checkpointsQuery.isLoading}
+          description="External checkpoint proofs recorded outside mutable tables."
+        />
+      </StatGrid>
 
       {verify?.broken_at !== undefined && verify?.broken_at !== null && (
         <div className="rounded-md border border-danger/25 bg-danger/[0.06] p-3.5 text-sm text-foreground">
@@ -331,27 +356,60 @@ export default function AuditPage() {
         </CardContent>
       </Card>
 
-      <div className="overflow-hidden rounded-lg border border-border/70 bg-card">
-        <div className="flex items-center justify-between border-b border-border/60 px-4 py-3">
-          <h2 className="text-sm font-semibold">Recent tenant audit events</h2>
-          <span className="font-mono text-[11px] text-muted-foreground">
-            {eventsQuery.data?.total ?? 0} total
-          </span>
+      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
+        <div className="flex flex-col gap-3 border-b border-border px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <h2 className="text-[15px] font-semibold text-foreground">Recent tenant audit events</h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {eventsQuery.data?.total ?? 0} total recorded events. Select a row to inspect details.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Select
+              aria-label="Filter by outcome"
+              value={outcomeFilter}
+              onChange={(event) => setOutcomeFilter(event.target.value)}
+              containerClassName="w-36 shrink-0"
+              className="h-9 w-full text-xs"
+            >
+              <option value="ALL">All outcomes</option>
+              <option value="SUCCESS">Success</option>
+              <option value="FAILED">Failed</option>
+              <option value="DENIED">Denied</option>
+            </Select>
+            <SearchBar
+              placeholder="Search action, actor, entity"
+              aria-label="Search audit events"
+              value={search}
+              onValueChange={setSearch}
+              containerClassName="w-full sm:w-64"
+            />
+          </div>
         </div>
         <DataTable
+          className="rounded-none border-0 shadow-none"
           columns={columns}
-          rows={eventsQuery.data?.items ?? []}
+          rows={filteredEvents}
+          onRowClick={(event) => setSelectedEvent(event)}
           rowKey={(event) => event.id}
           loading={eventsQuery.isLoading}
           empty={{
             icon: ShieldAlert,
             title: "No audit events",
-            description: "The tenant chain is empty. Nothing has been recorded yet.",
+            description:
+              search.trim() || outcomeFilter !== "ALL"
+                ? "No recorded audit events match the current search or outcome filter."
+                : "The tenant chain is empty. Nothing has been recorded yet.",
+            actionLabel: search.trim() || outcomeFilter !== "ALL" ? "Reset filters" : undefined,
+            onAction: () => {
+              setSearch("");
+              setOutcomeFilter("ALL");
+            },
           }}
         />
       </div>
 
-      <div className="flex items-start gap-2 rounded-lg border border-border/60 bg-muted/20 p-3.5 text-[11px] text-muted-foreground">
+      <div className="flex items-start gap-2 rounded-lg border border-border/60 bg-muted/20 p-3.5 text-2xs text-muted-foreground">
         <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <p>
           <strong className="text-foreground">Offline verification.</strong> Export the manifest as an
@@ -359,6 +417,44 @@ export default function AuditPage() {
           re-verify signatures in the browser, and an export is not a filed regulatory submission.
         </p>
       </div>
+
+      <Dialog
+        open={Boolean(selectedEvent)}
+        onClose={() => setSelectedEvent(null)}
+        title="Audit event details"
+        description={selectedEvent ? `Sequence #${selectedEvent.seq} ? ${selectedEvent.action}` : undefined}
+        footer={
+          <Button variant="ghost" size="sm" onClick={() => setSelectedEvent(null)}>
+            Close
+          </Button>
+        }
+      >
+        {selectedEvent && (
+          <div className="space-y-4 text-sm">
+            <dl className="divide-y divide-border rounded-xl border border-border">
+              {[
+                ["Action", selectedEvent.action],
+                ["Entity", `${selectedEvent.entity_type}${selectedEvent.entity_id ? ` / ${selectedEvent.entity_id}` : ""}`],
+                ["Actor", selectedEvent.actor_email || "system"],
+                ["Outcome", selectedEvent.outcome || "Not reported"],
+                ["Recorded", formatDateTime(selectedEvent.created_at)],
+              ].map(([label, value]) => (
+                <div key={label} className="flex items-start justify-between gap-4 px-4 py-3">
+                  <dt className="text-xs text-muted-foreground">{label}</dt>
+                  <dd className="break-all text-right text-[13px] text-foreground">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <TechnicalDetails summary="Hash chain metadata" defaultOpen>
+              <div className="space-y-1">
+                <p>seq: <span className="text-foreground">{selectedEvent.seq}</span></p>
+                <p>entry_hash: <span className="text-foreground">{selectedEvent.entry_hash}</span></p>
+                <p>key_id: <span className="text-foreground">{selectedEvent.key_id ?? "unsigned"}</span></p>
+              </div>
+            </TechnicalDetails>
+          </div>
+        )}
+      </Dialog>
 
       <Dialog
         open={confirmSeal}

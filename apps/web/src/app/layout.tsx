@@ -54,8 +54,11 @@ export const viewport: Viewport = {
   colorScheme: "light dark",
 };
 
-/** Applies the saved theme before first paint (light is the default). */
-const THEME_SCRIPT = `(function(){try{if(localStorage.getItem("aegis-theme")==="dark")document.documentElement.classList.add("dark")}catch(e){}})()`;
+/**
+ * Applies the saved appearance preference before first paint so there is no
+ * theme flash. Default is system preference; stored values are light|dark|system.
+ */
+const THEME_SCRIPT = `(function(){try{var k="aegis-theme";var s=localStorage.getItem(k)||"system";var m=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;var d=s==="dark"||(s==="system"&&m);var r=document.documentElement;r.classList.toggle("dark",d);r.dataset.themePreference=s;r.style.colorScheme=d?"dark":"light";}catch(e){}})()`;
 
 export default function RootLayout({
   children,

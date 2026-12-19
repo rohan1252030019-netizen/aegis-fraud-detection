@@ -160,10 +160,10 @@ export function PipelineTraceGrid({
                 <span
                   className={
                     stage.status === "COMPLETED"
-                      ? "text-[11px] text-success"
+                      ? "text-2xs text-success"
                       : stage.status === "FAILED"
-                        ? "text-[11px] text-risk-critical"
-                        : "text-[11px] text-muted-foreground"
+                        ? "text-2xs text-risk-critical"
+                        : "text-2xs text-muted-foreground"
                   }
                 >
                   {stage.status || "not reported"}

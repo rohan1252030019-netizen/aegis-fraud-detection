@@ -169,6 +169,13 @@ export default function ModelIntelligencePage() {
         </Button>
       </PageHeader>
 
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+        <span>Organization</span>
+        <span className="font-mono text-foreground">org {perms.orgId ?? "not reported"}</span>
+        <span aria-hidden="true">?</span>
+        <span>Model lifecycle actions require a super administrator.</span>
+      </p>
+
       {(error || modelsQuery.isError) && (
         <div className="flex items-start gap-2 rounded-md border border-destructive/25 bg-destructive/[0.06] p-3.5 text-sm text-foreground">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -258,7 +265,7 @@ export default function ModelIntelligencePage() {
         </CardContent>
       </Card>
 
-      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border shadow-xs lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Summary label="Registered components" value={models.length} />
         <Summary
           label="Verified artifacts"
@@ -317,7 +324,7 @@ export default function ModelIntelligencePage() {
                   <div className="col-span-2">
                     <p className="text-muted-foreground">SHA-256</p>
                     <div className="flex items-center gap-1.5">
-                      <span className="break-all font-mono text-[11px]" title={sha ?? undefined}>
+                      <span className="break-all font-mono text-2xs" title={sha ?? undefined}>
                         {sha ? truncateMiddle(sha, 18, 10) : "not reported"}
                       </span>
                       {sha && (
@@ -405,7 +412,7 @@ export default function ModelIntelligencePage() {
         })}
       </div>
 
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-2xs text-muted-foreground">
         Verified at {models[0]?.verified_at ?? "not reported"}. Metrics are shown exactly as recorded;
         a missing evaluation is labelled &quot;not reported&quot; rather than estimated.
       </p>
@@ -474,12 +481,12 @@ function Summary({
   icon?: React.ReactNode;
 }) {
   return (
-    <div className="bg-card px-5 py-4">
+    <div className="rounded-xl border border-border bg-card px-5 py-4 shadow-xs">
       <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
         {icon}
         {label}
       </p>
-      <p className="tabular mt-2 text-[26px] font-semibold leading-8 tracking-[-0.02em]">{value}</p>
+      <p className="tabular mt-2 text-[28px] font-semibold leading-9 tracking-[-0.02em]">{value}</p>
     </div>
   );
 }

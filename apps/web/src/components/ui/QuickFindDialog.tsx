@@ -239,7 +239,7 @@ export function QuickFindDialog({ open, onOpenChange }: QuickFindDialogProps) {
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-border/60 bg-muted/20 px-4 py-2 text-[11px] text-muted-foreground">
+        <div className="flex items-center justify-between border-t border-border/60 bg-muted/20 px-4 py-2 text-2xs text-muted-foreground">
           <div className="flex items-center gap-3">
             <span>
               <kbd className="rounded border border-border bg-background px-1 py-0.5 font-mono">↑</kbd>{" "}

@@ -80,7 +80,7 @@ export function PermissionHint({ permission }: { permission: "write" | "admin" |
         : perms.canReadAudit;
   if (allowed || !perms.ready) return null;
   return (
-    <p className="text-[11px] text-muted-foreground" role="note">
+    <p className="text-2xs text-muted-foreground" role="note">
       {PERMISSION_COPY[permission]} Server-side RBAC remains authoritative.
     </p>
   );
