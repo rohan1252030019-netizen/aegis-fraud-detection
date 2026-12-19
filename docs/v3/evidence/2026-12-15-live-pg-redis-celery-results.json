@@ -1,0 +1,513 @@
+{
+  "environment": {
+    "database": "PostgreSQL 16 (WSL2, isolated aegis_verify_20261215)",
+    "broker": "redis://127.0.0.1:6379/3",
+    "workers": "celery --pool=solo",
+    "host_os": "Windows"
+  },
+  "scenarios": [
+    {
+      "scenario": "smoke_1_worker",
+      "passed": true,
+      "data": {
+        "workers": 1,
+        "before": {
+          "statuses": {
+            "PENDING": 25
+          },
+          "processed": 0,
+          "dead_letter": 0,
+          "projection_events": 0,
+          "projection_rows": 0
+        },
+        "after": {
+          "statuses": {
+            "PUBLISHED": 25
+          },
+          "processed": 25,
+          "dead_letter": 0,
+          "projection_events": 25,
+          "projection_rows": 1
+        },
+        "task": {
+          "claimed": 25,
+          "published": 25,
+          "duplicates": 0,
+          "dead_lettered": 0,
+          "failed": 0,
+          "retries_scheduled": 0,
+          "processing_ms_total": 1050.465,
+          "processing_ms_max": 156.206,
+          "stopped_early": false,
+          "errors": [],
+          "skipped": false,
+          "batch_size": 100,
+          "org_id": null,
+          "poll_interval_seconds": 1.0,
+          "shutdown_requested": false
+        },
+        "latency": {
+          "count": 25,
+          "min_ms": 1827.254,
+          "p50_ms": 2412.032,
+          "p95_ms": 2616.529,
+          "p99_ms": 2634.773,
+          "max_ms": 2634.773,
+          "avg_ms": 2348.285
+        }
+      }
+    },
+    {
+      "scenario": "concurrent_2_workers",
+      "passed": true,
+      "data": {
+        "workers": 2,
+        "counts": {
+          "statuses": {
+            "PUBLISHED": 120
+          },
+          "processed": 120,
+          "dead_letter": 0,
+          "projection_events": 120,
+          "projection_rows": 1
+        },
+        "first_round": [
+          {
+            "claimed": 100,
+            "published": 100,
+            "duplicates": 0,
+            "dead_lettered": 0
+          },
+          {
+            "claimed": 20,
+            "published": 20,
+            "duplicates": 0,
+            "dead_lettered": 0
+          }
+        ],
+        "second_round": [
+          {
+            "claimed": 0,
+            "published": 0,
+            "duplicates": 0,
+            "dead_lettered": 0
+          },
+          {
+            "claimed": 0,
+            "published": 0,
+            "duplicates": 0,
+            "dead_lettered": 0
+          }
+        ],
+        "latency": {
+          "count": 120,
+          "min_ms": 404.298,
+          "p50_ms": 1579.906,
+          "p95_ms": 2714.426,
+          "p99_ms": 2796.861,
+          "max_ms": 2824.058,
+          "avg_ms": 1616.98
+        }
+      }
+    },
+    {
+      "scenario": "concurrent_4_workers",
+      "passed": true,
+      "data": {
+        "workers": 4,
+        "counts": {
+          "statuses": {
+            "PUBLISHED": 120
+          },
+          "processed": 120,
+          "dead_letter": 0,
+          "projection_events": 120,
+          "projection_rows": 1
+        },
+        "first_round": [
+          {
+            "claimed": 0,
+            "published": 0,
+            "duplicates": 0,
+            "dead_lettered": 0
+          },
+          {
+            "claimed": 100,
+            "published": 100,
+            "duplicates": 0,
+            "dead_lettered": 0
+          },
+          {
+            "claimed": 0,
+            "published": 0,
+            "duplicates": 0,
+            "dead_lettered": 0
+          },
+          {
+            "claimed": 20,
+            "published": 20,
+            "duplicates": 0,
+            "dead_lettered": 0
+          }
+        ],
+        "second_round": [
+          {
+            "claimed": 0,
+            "published": 0,
+            "duplicates": 0,
+            "dead_lettered": 0
+          },
+          {
+            "claimed": 0,
+            "published": 0,
+            "duplicates": 0,
+            "dead_lettered": 0
+          },
+          {
+            "claimed": 0,
+            "published": 0,
+            "duplicates": 0,
+            "dead_lettered": 0
+          },
+          {
+            "claimed": 0,
+            "published": 0,
+            "duplicates": 0,
+            "dead_lettered": 0
+          }
+        ],
+        "latency": {
+          "count": 120,
+          "min_ms": 439.792,
+          "p50_ms": 1714.538,
+          "p95_ms": 2602.853,
+          "p99_ms": 2681.063,
+          "max_ms": 2701.277,
+          "avg_ms": 1657.483
+        }
+      }
+    },
+    {
+      "scenario": "producer_rollback",
+      "passed": true,
+      "data": {
+        "counts": {
+          "statuses": {},
+          "processed": 0,
+          "dead_letter": 0,
+          "projection_events": 0,
+          "projection_rows": 0
+        }
+      }
+    },
+    {
+      "scenario": "redelivery_idempotent",
+      "passed": true,
+      "data": {
+        "first": {
+          "claimed": 1,
+          "published": 1,
+          "duplicates": 0,
+          "dead_lettered": 0,
+          "failed": 0,
+          "retries_scheduled": 0,
+          "processing_ms_total": 43.653,
+          "processing_ms_max": 43.653,
+          "stopped_early": false,
+          "errors": [],
+          "skipped": false,
+          "batch_size": 100,
+          "org_id": null,
+          "poll_interval_seconds": 1.0,
+          "shutdown_requested": false
+        },
+        "second": {
+          "claimed": 1,
+          "published": 0,
+          "duplicates": 1,
+          "dead_lettered": 0,
+          "failed": 0,
+          "retries_scheduled": 0,
+          "processing_ms_total": 20.603,
+          "processing_ms_max": 20.603,
+          "stopped_early": false,
+          "errors": [],
+          "skipped": false,
+          "batch_size": 100,
+          "org_id": null,
+          "poll_interval_seconds": 1.0,
+          "shutdown_requested": false
+        },
+        "before": {
+          "statuses": {
+            "PUBLISHED": 1
+          },
+          "processed": 1,
+          "dead_letter": 0,
+          "projection_events": 1,
+          "projection_rows": 1
+        },
+        "after": {
+          "statuses": {
+            "PUBLISHED": 1
+          },
+          "processed": 1,
+          "dead_letter": 0,
+          "projection_events": 1,
+          "projection_rows": 1
+        }
+      }
+    },
+    {
+      "scenario": "stale_lease_recovery",
+      "passed": true,
+      "data": {
+        "task": {
+          "claimed": 1,
+          "published": 1,
+          "duplicates": 0,
+          "dead_lettered": 0,
+          "failed": 0,
+          "retries_scheduled": 0,
+          "processing_ms_total": 51.505,
+          "processing_ms_max": 51.505,
+          "stopped_early": false,
+          "errors": [],
+          "skipped": false,
+          "batch_size": 100,
+          "org_id": null,
+          "poll_interval_seconds": 1.0,
+          "shutdown_requested": false
+        },
+        "counts": {
+          "statuses": {
+            "PUBLISHED": 1
+          },
+          "processed": 1,
+          "dead_letter": 0,
+          "projection_events": 1,
+          "projection_rows": 1
+        }
+      }
+    },
+    {
+      "scenario": "unknown_event_dead_letter",
+      "passed": true,
+      "data": {
+        "task": {
+          "claimed": 1,
+          "published": 0,
+          "duplicates": 0,
+          "dead_lettered": 1,
+          "failed": 0,
+          "retries_scheduled": 0,
+          "processing_ms_total": 42.449,
+          "processing_ms_max": 42.449,
+          "stopped_early": false,
+          "errors": [
+            "alert.unknown_type v1: Unknown event_version 1 for alert.unknown_type"
+          ],
+          "skipped": false,
+          "batch_size": 100,
+          "org_id": null,
+          "poll_interval_seconds": 1.0,
+          "shutdown_requested": false
+        },
+        "counts": {
+          "statuses": {
+            "DEAD_LETTER": 1
+          },
+          "processed": 0,
+          "dead_letter": 1,
+          "projection_events": 0,
+          "projection_rows": 0
+        },
+        "error": "Unknown event_version 1 for alert.unknown_type"
+      }
+    },
+    {
+      "scenario": "retry_backoff_recovery",
+      "passed": true,
+      "data": {
+        "first": {
+          "claimed": 5,
+          "published": 0,
+          "failed": 5,
+          "retries_scheduled": 5,
+          "dead_lettered": 0
+        },
+        "rows_at_backoff": {
+          "statuses": [
+            "PENDING"
+          ],
+          "attempts": [
+            1
+          ],
+          "delayed_count": 5,
+          "last_error": "(sqlalchemy.dialects.postgresql.asyncpg.ProgrammingError) <class 'asyncpg.exceptions.UndefinedTableError'>: relation \"ev"
+        },
+        "early_dispatch_claimed": 0,
+        "recovered": {
+          "claimed": 5,
+          "published": 5,
+          "failed": 0,
+          "dead_lettered": 0
+        },
+        "after": {
+          "statuses": {
+            "PUBLISHED": 5
+          },
+          "processed": 5,
+          "dead_letter": 0,
+          "projection_events": 5,
+          "projection_rows": 1
+        }
+      }
+    },
+    {
+      "scenario": "tenant_scope",
+      "passed": true,
+      "data": {
+        "tenant_a": {
+          "statuses": {
+            "PUBLISHED": 5
+          },
+          "processed": 5,
+          "dead_letter": 0,
+          "projection_events": 5,
+          "projection_rows": 1
+        },
+        "tenant_b": {
+          "statuses": {
+            "PENDING": 5
+          },
+          "processed": 0,
+          "dead_letter": 0,
+          "projection_events": 0,
+          "projection_rows": 0
+        }
+      }
+    },
+    {
+      "scenario": "worker_interruption",
+      "passed": true,
+      "data": {
+        "mid": {
+          "statuses": {
+            "PROCESSING": 44,
+            "PUBLISHED": 36
+          },
+          "processed": 36,
+          "dead_letter": 0,
+          "projection_events": 36,
+          "projection_rows": 1
+        },
+        "after": {
+          "statuses": {
+            "PUBLISHED": 80
+          },
+          "processed": 80,
+          "dead_letter": 0,
+          "projection_events": 80,
+          "projection_rows": 1
+        }
+      }
+    },
+    {
+      "scenario": "broker_disconnect_reconnect",
+      "passed": true,
+      "data": {
+        "dispatch_while_down_error": "OperationalError: Error 10061 connecting to 127.0.0.1:6379. No connection could be made because the target machine actively refused it.",
+        "redis_recovered": true,
+        "task_after_reconnect": {
+          "claimed": 10,
+          "published": 10,
+          "duplicates": 0,
+          "dead_lettered": 0,
+          "failed": 0,
+          "retries_scheduled": 0,
+          "processing_ms_total": 326.0,
+          "processing_ms_max": 54.135,
+          "stopped_early": false,
+          "errors": [],
+          "skipped": false,
+          "batch_size": 100,
+          "org_id": null,
+          "poll_interval_seconds": 1.0,
+          "shutdown_requested": false
+        },
+        "counts": {
+          "statuses": {
+            "PUBLISHED": 10
+          },
+          "processed": 10,
+          "dead_letter": 0,
+          "projection_events": 10,
+          "projection_rows": 1
+        }
+      }
+    },
+    {
+      "scenario": "db_interruption_recovery",
+      "passed": true,
+      "data": {
+        "first_error": null,
+        "recovery_task": {
+          "claimed": 0,
+          "published": 0,
+          "duplicates": 0,
+          "dead_lettered": 0,
+          "failed": 0,
+          "retries_scheduled": 0,
+          "processing_ms_total": 0.0,
+          "processing_ms_max": 0.0,
+          "stopped_early": false,
+          "errors": [],
+          "skipped": false,
+          "batch_size": 100,
+          "org_id": null,
+          "poll_interval_seconds": 1.0,
+          "shutdown_requested": false
+        },
+        "counts": {
+          "statuses": {
+            "PUBLISHED": 20
+          },
+          "processed": 20,
+          "dead_letter": 0,
+          "projection_events": 20,
+          "projection_rows": 1
+        }
+      }
+    },
+    {
+      "scenario": "graceful_shutdown",
+      "passed": true,
+      "data": {
+        "exit_code": 1,
+        "mid": {
+          "statuses": {
+            "PUBLISHED": 40
+          },
+          "processed": 40,
+          "dead_letter": 0,
+          "projection_events": 40,
+          "projection_rows": 1
+        },
+        "after": {
+          "statuses": {
+            "PUBLISHED": 40
+          },
+          "processed": 40,
+          "dead_letter": 0,
+          "projection_events": 40,
+          "projection_rows": 1
+        }
+      }
+    }
+  ],
+  "passed": 13,
+  "failed": 0,
+  "elapsed_seconds": 516.51,
+  "captured_at": "2026-12-15T12:33:54.049875+00:00"
+}

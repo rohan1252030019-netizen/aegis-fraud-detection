@@ -105,6 +105,8 @@ async def persist_transactions(
     max_rows: int = 0,
     progress_callback: Callable[[int, int], None] | None = None,
     event_context=None,
+    emit_transaction_events: bool | None = None,
+    event_source: str | None = None,
 ) -> dict[str, Any]:
     """Persist every eligible row in bounded chunks.
 
@@ -133,6 +135,7 @@ async def persist_transactions(
     inserted = 0
     skipped_existing = 0
     skipped_duplicate_in_file = 0
+    emitted_transaction_events = 0
     seen: set[str] = set()
     activity: dict[str, dict[str, Any]] = {}
 
@@ -235,10 +238,55 @@ async def persist_transactions(
         for insert_chunk in chunked(payload, SQLITE_IN_CHUNK):
             await db.execute(insert(Transaction), insert_chunk)
         await db.flush()
+        from app.events.producers import (
+            emit_ingestion_batch,
+            emit_transaction_ingested,
+            transaction_events_enabled,
+        )
+
+        # Explicit per-connector override: ``True`` opts this source (e.g. XRPL
+        # with XRPL_CONTINUOUS_EVENTS_ENABLED) into per-transaction emission even
+        # when the global EVENT_OUTBOX_TRANSACTION_ENABLED flag is off; ``False``
+        # opts out even when the global flag is on. EVENT_OUTBOX_ENABLED is still
+        # required. Deterministic ids guarantee no double event.
+        if emit_transaction_events is None:
+            should_emit_transaction_events = transaction_events_enabled()
+        else:
+            should_emit_transaction_events = bool(emit_transaction_events)
+        if should_emit_transaction_events:
+            # Phase 3 opt-in streaming emission: one deterministic event per
+            # inserted transaction, in the same transaction as the row. Off by
+            # default so batch CSV ingestion keeps the bounded batch-event policy.
+            event_source_value = (
+                event_source
+                or getattr(event_context, "source", None)
+                or "ingestion"
+            )
+            for rec in payload:
+                meta = rec.get("metadata_json") or {}
+                if await emit_transaction_ingested(
+                    db,
+                    org_id=org_id,
+                    transaction_id=rec["transaction_id"],
+                    sender_account_id=rec["sender_account_id"],
+                    receiver_account_id=rec["receiver_account_id"],
+                    amount=rec["amount"],
+                    currency=rec["currency"],
+                    occurred_at=rec["timestamp"],
+                    source=event_source_value,
+                    transaction_type=rec.get("transaction_type"),
+                    device_id=meta.get("device_id"),
+                    ip_address=meta.get("ip_address"),
+                    location=meta.get("location"),
+                    country=meta.get("country") or meta.get("source_country"),
+                    channel=meta.get("channel"),
+                    account_balance=meta.get("account_balance"),
+                    ja3_hash=rec.get("ja3_hash"),
+                    emit_enabled=should_emit_transaction_events,
+                ):
+                    emitted_transaction_events += 1
         if event_context is not None:
             # Same transaction as the rows above: a rollback removes both.
-            from app.events.producers import emit_ingestion_batch
-
             await emit_ingestion_batch(
                 db,
                 event_context,
@@ -253,7 +301,7 @@ async def persist_transactions(
         if progress_callback is not None:
             progress_callback(inserted + skipped_existing + skipped_duplicate_in_file, eligible)
 
-    return {
+    result = {
         "requested": requested,
         "eligible": eligible,
         "inserted": inserted,
@@ -264,6 +312,11 @@ async def persist_transactions(
         "batch_size": batch_size,
         "activity": activity,
     }
+    # Preserve the historical metadata contract for plain batch callers; only
+    # expose the streaming counter when per-transaction emission was requested.
+    if emit_transaction_events is not None or transaction_events_enabled():
+        result["events_emitted"] = emitted_transaction_events
+    return result
 
 
 def aggregate_account_activity(frame: pd.DataFrame) -> dict[str, dict[str, Any]]:

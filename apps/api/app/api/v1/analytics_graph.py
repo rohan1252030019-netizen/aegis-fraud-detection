@@ -1,6 +1,9 @@
 """AEGIS - Analytics, Alerts & Graph API"""
 from __future__ import annotations
 
+import logging
+from datetime import datetime
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 from sqlalchemy import func, select
@@ -16,7 +19,13 @@ from app.services.alert_lifecycle import (
     reassess_alert_risk,
     transition_alert,
 )
+from app.services.neo4j_graph import (
+    graph_reads_enabled,
+    query_account_subgraph,
+)
 from app.services.transaction_loader import load_direct_transactions
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -185,24 +194,80 @@ async def get_subgraph(
     auth: CurrentAuth,
     db: AsyncSession = Depends(get_db),
     limit: int = Query(100, ge=1, le=500),
+    since: datetime | None = Query(None),
+    until: datetime | None = Query(None),
 ):
     org_id = require_org(auth)
-    # Fetch limit + 1 to detect bounded truncation.
-    fetched = await load_direct_transactions(db, org_id, account_id, limit + 1)
-    truncated = len(fetched) > limit
-    txs = fetched[:limit]
+    source = "sql"
+    degraded = False
+    fallback_reason: str | None = None
+    accounts_set: set[str] = {account_id}
+    edges: list[dict] = []
+    truncated = False
+    returned_txs = 0
 
-    accounts_set = {account_id}
-    edges = []
+    # Phase 4 opt-in: prefer the durable Neo4j projection when reads are enabled.
+    # Any failure (driver missing, server down, auth error, timeout) degrades to
+    # the existing SQL path instead of surfacing a 500.
+    if graph_reads_enabled():
+        try:
+            projected = await query_account_subgraph(
+                org_id,
+                account_id,
+                limit=limit + 1,
+                since=since,
+                until=until,
+            )
+            projected_edges = projected["edges"]
+            truncated = len(projected_edges) > limit
+            for edge in projected_edges[:limit]:
+                accounts_set.add(edge["source"])
+                accounts_set.add(edge["target"])
+                edges.append({
+                    "source": edge["source"],
+                    "target": edge["target"],
+                    "amount": float(edge["amount"]),
+                })
+            returned_txs = len(edges)
+            source = "neo4j"
+        except Exception as exc:  # noqa: BLE001 - fall back, never 500
+            degraded = True
+            fallback_reason = type(exc).__name__
+            logger.warning(
+                "Neo4j graph read failed; falling back to SQL subgraph: %s",
+                type(exc).__name__,
+            )
 
-    for t in txs:
-        accounts_set.add(t.sender_account_id)
-        accounts_set.add(t.receiver_account_id)
-        edges.append({
-            "source": t.sender_account_id,
-            "target": t.receiver_account_id,
-            "amount": float(t.amount),
-        })
+    if source != "neo4j":
+        # Fetch limit + 1 to detect bounded truncation.
+        fetched = await load_direct_transactions(db, org_id, account_id, limit + 1)
+        truncated = len(fetched) > limit
+        txs = fetched[:limit]
+        if since is not None or until is not None:
+            # Apply the same optional occurrence window on the fallback path.
+            def _in_window(t) -> bool:
+                ts = t.timestamp
+                if ts is None or ts.tzinfo is None:
+                    ts = ts.replace(tzinfo=since.tzinfo) if since is not None and since.tzinfo else ts
+                if ts is None:
+                    return False
+                if since is not None and ts < since:
+                    return False
+                if until is not None and ts > until:
+                    return False
+                return True
+
+            txs = [t for t in txs if _in_window(t)]
+            truncated = truncated or len(fetched) > limit
+        for t in txs:
+            accounts_set.add(t.sender_account_id)
+            accounts_set.add(t.receiver_account_id)
+            edges.append({
+                "source": t.sender_account_id,
+                "target": t.receiver_account_id,
+                "amount": float(t.amount),
+            })
+        returned_txs = len(txs)
 
     acc_q = select(Account).where(
         Account.org_id == org_id,
@@ -230,5 +295,8 @@ async def get_subgraph(
             if truncated
             else None
         ),
-        "total_returned_txs": len(txs),
+        "total_returned_txs": returned_txs,
+        "source": source,
+        "degraded": degraded,
+        "fallback_reason": fallback_reason,
     }

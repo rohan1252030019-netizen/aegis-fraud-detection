@@ -4,6 +4,8 @@ import React, { useEffect, useState, useRef } from "react";
 import { api, getErrorMessage, isDemoMode } from "@/lib/api";
 import { PIPELINE_STAGES } from "@/lib/pipelineStages";
 import { PageHeader } from "@/components/ui/page-header";
+import { ImportStepper } from "@/components/import/ImportStepper";
+import { ImportDropzone } from "@/components/import/ImportDropzone";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -630,15 +632,26 @@ export default function DataImportPage() {
     !!fileSizeError || (validationResult !== null && !validationResult.valid);
   const isReadyForIngestion =
     !!file && !fileSizeError && validationResult !== null && validationResult.valid;
+  const importStep = resultMetrics || status
+    ? 5
+    : uploading
+      ? 4
+      : isReadyForIngestion
+        ? 3
+        : file
+          ? 1
+          : 0;
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Data Ingestion"
-        description="Upload transaction data (CSV/JSON) to run AEGIS temporal, behavioral, graph-based, and evidence-fusion detection."
+        description="Upload transaction data (CSV or JSON) to validate, process and analyze it with the detection pipeline."
       />
 
-      <p className="flex items-start gap-1.5 text-[11px] text-muted-foreground" role="note">
+      <ImportStepper currentStep={importStep} />
+
+      <p className="flex items-start gap-1.5 text-2xs text-muted-foreground" role="note">
         <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span>
           Schema validation is performed by the backend. The client-side column check is an explicit
@@ -890,7 +903,7 @@ export default function DataImportPage() {
                   validationSummary.sample_errors.map((err, i) => (
                     <div
                       key={i}
-                      className="p-2.5 rounded bg-muted/20 border border-border/30 space-y-1 text-[11px]"
+                      className="p-2.5 rounded bg-muted/20 border border-border/30 space-y-1 text-2xs"
                     >
                       <div className="flex items-center justify-between text-danger font-semibold">
                         <span>Field: {err.field}</span>
@@ -925,7 +938,7 @@ export default function DataImportPage() {
                 <Ban className="w-5 h-5 text-danger" />
               </div>
               <div>
-                <span className="text-[11px] font-mono font-semibold tracking-wide text-danger">
+                <span className="text-2xs font-mono font-semibold tracking-wide text-danger">
                   {fileSizeError ? "REJECTED — FILE TOO LARGE" : "DATASET REJECTED"}
                 </span>
                 <h3 className="text-sm font-semibold text-foreground">
@@ -962,7 +975,7 @@ export default function DataImportPage() {
           {/* Detected Fields from Uploaded File */}
           {validationResult && validationResult.detected_columns.length > 0 && (
             <div className="space-y-1.5">
-              <span className="text-[11px] font-semibold text-muted-foreground block">
+              <span className="text-2xs font-semibold text-muted-foreground block">
                 Detected Columns in File ({validationResult.detected_columns.length}):
               </span>
               <div className="flex flex-wrap gap-1.5 font-mono text-2xs">
@@ -1002,12 +1015,12 @@ export default function DataImportPage() {
             <div className="pt-2 border-t border-border space-y-1 text-foreground">
               <span className="font-semibold text-danger block">Identified Issues:</span>
               {fileSizeError && (
-                <p className="text-muted-foreground text-[11px]">
+                <p className="text-muted-foreground text-2xs">
                   1. File size ({fileSizeError.size_mb} MB) exceeds maximum batch limit (250 MB). Ingestion is rejected.
                 </p>
               )}
               {validationResult && validationResult.errors.map((err, idx) => (
-                <p key={idx} className="text-muted-foreground text-[11px]">
+                <p key={idx} className="text-muted-foreground text-2xs">
                   {fileSizeError ? idx + 2 : idx + 1}. {err}
                 </p>
               ))}
@@ -1060,83 +1073,21 @@ export default function DataImportPage() {
           <CardContent>
             <form onSubmit={handleUpload} className="space-y-4">
               {/* Dropzone */}
-              <div
+              <ImportDropzone
+                file={file}
+                fileInputRef={fileInputRef}
+                validating={validating}
+                fileSizeError={fileSizeError}
+                validationResult={validationResult}
+                isFileRejected={isFileRejected}
+                isReadyForIngestion={isReadyForIngestion}
+                isDragging={isDragging}
                 onDragOver={handleDragOver}
                 onDragLeave={handleDragLeave}
                 onDrop={handleDrop}
                 onClick={() => fileInputRef.current?.click()}
-                className={`border-2 border-dashed rounded-lg p-8 text-center cursor-pointer transition-all duration-200 ${
-                  isDragging
-                    ? "border-primary bg-primary/5"
-                    : isFileRejected
-                    ? "border-danger/50 bg-danger/5"
-                    : isReadyForIngestion
-                    ? "border-success/50 bg-success/5"
-                    : file
-                    ? "border-info/40 bg-info/5"
-                    : "border-border/60 hover:border-border hover:bg-muted/20 bg-muted/5"
-                }`}
-              >
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".csv,.json"
-                  className="hidden"
-                  onChange={handleFileInputChange}
-                />
-
-                <div className="flex flex-col items-center">
-                  <div className="h-12 w-12 rounded-full bg-muted/60 flex items-center justify-center text-muted-foreground mb-3">
-                    {isFileRejected ? (
-                      <Ban className="w-6 h-6 text-danger" />
-                    ) : isReadyForIngestion ? (
-                      <CheckCircle2 className="w-6 h-6 text-success" />
-                    ) : file ? (
-                      <FileText className="w-6 h-6 text-info" />
-                    ) : (
-                      <Upload className="w-6 h-6 text-foreground/70" />
-                    )}
-                  </div>
-
-                  {file ? (
-                    <div>
-                      <p className="text-sm font-medium text-foreground">{file.name}</p>
-                      {validating ? (
-                        <p className="text-xs text-info font-mono mt-1 flex items-center justify-center gap-1.5">
-                          <RotateCcw className="w-3.5 h-3.5 animate-spin" />
-                          <span>Inspecting schema & validating boundaries...</span>
-                        </p>
-                      ) : fileSizeError ? (
-                        <p className="text-xs text-danger font-mono font-semibold mt-1">
-                          {fileSizeError.size_mb} MB • REJECTED — FILE TOO LARGE (Max: 250 MB)
-                        </p>
-                      ) : validationResult && !validationResult.valid ? (
-                        <p className="text-xs text-danger font-mono font-semibold mt-1">
-                          {(file.size / (1024 * 1024)).toFixed(2)} MB • REJECTED — SCHEMA VALIDATION FAILED
-                        </p>
-                      ) : isReadyForIngestion ? (
-                        <p className="text-xs text-success font-mono font-semibold mt-1">
-                          {(file.size / (1024 * 1024)).toFixed(2)} MB • Ready for Ingestion ({validationResult?.detected_format})
-                        </p>
-                      ) : (
-                        <p className="text-xs text-muted-foreground font-mono mt-0.5">
-                          {(file.size / (1024 * 1024)).toFixed(2)} MB
-                        </p>
-                      )}
-                    </div>
-                  ) : (
-                    <div>
-                      <p className="text-xs font-medium text-foreground">
-                        Drag and drop your transaction file here, or{" "}
-                        <span className="text-primary underline">browse</span>
-                      </p>
-                      <p className="text-[11px] text-muted-foreground mt-1 font-mono">
-                        .CSV or .JSON strictly up to 250MB
-                      </p>
-                    </div>
-                  )}
-                </div>
-              </div>
+                onFileInputChange={handleFileInputChange}
+              />
 
               {/* Upload Progress */}
               {uploading && (
@@ -1205,10 +1156,10 @@ export default function DataImportPage() {
               </div>
             </CardHeader>
             <CardContent className="space-y-2.5 text-xs">
-              <p className="text-muted-foreground leading-relaxed text-[11px]">
+              <p className="text-muted-foreground leading-relaxed text-2xs">
                 Your file must contain the following required fields for algorithmic ingestion:
               </p>
-              <div className="space-y-1.5 font-mono text-[11px]">
+              <div className="space-y-1.5 font-mono text-2xs">
                 {[
                   { name: "transaction_id", type: "string" },
                   { name: "sender_account_id", type: "string" },
@@ -1269,7 +1220,7 @@ export default function DataImportPage() {
               These stages execute against the uploaded batch. Their results are reported in the
               pipeline summary above, not assumed here.
             </p>
-            <div className="space-y-2 text-[11px] text-muted-foreground">
+            <div className="space-y-2 text-2xs text-muted-foreground">
               {[
                 "Transaction validation & normalization",
                 "Temporal anomaly detection",

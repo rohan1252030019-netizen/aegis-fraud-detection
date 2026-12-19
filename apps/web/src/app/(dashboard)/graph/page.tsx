@@ -1,7 +1,21 @@
 "use client";
 
-import React, { useEffect, useState, useRef, useCallback, Suspense } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState, Suspense } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import * as d3 from "d3";
+import {
+  ArrowRight,
+  ExternalLink,
+  Info,
+  Maximize2,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  Share2,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
 import { api, getErrorMessage, isDemoMode } from "@/lib/api";
 import { MOCK_GRAPH_SUBGRAPH } from "@/lib/mockData";
 import { RISK_FILTER_TIERS, riskMeta } from "@/lib/risk";
@@ -9,24 +23,14 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { RiskBadge } from "@/components/ui/RiskBadge";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Search,
-  Share2,
-  ZoomIn,
-  ZoomOut,
-  RotateCcw,
-  Maximize2,
-  AlertTriangle,
-  Info,
-  ExternalLink,
-  Layers,
-  ArrowRight,
-  ShieldAlert,
-  X,
-} from "lucide-react";
-import * as d3 from "d3";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/loading-state";
+import { Dialog } from "@/components/ui/dialog";
+import { useResolvedTheme, CHART_COLORS } from "@/hooks/useResolvedTheme";
+import { formatNumber, formatStatusLabel } from "@/lib/format";
 import { MuleClustersPanel } from "@/components/ml/MuleClustersPanel";
 
 interface GraphNode extends d3.SimulationNodeDatum {
@@ -41,9 +45,17 @@ interface GraphLink extends d3.SimulationLinkDatum<GraphNode> {
   amount: number;
 }
 
+function riskKey(level: string): string {
+  const tier = riskMeta(level).tier;
+  return tier === "ABSTAIN_HUMAN_REVIEW" ? "ABSTAIN_HUMAN_REVIEW" : tier;
+}
+
 function GraphContent() {
   const searchParams = useSearchParams();
-  const initialAccount = searchParams.get("account") || (isDemoMode() ? "ACC_1025" : "");
+  const demo = isDemoMode();
+  const initialAccount = searchParams.get("account") || (demo ? "ACC_1025" : "");
+  const theme = useResolvedTheme();
+  const palette = CHART_COLORS[theme];
 
   const [accountId, setAccountId] = useState(initialAccount);
   const [currentCenter, setCurrentCenter] = useState(initialAccount);
@@ -56,21 +68,27 @@ function GraphContent() {
     warning?: string | null;
   } | null>(null);
   const [selectedNode, setSelectedNode] = useState<GraphNode | null>(null);
+  const [riskFilter, setRiskFilter] = useState("ALL");
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const zoomBehaviorRef = useRef<d3.ZoomBehavior<SVGSVGElement, unknown> | null>(null);
   const simulationRef = useRef<d3.Simulation<GraphNode, GraphLink> | null>(null);
   const [canvasWidth, setCanvasWidth] = useState(900);
+  const [zoomLevel, setZoomLevel] = useState(1);
 
   const fetchGraph = useCallback(async (id: string) => {
-    if (!id) return;
+    const target = id.trim();
+    if (!target) {
+      setError("Enter an account ID to explore its network.");
+      return;
+    }
     setLoading(true);
     setError("");
     setSelectedNode(null);
     try {
       // 150 is a deliberate, conservative read; the endpoint caps at 500.
-      const res = await api.get(`/graph/subgraph/${encodeURIComponent(id)}`, {
+      const res = await api.get(`/graph/subgraph/${encodeURIComponent(target)}`, {
         params: { limit: 150 },
       });
       if (res.data?.nodes && res.data.nodes.length > 0) {
@@ -80,22 +98,22 @@ function GraphContent() {
           truncated: Boolean(res.data.truncated),
           warning: res.data.warning ?? null,
         });
-      } else if (isDemoMode()) {
+      } else if (demo) {
         setGraphData({
-          nodes: MOCK_GRAPH_SUBGRAPH.nodes as any,
-          edges: MOCK_GRAPH_SUBGRAPH.edges as any,
+          nodes: MOCK_GRAPH_SUBGRAPH.nodes as GraphNode[],
+          edges: MOCK_GRAPH_SUBGRAPH.edges as GraphLink[],
           truncated: false,
           warning: null,
         });
       } else {
-        setGraphData(null);
+        setGraphData({ nodes: [], edges: [], truncated: false, warning: null });
       }
-      setCurrentCenter(id);
+      setCurrentCenter(target);
     } catch (err) {
-      if (isDemoMode()) {
+      if (demo) {
         setGraphData({
-          nodes: MOCK_GRAPH_SUBGRAPH.nodes as any,
-          edges: MOCK_GRAPH_SUBGRAPH.edges as any,
+          nodes: MOCK_GRAPH_SUBGRAPH.nodes as GraphNode[],
+          edges: MOCK_GRAPH_SUBGRAPH.edges as GraphLink[],
           truncated: false,
           warning: null,
         });
@@ -103,17 +121,16 @@ function GraphContent() {
         setGraphData(null);
         setError(getErrorMessage(err));
       }
-      setCurrentCenter(id);
+      setCurrentCenter(target);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [demo]);
 
   useEffect(() => {
-    fetchGraph(initialAccount);
+    if (initialAccount) void fetchGraph(initialAccount);
   }, [fetchGraph, initialAccount]);
 
-  // Track canvas width so the force layout stays centred on resize.
   useEffect(() => {
     const el = containerRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
@@ -125,30 +142,28 @@ function GraphContent() {
     return () => observer.disconnect();
   }, []);
 
-  // Render D3 Simulation
+  // Render D3 Simulation with theme-aware, accessible colours.
   useEffect(() => {
     if (!graphData || !svgRef.current || !containerRef.current) return;
 
     const width = canvasWidth || containerRef.current.clientWidth || 900;
-    const height = 560;
-
+    const height = 540;
     const svg = d3.select(svgRef.current);
     svg.selectAll("*").remove();
 
-    // Defs for directional arrows
     const defs = svg.append("defs");
     defs
       .append("marker")
       .attr("id", "arrow")
       .attr("viewBox", "0 -5 10 10")
-      .attr("refX", 22)
+      .attr("refX", 24)
       .attr("refY", 0)
       .attr("markerWidth", 5)
       .attr("markerHeight", 5)
       .attr("orient", "auto")
       .append("path")
       .attr("d", "M0,-5L10,0L0,5")
-      .style("fill", "hsl(var(--muted-foreground))");
+      .style("fill", palette.axis);
 
     const g = svg.append("g");
 
@@ -157,6 +172,7 @@ function GraphContent() {
       .scaleExtent([0.3, 3])
       .on("zoom", (event) => {
         g.attr("transform", event.transform);
+        setZoomLevel(event.transform.k);
       });
 
     svg.call(zoom);
@@ -166,36 +182,41 @@ function GraphContent() {
       .forceSimulation<GraphNode>(graphData.nodes)
       .force(
         "link",
-        d3
-          .forceLink<GraphNode, GraphLink>(graphData.edges)
-          .id((d) => d.id)
-          .distance(110)
+        d3.forceLink<GraphNode, GraphLink>(graphData.edges).id((d) => d.id).distance(120)
       )
-      .force("charge", d3.forceManyBody().strength(-350))
+      .force("charge", d3.forceManyBody().strength(-360))
       .force("center", d3.forceCenter(width / 2, height / 2))
-      .force("collision", d3.forceCollide().radius(35));
+      .force("collision", d3.forceCollide().radius(38));
 
-    // Draw links
     const link = g
       .append("g")
-      .style("stroke", "hsl(var(--muted-foreground))")
-      .attr("stroke-opacity", 0.6)
+      .attr("aria-hidden", "true")
       .selectAll("line")
       .data(graphData.edges)
       .join("line")
-      .attr("stroke-width", 1.5)
+      .style("stroke", palette.axis)
+      .attr("stroke-opacity", 0.4)
+      .attr("stroke-width", 1.4)
       .attr("marker-end", "url(#arrow)");
 
-    // Draw node groups
     const node = g
       .append("g")
       .selectAll("g")
       .data(graphData.nodes)
       .join("g")
       .attr("cursor", "pointer")
+      .attr("tabindex", 0)
+      .attr("role", "button")
+      .attr("aria-label", (d) => `Account ${d.id}, ${riskMeta(d.risk_level).label} risk`)
       .on("click", (event, d) => {
         event.stopPropagation();
         setSelectedNode(d);
+      })
+      .on("keydown", (event, d) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          setSelectedNode(d);
+        }
       })
       .call(
         d3
@@ -216,36 +237,62 @@ function GraphContent() {
           })
       );
 
-    // Node outer halo for center node
     node
       .filter((d) => d.id === currentCenter)
       .append("circle")
-      .attr("r", 24)
+      .attr("r", 25)
       .attr("fill", "none")
-      .style("stroke", "hsl(var(--ring))")
+      .style("stroke", palette.primary)
       .attr("stroke-width", 2)
-      .attr("stroke-dasharray", "3 3")
-      .attr("opacity", 0.8);
+      .attr("stroke-dasharray", "4 3")
+      .attr("opacity", 0.9);
 
-    // Node core circle
     node
       .append("circle")
       .attr("r", (d) => (d.id === currentCenter ? 18 : 13))
-      .style("fill", (d) => `hsl(var(--risk-${riskMeta(d.risk_level).tier === "ABSTAIN_HUMAN_REVIEW" ? "abstain" : riskMeta(d.risk_level).tier.toLowerCase()}))`)
-      .style("stroke", "hsl(var(--card))")
+      .style("fill", (d) => palette.risk[riskKey(d.risk_level)] ?? palette.risk.UNKNOWN)
+      .style("stroke", palette.tooltipBg)
       .attr("stroke-width", 2.5)
-      .attr("shadow", "0 0 10px rgba(0,0,0,0.5)");
+      .attr("opacity", (d) => {
+        if (riskFilter === "ALL") return 1;
+        return riskKey(d.risk_level) === riskFilter || d.id === currentCenter ? 1 : 0.25;
+      });
 
-    // Node label
     node
       .append("text")
       .text((d) => d.id)
-      .attr("x", 16)
+      .attr("x", 18)
       .attr("y", 4)
-      .style("fill", "hsl(var(--foreground))")
-      .attr("font-size", "11px")
-      .attr("font-family", "ui-monospace, SFMono-Regular, monospace")
+      .style("fill", palette.text)
+      .style("font-size", "11px")
+      .style("font-family", "var(--font-aegis-mono), ui-monospace, monospace")
+      .style("paint-order", "stroke")
+      .style("stroke", palette.tooltipBg)
+      .style("stroke-width", "3px")
+      .style("stroke-linejoin", "round")
+      .style("opacity", (d) => {
+        if (riskFilter === "ALL") return 1;
+        return riskKey(d.risk_level) === riskFilter || d.id === currentCenter ? 1 : 0.35;
+      })
       .attr("font-weight", (d) => (d.id === currentCenter ? "600" : "400"));
+
+    const drag = d3
+      .drag<SVGGElement, GraphNode>()
+      .on("start", (event, d) => {
+        if (!event.active) simulation.alphaTarget(0.3).restart();
+        d.fx = d.x;
+        d.fy = d.y;
+      })
+      .on("drag", (event, d) => {
+        d.fx = event.x;
+        d.fy = event.y;
+      })
+      .on("end", (event, d) => {
+        if (!event.active) simulation.alphaTarget(0);
+        d.fx = null;
+        d.fy = null;
+      });
+    node.call(drag);
 
     simulation.on("tick", () => {
       link
@@ -253,215 +300,299 @@ function GraphContent() {
         .attr("y1", (d) => (d.source as GraphNode).y!)
         .attr("x2", (d) => (d.target as GraphNode).x!)
         .attr("y2", (d) => (d.target as GraphNode).y!);
-
       node.attr("transform", (d) => `translate(${d.x},${d.y})`);
     });
 
     simulationRef.current = simulation;
 
-    // Tear the simulation down so re-renders and route changes do not leak
-    // animation frames or detached SVG nodes.
     return () => {
       simulation.stop();
       simulationRef.current = null;
       svg.selectAll("*").remove();
     };
-  }, [graphData, currentCenter, canvasWidth]);
+  }, [graphData, currentCenter, canvasWidth, palette, riskFilter]);
 
-  // Zoom controls
   const handleZoom = (factor: number) => {
     if (!svgRef.current || !zoomBehaviorRef.current) return;
-    d3.select(svgRef.current).transition().duration(250).call(zoomBehaviorRef.current.scaleBy, factor);
+    d3.select(svgRef.current).transition().duration(220).call(zoomBehaviorRef.current.scaleBy, factor);
   };
 
   const handleResetZoom = () => {
     if (!svgRef.current || !zoomBehaviorRef.current) return;
     d3.select(svgRef.current)
       .transition()
-      .duration(300)
+      .duration(260)
       .call(zoomBehaviorRef.current.transform, d3.zoomIdentity);
   };
+
+  const handleFitView = () => {
+    if (!svgRef.current || !zoomBehaviorRef.current || !graphData || graphData.nodes.length === 0) return;
+    const width = canvasWidth || 900;
+    const height = 540;
+    const xs = graphData.nodes.map((node) => node.x ?? width / 2);
+    const ys = graphData.nodes.map((node) => node.y ?? height / 2);
+    const minX = Math.min(...xs);
+    const maxX = Math.max(...xs);
+    const minY = Math.min(...ys);
+    const maxY = Math.max(...ys);
+    const pad = 70;
+    const scale = Math.min(1.5, Math.max(0.35, Math.min((width - pad * 2) / Math.max(1, maxX - minX), (height - pad * 2) / Math.max(1, maxY - minY))));
+    const tx = width / 2 - ((minX + maxX) / 2) * scale;
+    const ty = height / 2 - ((minY + maxY) / 2) * scale;
+    d3.select(svgRef.current)
+      .transition()
+      .duration(260)
+      .call(
+        zoomBehaviorRef.current.transform,
+        d3.zoomIdentity.translate(tx, ty).scale(scale)
+      );
+  };
+
+  const legend = useMemo(
+    () => [...RISK_FILTER_TIERS, "ABSTAIN_HUMAN_REVIEW" as const].map((tier) => ({
+      tier,
+      meta: riskMeta(tier),
+      color: palette.risk[tier] ?? palette.risk.UNKNOWN,
+    })),
+    [palette]
+  );
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Graph Network Correlation"
-        description="Topological graph correlation mapping fund flows, fan-in/fan-out dispersal patterns, and coordinated mule rings. (Experimental / unproven for performance claims.)"
-      />
+        description="Explore fund flows and relationships around an account. This is a bounded one-hop view and does not represent the entire customer network."
+      >
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => currentCenter && void fetchGraph(currentCenter)}
+          disabled={loading || !currentCenter}
+          className="gap-2"
+        >
+          <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
+          Refresh
+        </Button>
+      </PageHeader>
 
-      {/* Search & Suggestions Toolbar */}
-      <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            fetchGraph(accountId);
+          onSubmit={(event) => {
+            event.preventDefault();
+            void fetchGraph(accountId);
           }}
-          className="flex items-center gap-2 max-w-md w-full"
+          className="flex w-full max-w-xl items-center gap-2"
         >
           <Input
-            placeholder="Account ID (e.g. ACC_1025)"
+            placeholder="Enter an account ID to explore"
+            aria-label="Account ID"
             value={accountId}
-            onChange={(e) => setAccountId(e.target.value)}
-            icon={<Search className="w-3.5 h-3.5" />}
-            className="h-9 text-xs"
+            onChange={(event) => setAccountId(event.target.value)}
+            icon={<Search className="h-4 w-4" />}
           />
-          <Button type="submit" size="sm" disabled={loading} className="h-9 text-xs shrink-0">
-            {loading ? "Exploring..." : "Trace Subgraph"}
+          <Button type="submit" disabled={loading} className="shrink-0">
+            {loading ? "Loading..." : "Explore"}
           </Button>
         </form>
 
-        {/* Preset quick test accounts */}
-        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <span className="text-[11px]">Presets:</span>
-          {["ACC_1025", "ACC_1001", "ACC_1004"].map((preset) => (
-            <button
-              key={preset}
-              type="button"
-              onClick={() => {
-                setAccountId(preset);
-                fetchGraph(preset);
-              }}
-              className="px-2 py-1 rounded bg-muted/60 hover:bg-muted text-[11px] font-mono border border-border/50 text-foreground transition-colors"
-            >
-              {preset}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <Select
+            aria-label="Filter nodes by risk level"
+            value={riskFilter}
+            onChange={(event) => setRiskFilter(event.target.value)}
+            containerClassName="w-48"
+            className="w-full"
+          >
+            <option value="ALL">All risk levels</option>
+            {RISK_FILTER_TIERS.map((tier) => (
+              <option key={tier} value={tier}>
+                {riskMeta(tier).label}
+              </option>
+            ))}
+            <option value="ABSTAIN_HUMAN_REVIEW">Abstain — human review</option>
+          </Select>
+          {demo && (
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <span>Demo accounts:</span>
+              {["ACC_1025", "ACC_1001", "ACC_1004"].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => {
+                    setAccountId(preset);
+                    void fetchGraph(preset);
+                  }}
+                  className="rounded-md border border-border bg-card px-2 py-1 font-mono text-2xs text-muted-foreground hover:bg-hover hover:text-foreground"
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
       {error && (
-        <div className="p-3.5 bg-destructive/15 border border-destructive/30 rounded-lg text-danger text-xs flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-danger shrink-0" />
-            <span>{error}</span>
-          </div>
-          <Button variant="ghost" size="sm" onClick={() => fetchGraph(accountId)} className="h-7 text-xs text-danger">
-            Retry
-          </Button>
-        </div>
+        <ErrorState title="Graph unavailable" message={error} onRetry={() => void fetchGraph(accountId)} />
       )}
 
-      {/* Honest scope disclosure: the subgraph is bounded, not the whole graph. */}
-      <div className="flex items-start gap-2 rounded-lg border border-border/60 bg-muted/20 p-3 text-[11px] text-muted-foreground">
-        <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      <div className="flex items-start gap-2 rounded-xl border border-border bg-muted/30 px-4 py-3 text-xs leading-5 text-muted-foreground">
+        <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <p>
-          This view requests up to 150 related accounts for one hop from the centre node.
+          Showing up to 150 related accounts for one hop from the focus account.
           {graphData?.truncated
-            ? " The backend reported the subgraph was truncated — treat missing edges as absent evidence, not as clean."
+            ? " The server reported this view was truncated — missing edges do not mean an account is clean."
             : " Accounts outside this hop are not shown."}
           {graphData?.warning ? ` ${graphData.warning}` : ""}
         </p>
       </div>
 
-      {/* Main Canvas Card */}
-      <Card ref={containerRef} className="relative overflow-hidden border-border/70 bg-card">
-        {/* Canvas Floating Top Bar */}
-        <div className="absolute top-4 left-4 z-10 flex items-center gap-2 bg-card px-3 py-1.5 rounded-lg border border-border/60 text-xs shadow-sm">
-          <Share2 className="w-3.5 h-3.5 text-info" />
-          <span className="font-mono font-medium text-foreground">Focus: {currentCenter}</span>
-          <span className="text-muted-foreground">•</span>
-          <span className="text-muted-foreground">
-            {graphData?.nodes.length || 0} Nodes, {graphData?.edges.length || 0} Links
+      <Card ref={containerRef} className="relative overflow-hidden">
+        <div className="pointer-events-none absolute left-3 top-3 z-10 flex max-w-[calc(100%-11.5rem)] flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-border bg-card/95 px-2.5 py-1.5 text-xs shadow-xs sm:left-4 sm:top-4 sm:max-w-none sm:gap-2 sm:px-3 sm:py-2">
+          <Share2 className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+          <span className="min-w-0 truncate font-medium text-foreground">
+            Focus: <span className="font-mono">{currentCenter || "none"}</span>
+          </span>
+          <span className="hidden text-muted-foreground sm:inline">
+            {formatNumber(graphData?.nodes.length ?? 0)} accounts · {formatNumber(graphData?.edges.length ?? 0)} links
           </span>
         </div>
 
-        {/* Floating Controls (Zoom & Reset) */}
-        <div className="absolute top-4 right-4 z-10 flex items-center gap-1 bg-card p-1 rounded-lg border border-border/60 shadow-sm">
+        <div className="absolute right-3 top-3 z-10 flex items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-xs sm:right-4 sm:top-4">
           <button
             type="button"
             onClick={() => handleZoom(1.3)}
-            title="Zoom In"
-            className="p-1.5 text-muted-foreground hover:text-foreground rounded hover:bg-muted transition-colors"
+            aria-label="Zoom in"
+            title="Zoom in"
+            className="rounded-md p-2 text-muted-foreground hover:bg-hover hover:text-foreground"
           >
-            <ZoomIn className="w-4 h-4" />
+            <ZoomIn className="h-4 w-4" aria-hidden="true" />
           </button>
           <button
             type="button"
             onClick={() => handleZoom(0.7)}
-            title="Zoom Out"
-            className="p-1.5 text-muted-foreground hover:text-foreground rounded hover:bg-muted transition-colors"
+            aria-label="Zoom out"
+            title="Zoom out"
+            className="rounded-md p-2 text-muted-foreground hover:bg-hover hover:text-foreground"
           >
-            <ZoomOut className="w-4 h-4" />
+            <ZoomOut className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={handleFitView}
+            aria-label="Fit graph to view"
+            title="Fit graph to view"
+            className="rounded-md p-2 text-muted-foreground hover:bg-hover hover:text-foreground"
+          >
+            <Maximize2 className="h-4 w-4" aria-hidden="true" />
           </button>
           <button
             type="button"
             onClick={handleResetZoom}
-            title="Reset View"
-            className="p-1.5 text-muted-foreground hover:text-foreground rounded hover:bg-muted transition-colors"
+            aria-label="Reset zoom"
+            title="Reset zoom"
+            className="rounded-md p-2 text-muted-foreground hover:bg-hover hover:text-foreground"
           >
-            <RotateCcw className="w-4 h-4" />
+            <RotateCcw className="h-4 w-4" aria-hidden="true" />
           </button>
+          <span className="px-1.5 font-mono text-2xs text-muted-foreground">{Math.round(zoomLevel * 100)}%</span>
         </div>
 
-        {/* Floating Risk Legend */}
-        <div className="absolute bottom-4 left-4 z-10 hidden max-w-[calc(100%-2rem)] flex-wrap items-center gap-3 rounded-lg border border-border/60 bg-card px-3 py-1.5 text-[11px] text-muted-foreground shadow-sm sm:flex">
-          <span className="font-medium text-foreground">Risk tier:</span>
-          {RISK_FILTER_TIERS.map((tier) => {
-            const meta = riskMeta(tier);
-            return (
-              <span key={tier} className="flex items-center gap-1">
-                <span
-                  className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: meta.color }}
-                  aria-hidden="true"
-                />
-                {meta.label}
-              </span>
-            );
-          })}
+        <div className="absolute bottom-4 left-4 z-10 hidden max-w-[calc(100%-2rem)] flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-border bg-card/95 px-3 py-2 text-2xs text-muted-foreground shadow-xs sm:flex">
+          <span className="font-medium text-foreground">Risk legend</span>
+          {legend.map(({ tier, meta, color }) => (
+            <span key={tier} className="flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: color }} aria-hidden="true" />
+              {meta.label}
+            </span>
+          ))}
         </div>
 
-        {/* Interactive Node Inspector Card */}
+        {loading && (
+          <div className="absolute inset-0 z-20 flex items-center justify-center bg-card/70">
+            <span className="rounded-lg border border-border bg-card px-4 py-2 text-sm text-muted-foreground shadow-xs">
+              Loading graph...
+            </span>
+          </div>
+        )}
+
+        {!loading && (!graphData || graphData.nodes.length === 0) ? (
+          <div className="flex h-[540px] items-center justify-center px-6">
+            <EmptyState
+              icon={Share2}
+              title={currentCenter ? "No connected accounts found" : "Explore an account network"}
+              description={
+                currentCenter
+                  ? `No transactions were found for ${currentCenter} in this one-hop window. Try another account ID.`
+                  : "Search for an account ID above to view its fund-flow relationships."
+              }
+              className="py-8"
+            />
+          </div>
+        ) : (
+          <svg
+            ref={svgRef}
+            className="h-[540px] w-full cursor-grab bg-card active:cursor-grabbing"
+            role="img"
+            aria-label={`Network graph for ${currentCenter || "selected account"} with ${graphData?.nodes.length ?? 0} accounts and ${graphData?.edges.length ?? 0} links`}
+          />
+        )}
+      </Card>
+
+      <Dialog
+        open={Boolean(selectedNode)}
+        onClose={() => setSelectedNode(null)}
+        title="Account details"
+        description={selectedNode?.id}
+      >
         {selectedNode && (
-          <div className="absolute bottom-4 right-4 z-20 w-72 bg-card border border-border/80 rounded-lg p-4 shadow-xl">
-            <div className="flex items-center justify-between pb-2 border-b border-border/50">
-              <span className="text-xs font-semibold text-foreground font-mono">
-                {selectedNode.id}
-              </span>
-              <button
-                type="button"
-                onClick={() => setSelectedNode(null)}
-                className="text-muted-foreground hover:text-foreground p-0.5 rounded"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-            <div className="mt-3 space-y-2 text-xs">
-              <div className="flex justify-between items-center">
-                <span className="text-muted-foreground">Classification:</span>
-                <RiskBadge level={selectedNode.risk_level} />
+          <div className="space-y-5 text-sm">
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/30 p-4">
+              <div className="min-w-0">
+                <p className="text-xs text-muted-foreground">Account</p>
+                <p className="mt-1 break-all font-mono text-sm font-semibold text-foreground">{selectedNode.id}</p>
               </div>
-              <div className="flex justify-between items-center">
-                <span className="text-muted-foreground">Risk Score:</span>
-                <span className="font-mono font-semibold text-foreground">
+              <RiskBadge level={selectedNode.risk_level} qualifier="risk index" />
+            </div>
+            <dl className="divide-y divide-border rounded-xl border border-border">
+              <div className="flex items-center justify-between gap-4 px-4 py-3">
+                <dt className="text-xs text-muted-foreground">Risk level</dt>
+                <dd className="text-[13px] text-foreground">{formatStatusLabel(riskMeta(selectedNode.risk_level).label)}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-4 px-4 py-3">
+                <dt className="text-xs text-muted-foreground">Risk score (index)</dt>
+                <dd className="tabular text-[13px] text-foreground">
                   {typeof selectedNode.risk_score === "number" && Number.isFinite(selectedNode.risk_score)
                     ? selectedNode.risk_score
-                    : "not reported"}
-                </span>
+                    : "Not reported"}
+                </dd>
               </div>
-            </div>
-            <div className="mt-4 pt-3 border-t border-border/40 flex items-center gap-2">
+            </dl>
+            <div className="flex flex-wrap gap-2">
               <Button
-                variant="outline"
                 size="sm"
-                className="w-full text-xs h-7"
                 onClick={() => {
                   setAccountId(selectedNode.id);
-                  fetchGraph(selectedNode.id);
+                  setSelectedNode(null);
+                  void fetchGraph(selectedNode.id);
                 }}
               >
                 Center on Node
               </Button>
+              <Link
+                href={`/accounts?search=${encodeURIComponent(selectedNode.id)}`}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground shadow-xs hover:bg-hover"
+              >
+                View account
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
             </div>
+            <p className="text-xs leading-5 text-muted-foreground">
+              Node color reflects the evidence-weighted risk index, not a calibrated fraud probability.
+            </p>
           </div>
         )}
-
-        {/* SVG Canvas */}
-        <svg
-          ref={svgRef}
-          className="w-full h-[560px] bg-card cursor-grab active:cursor-grabbing"
-        />
-      </Card>
+      </Dialog>
 
       <MuleClustersPanel />
     </div>
@@ -474,8 +605,8 @@ export default function GraphPage() {
       fallback={
         <div className="space-y-6">
           <Skeleton className="h-10 w-64" />
-          <Skeleton className="h-9 w-full max-w-md" />
-          <Skeleton className="h-[560px] w-full rounded-lg" />
+          <Skeleton className="h-10 w-full max-w-md" />
+          <Skeleton className="h-[540px] w-full rounded-xl" />
         </div>
       }
     >
@@ -483,4 +614,3 @@ export default function GraphPage() {
     </Suspense>
   );
 }
-

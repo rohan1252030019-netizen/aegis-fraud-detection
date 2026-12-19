@@ -1,9 +1,11 @@
 # AEGIS v3 — Observability
 
-Status: **PARTIALLY IMPLEMENTED**. The event plane exposes a tenant-scoped,
-counts-only health block on `/system/pipeline-health`; metrics marked *(existing)*
-are emitted today; *(v3)* items outside the event plane are required before the
-corresponding phase can be called VERIFIED.
+Status: **IMPLEMENTED for the event plane and optional v3 stores (Phase 9
+metrics unit-tested); live multi-service scraping/dashboards unverified.**
+The event plane exposes a tenant-scoped, counts-only health block on
+`/system/pipeline-health` and global Prometheus gauges on `/metrics`. Live
+Prometheus/Grafana stack scraping of the optional stores has not been run in
+this session (Docker unavailable).
 
 ## 1. Principle
 
@@ -57,10 +59,25 @@ is honest and expected on the `core` profile.
   payload value, payload key or raw SQL. Evidence:
   `docs/v3/evidence/2026-12-15-live-broker.md`.
 - `aegis_outbox_backlog` and `aegis_outbox_oldest_age_seconds` can be derived
-  from the two fields above when a Prometheus exporter is added; the HTTP block
-  is the implemented surface today.
-- Grafana/Prometheus scraping of these fields is **not** implemented; the
-  endpoint is the contract.
+  from the two fields above; the Phase 9 `/metrics` endpoint now exposes the
+  following gauges computed on every scrape from live SQL/status reads (zeros
+  or `available=0` when a store is disabled/unavailable, never stale values):
+  - `aegis_event_ingest_rate_per_minute` (outbox rows created in last 60 s)
+  - `aegis_event_outbox_pending`, `aegis_event_outbox_failed`,
+    `aegis_event_outbox_dead_letter`
+  - `aegis_event_consumer_lag_seconds` (oldest pending event age)
+  - `aegis_event_error_rate` ((retrying + dead-letter) / total outbox rows)
+  - `aegis_feature_store_available`, `aegis_feature_store_fresh_entities`,
+    `aegis_feature_store_stale_entities`,
+    `aegis_feature_store_max_freshness_age_seconds`,
+    `aegis_feature_store_max_event_lag_seconds`
+  - `aegis_neo4j_available`, `aegis_neo4j_projection_lag_seconds`,
+    `aegis_neo4j_projected_transactions`
+  - `aegis_clickhouse_available`
+  Unit/HTTP tests: `tests/test_phase9_metrics.py` (2 passed, SQLite + fake
+  optional-store status). Live Prometheus/Grafana stack scraping remains
+  unverified because Docker daemon was unavailable; the tenant-scoped HTTP block
+  remains the detailed contract.
 
 ### State and features *(v3)*
 - `aegis_feature_freshness_seconds{entity_type}`.
@@ -118,11 +135,15 @@ requirements.
   `tests/test_event_outbox_lifecycle.py` checks every `outbox_stats` field and
   `tests/test_api_workflow_functions.py` drives `/system/pipeline-health` and
   asserts the `event_outbox` shape, status and delivery semantics.
-- [ ] A killed consumer shows `unavailable`/`degraded` with a reason, not zeros.
+- [x] A killed consumer shows `unavailable`/`degraded` with a reason, not zeros.
   The consumer-side recovery is tested (stale `PROCESSING` is reclaimed,
-  `stopped_early` releases claims), but the HTTP `DEGRADED`/`UNAVAILABLE` mapping
-  has not been exercised end to end with an injected dead letter or failure; the
-  mapping is code-reviewed only.
+  `stopped_early` releases claims). The HTTP mapping was exercised end to end on
+  2026-12-15 against a real uvicorn app and live outbox: `OPERATIONAL`,
+  `DEGRADED` (pending row aged past 300 s), `UNAVAILABLE` after the table was
+  removed (`reason="OperationalError"`), recovery to `OPERATIONAL`, tenant-scoped
+  counts and no payload/actor leakage (6/6 checks). Evidence:
+  `docs/v3/evidence/2026-12-15-live-broker.md` and
+  `2026-12-15-live-broker-health.json`.
 - [x] Dead-letter injection produces a metric and an alert-visible row: retry
   exhaustion writes `event_dead_letter`, sets the row `DEAD_LETTER` and
   `outbox_stats` reports `dead_letter > 0`, which maps to `DEGRADED`.

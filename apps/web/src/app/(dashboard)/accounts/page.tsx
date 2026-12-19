@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useAccounts } from "@/hooks/api";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { AccountListItem } from "@/types/api";
@@ -10,11 +11,24 @@ import { formatCurrency } from "@/lib/utils";
 import { RISK_FILTER_TIERS, riskMeta } from "@/lib/risk";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { PaginationFooter } from "@/components/ui/pagination";
-import { AlertTriangle, ArrowDownLeft, ArrowUpRight, Info, RefreshCw, Search, Share2, Star, Users } from "lucide-react";
+import { SearchBar } from "@/components/ui/search-bar";
+import { ErrorState } from "@/components/ui/loading-state";
+import { Skeleton } from "@/components/ui/skeleton";
+import { InfoHint } from "@/components/ui/tooltip";
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  History,
+  RefreshCw,
+  Share2,
+  Star,
+  Users,
+  X,
+} from "lucide-react";
+import { AccountRiskHistoryPanel } from "@/components/accounts/AccountRiskHistoryPanel";
 
 const PAGE_SIZE = 20;
 
@@ -22,11 +36,26 @@ function riskTabLabel(tier: string) {
   return riskMeta(tier).label;
 }
 
-export default function AccountsPage() {
-  const [searchInput, setSearchInput] = useState("");
+function accountInitials(accountId: string): string {
+  const clean = accountId.replace(/[^A-Za-z0-9]/g, "");
+  return clean.slice(0, 2).toUpperCase() || "AC";
+}
+
+function AccountsContent() {
+  const searchParams = useSearchParams();
+  const searchParamValue = searchParams.get("search") ?? "";
+  const [searchInput, setSearchInput] = useState(searchParamValue);
+  const [lastSearchParam, setLastSearchParam] = useState(searchParamValue);
+  if (searchParamValue !== lastSearchParam) {
+    // Keep the filter in sync with deep links such as /accounts?search=ACC_1001
+    // (from Quick Find and the Graph account inspector).
+    setLastSearchParam(searchParamValue);
+    setSearchInput(searchParamValue);
+  }
   const search = useDebouncedValue(searchInput, 300);
   const [riskFilter, setRiskFilter] = useState("ALL");
   const [page, setPage] = useState(1);
+  const [historyAccount, setHistoryAccount] = useState<string | null>(null);
 
   const query = useAccounts({
     page,
@@ -61,94 +90,107 @@ export default function AccountsPage() {
     if (total > 0 && page > totalPages) setPage(totalPages);
   }, [page, total, totalPages]);
 
+  useEffect(() => {
+    if (!historyAccount) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setHistoryAccount(null);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [historyAccount]);
+
   const columns: Column<AccountListItem>[] = [
     {
       key: "account",
-      header: "Account ID",
-      className: "w-52",
+      header: "Account",
+      className: "min-w-[160px]",
       cell: (account) => (
         <div className="flex items-center gap-2.5">
-          <span className="flex items-center gap-1.5 font-mono text-xs font-semibold text-foreground">
-            {account.account_id || "not reported"}
-            {account.is_watchlisted && (
-              <span title="Watchlisted" aria-label="Watchlisted">
-                <Star className="h-3 w-3 fill-warning text-warning" aria-hidden="true" />
-              </span>
-            )}
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-2xs font-semibold text-primary">
+            {accountInitials(account.account_id || "")}
           </span>
+          <div className="min-w-0">
+            <p className="truncate whitespace-nowrap font-mono text-[13px] font-medium text-foreground">
+              {account.account_id || "Not reported"}
+            </p>
+            <p className="mt-0.5 whitespace-nowrap text-xs text-muted-foreground">
+              {account.is_watchlisted ? (
+                <span className="inline-flex items-center gap-1 text-warning">
+                  <Star className="h-3 w-3 fill-warning text-warning" aria-hidden="true" />
+                  Watchlisted
+                </span>
+              ) : (
+                "Monitored account"
+              )}
+            </p>
+          </div>
         </div>
       ),
     },
     {
       key: "classification",
-      header: "Classification",
-      className: "w-44",
-      cell: (account) => (
+      header: "Status",
+      className: "w-32",
+      cell: (account) =>
         account.classification ? (
-          <span className="rounded border border-border bg-muted px-1.5 py-0.5 text-2xs font-medium text-foreground">
+          <span className="inline-flex h-6 items-center whitespace-nowrap rounded-full border border-border bg-muted px-2.5 text-xs font-medium text-foreground">
             {account.classification}
           </span>
         ) : (
-          <span className="text-xs text-muted-foreground">not reported</span>
-        )
-      ),
+          <span className="text-xs text-muted-foreground">Not reported</span>
+        ),
     },
     {
       key: "risk",
-      header: "Risk tier",
-      className: "w-32",
+      header: "Risk level",
+      className: "w-24",
       cell: (account) => <RiskBadge level={account.risk_level} />,
     },
     {
       key: "score",
-      header: "Composite index",
-      className: "w-44",
+      header: "Risk score (index)",
+      className: "w-32",
+      headerClassName: "whitespace-nowrap",
       cell: (account) => {
         const score = account.composite_risk_score;
         const valid = typeof score === "number" && Number.isFinite(score);
-        if (!valid) return <span className="text-xs text-muted-foreground">not reported</span>;
+        if (!valid) return <span className="text-xs text-muted-foreground">Not reported</span>;
         const percent = Math.min(100, Math.max(0, score));
         const color =
-          percent >= 75
-            ? "bg-risk-critical"
-            : percent >= 50
-              ? "bg-risk-elevated"
-              : "bg-risk-low";
+          percent >= 75 ? "bg-risk-critical" : percent >= 50 ? "bg-risk-elevated" : percent >= 25 ? "bg-risk-moderate" : "bg-risk-low";
         return (
           <div className="flex items-center gap-2.5">
             <div
-              className="h-1.5 w-20 overflow-hidden rounded border border-border/30 bg-muted/70"
+              className="h-2 w-16 overflow-hidden rounded-full bg-muted"
               role="img"
-              aria-label={`Composite index ${score} of 100`}
+              aria-label={`Risk score ${score} of 100`}
             >
               <div className={`h-full rounded-full ${color}`} style={{ width: `${percent}%` }} />
             </div>
-            <span className="font-mono text-xs font-semibold text-foreground/90">
-              {score}
-            </span>
+            <span className="tabular text-xs font-semibold text-foreground">{score}</span>
           </div>
         );
       },
     },
     {
       key: "tx",
-      header: "Txns",
-      className: "w-20 text-center",
+      header: "Activity",
+      className: "w-24 text-center",
       headerClassName: "text-center",
       cell: (account) => (
-        <span className="font-mono text-xs text-muted-foreground">
-          {typeof account.total_transactions === "number" ? account.total_transactions : "—"}
+        <span className="tabular whitespace-nowrap text-xs text-muted-foreground">
+          {typeof account.total_transactions === "number" ? `${account.total_transactions} txns` : "—"}
         </span>
       ),
     },
     {
       key: "sent",
       header: "Total sent",
-      className: "w-40 text-right",
+      className: "w-36 text-right",
       headerClassName: "text-right",
       cell: (account) => (
-        <span className="inline-flex items-center gap-0.5 whitespace-nowrap font-mono text-xs text-foreground">
-          <ArrowUpRight className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
+        <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-foreground">
+          <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
           {formatCurrency(account.total_sent, account.currency ?? "INR")}
         </span>
       ),
@@ -156,29 +198,44 @@ export default function AccountsPage() {
     {
       key: "received",
       header: "Total received",
-      className: "w-40 text-right",
+      className: "w-36 text-right",
       headerClassName: "text-right",
       cell: (account) => (
-        <span className="inline-flex items-center gap-0.5 whitespace-nowrap font-mono text-xs text-foreground">
-          <ArrowDownLeft className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
+        <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-foreground">
+          <ArrowDownLeft className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
           {formatCurrency(account.total_received, account.currency ?? "INR")}
         </span>
       ),
     },
     {
       key: "actions",
-      header: "Network",
-      className: "w-24 text-right",
+      header: "",
+      className: "w-36 text-right",
       headerClassName: "text-right",
       cell: (account) => (
-        <Link
-          href={`/graph?account=${encodeURIComponent(account.account_id)}`}
-          className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
-          title="Inspect this account in the network graph"
-        >
-          <Share2 className="h-3.5 w-3.5 text-info" aria-hidden="true" />
-          Graph
-        </Link>
+        <div className="flex items-center justify-end gap-0.5 whitespace-nowrap">
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              setHistoryAccount(account.account_id);
+            }}
+            className="inline-flex h-8 items-center gap-1 rounded-lg px-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+            title="View account risk history"
+          >
+            <History className="h-3.5 w-3.5" aria-hidden="true" />
+            Risk
+          </button>
+          <Link
+            href={`/graph?account=${encodeURIComponent(account.account_id)}`}
+            onClick={(event) => event.stopPropagation()}
+            className="inline-flex h-8 items-center gap-1 rounded-lg px-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+            title="Inspect this account in the graph"
+          >
+            <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+            Graph
+          </Link>
+        </div>
       ),
     },
   ];
@@ -187,9 +244,9 @@ export default function AccountsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Monitored Accounts"
-        description="Composite risk index, mule classification and watchlist state per financial node. Tenant-scoped by your organisation."
+        description="Review account risk, classification and activity. Open an account to inspect its risk history, alerts and connected transactions."
         badge={
-          <span className="inline-flex h-5 items-center rounded border border-border bg-muted px-1.5 text-2xs leading-none text-muted-foreground">
+          <span className="inline-flex h-6 items-center rounded-full border border-border bg-muted px-2.5 text-xs font-medium text-muted-foreground">
             {total.toLocaleString()} accounts
           </span>
         }
@@ -199,39 +256,24 @@ export default function AccountsPage() {
           size="sm"
           onClick={() => void activeQuery.refetch()}
           disabled={activeQuery.isFetching}
-          className="h-8 gap-1.5 text-xs"
+          className="gap-2"
         >
-          <RefreshCw
-            className={`h-3.5 w-3.5 ${activeQuery.isFetching ? "animate-spin" : ""}`}
-            aria-hidden="true"
-          />
+          <RefreshCw className={`h-4 w-4 ${activeQuery.isFetching ? "animate-spin" : ""}`} aria-hidden="true" />
           Refresh
         </Button>
       </PageHeader>
 
       {activeQuery.isError && (
-        <div className="flex items-start justify-between gap-3 rounded-md border border-destructive/25 bg-destructive/[0.06] p-3.5 text-xs text-foreground">
-          <div className="flex items-start gap-2">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>
-              {activeQuery.error instanceof Error
-                ? activeQuery.error.message
-                : "Accounts could not be loaded."}
-            </span>
-          </div>
-          <Button variant="ghost" size="sm" onClick={() => void activeQuery.refetch()} className="h-7 text-xs">
-            Retry
-          </Button>
-        </div>
+        <ErrorState
+          title="Accounts could not be loaded"
+          message={activeQuery.error instanceof Error ? activeQuery.error.message : "Please retry."}
+          onRetry={() => void activeQuery.refetch()}
+        />
       )}
 
-      <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
-        <Tabs
-          value={riskFilter}
-          onValueChange={setRiskFilter}
-          className="w-auto max-w-full overflow-x-auto"
-        >
-          <TabsList aria-label="Filter by risk tier">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <Tabs value={riskFilter} onValueChange={setRiskFilter} className="w-auto max-w-full">
+          <TabsList aria-label="Filter by risk level">
             <TabsTrigger value="ALL">All</TabsTrigger>
             {RISK_FILTER_TIERS.map((tier) => (
               <TabsTrigger key={tier} value={tier}>
@@ -241,39 +283,38 @@ export default function AccountsPage() {
           </TabsList>
         </Tabs>
 
-        <div className="w-full sm:w-72">
-          <Input
-            placeholder="Search account ID…"
-            aria-label="Search accounts"
-            value={searchInput}
-            onChange={(event) => setSearchInput(event.target.value)}
-            icon={<Search className="h-3.5 w-3.5" />}
-            className="h-9 text-xs"
-          />
-        </div>
+        <SearchBar
+          placeholder="Search by account ID"
+          aria-label="Search accounts"
+          value={searchInput}
+          onValueChange={setSearchInput}
+          containerClassName="w-full lg:w-80"
+        />
       </div>
 
-      <p className="flex items-start gap-1.5 text-[11px] text-muted-foreground" role="note">
-        <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <span>
-          Pagination and risk-tier filtering are server-side. <code className="font-mono">/accounts</code>{" "}
-          does not return a currency code, so amounts are rendered as INR per the ingestion contract.
-        </span>
-      </p>
+      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <span>Amounts use the account currency where available; otherwise INR.</span>
+        <InfoHint
+          label="About account amounts"
+          text="Pagination and risk-level filtering are applied by the server. The accounts endpoint does not return a currency code, so amounts are shown in INR unless a currency is supplied."
+        />
+      </div>
 
-      <div className="overflow-hidden rounded-lg border border-border/70 bg-card">
+      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
         <DataTable
+          className="rounded-none border-0 shadow-none"
           columns={columns}
           rows={rows}
           rowKey={(account) => account.id || account.account_id}
           loading={isLoading}
+          onRowClick={(account) => setHistoryAccount(account.account_id)}
           empty={{
             icon: Users,
             title: "No accounts found",
             description:
               search || riskFilter !== "ALL"
                 ? "No accounts match the current filters."
-                : "No accounts have been ingested into this organisation yet.",
+                : "No accounts have been ingested into this organization yet.",
             actionLabel: search || riskFilter !== "ALL" ? "Clear filters" : undefined,
             onAction: () => {
               setSearchInput("");
@@ -294,6 +335,51 @@ export default function AccountsPage() {
           noun="accounts"
         />
       </div>
+
+      {historyAccount && (
+        <div className="fixed inset-0 z-50 flex justify-end animate-fade-in">
+          <div
+            className="fixed inset-0 bg-slate-950/45"
+            onClick={() => setHistoryAccount(null)}
+            aria-hidden="true"
+          />
+          <aside
+            className="relative z-50 h-full w-full max-w-xl overflow-y-auto border-l border-border bg-popover shadow-xl animate-slide-in"
+            aria-label={`Account details for ${historyAccount}`}
+          >
+            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-popover/95 px-5 py-3 backdrop-blur-sm">
+              <p className="text-sm font-semibold text-foreground">Account details</p>
+              <button
+                type="button"
+                onClick={() => setHistoryAccount(null)}
+                aria-label="Close account details"
+                className="rounded-lg p-1.5 text-muted-foreground hover:bg-hover hover:text-foreground"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="p-5">
+              <AccountRiskHistoryPanel accountId={historyAccount} />
+            </div>
+          </aside>
+        </div>
+      )}
     </div>
+  );
+}
+
+export default function AccountsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="space-y-6">
+          <Skeleton className="h-10 w-64" />
+          <Skeleton className="h-10 w-full max-w-md" />
+          <Skeleton className="h-96 w-full rounded-xl" />
+        </div>
+      }
+    >
+      <AccountsContent />
+    </Suspense>
   );
 }

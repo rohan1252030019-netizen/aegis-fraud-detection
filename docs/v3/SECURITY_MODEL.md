@@ -1,7 +1,10 @@
 # AEGIS v3 — Security Model
 
-Status: **DESIGN + current-state inventory**. Controls marked *(existing)* are in
-the v2 code today; controls marked *(v3)* are not implemented yet.
+Status: **IMPLEMENTED in working tree (unit/API/fake-backend verified); live
+multi-service runtime and release hardening unverified.** Controls marked
+*(existing)* are in the v2 code; *(v3)* controls are implemented behind
+default-off flags and listed with their threat-model evidence in
+`docs/v3/THREAT_MODEL.md`. No compliance certification is claimed.
 
 ## 1. Assets
 
@@ -37,12 +40,22 @@ the v2 code today; controls marked *(v3)* are not implemented yet.
 ## 4. Event-plane controls (v3)
 
 1. Every envelope carries `org_id`; consumers reject events whose `org_id` does not
-   match the checkpoint/tenant they are processing.
+   match the checkpoint/tenant they are processing. Unified ingestion binds the
+   authenticated service client's tenant and dead-letters mismatched records
+   (SHA-256 only, no raw payload).
 2. Schemas are allow-listed per `(event_type, version)`; unknown versions are
    dead-lettered.
 3. Payloads are size-bounded and scanned for secret/PII patterns before persistence.
 4. Replay is an audited admin action; it never mutates the original event id.
 5. Projection rebuilds are idempotent and tenant-scoped.
+6. Service-to-service credentials use `X-AEGIS-Service-Id` /
+   `X-AEGIS-Service-Secret` headers, one-time `aegis_sk_` secrets stored only as
+   salted HMAC-SHA256 digests keyed by `SECRET_KEY`, scopes
+   `ingest:write|events:read|events:consume`, expiry/rotation/revocation and a
+   per-client rate limit; missing/invalid credentials get a uniform 401 and
+   missing scope gets 403. Admin actions are audited.
+7. Optional stores/transports are flag-gated and sanitize errors; they never
+   expose raw backend exception text/credentials. See `docs/v3/THREAT_MODEL.md`.
 
 ## 5. Data protection
 
@@ -69,11 +82,16 @@ the v2 code today; controls marked *(v3)* are not implemented yet.
 - No guarantee of exactly-once delivery (at-least-once + idempotency is the model).
 - No automatic account freeze or money movement.
 
-## 8. Verification required before “hardened” is claimed
+## 8. Verification required before "hardened" is claimed
 
-- [ ] Cross-tenant tests for API, events, Redis keys, Timescale, ClickHouse, Neo4j.
-- [ ] Forged/unknown event version lands in dead letter, consumer continues.
-- [ ] Replay twice produces identical projection state.
-- [ ] Secret scan of repository and event payloads.
-- [ ] Dependency audit output attached to the release evidence.
-- [ ] Threat model reviewed against the implemented flags, not this draft.
+- [x] Cross-tenant tests for API/events and unit/fake-backend tests for Redis,
+  ClickHouse and Neo4j (live multi-service runtime still blocked).
+- [x] Forged/unknown event version lands in dead letter, consumer continues
+  (`tests/test_service_ingestion_security.py`, `tests/test_event_outbox*.py`).
+- [x] Replay twice produces identical projection state
+  (`tests/test_phase9_failure_drills.py` replay storm + `rebuild_projection`).
+- [x] Secret scan of event payloads/ingestion dead-letter path; **full repository
+  secret scan + dependency audit output not yet run** (`[ ]`).
+- [ ] Dependency audit output attached to release evidence.
+- [x] Threat model reviewed against the implemented flags:
+  `docs/v3/THREAT_MODEL.md`; exact-deployment live security review still pending.

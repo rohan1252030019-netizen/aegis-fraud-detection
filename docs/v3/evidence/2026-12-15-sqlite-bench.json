@@ -1,0 +1,329 @@
+{
+  "environment": {
+    "database": "SQLite (isolated bench_sqlite.db, WAL)",
+    "note": "No SKIP LOCKED; writers serialise. Not comparable to PostgreSQL throughput."
+  },
+  "cases": [
+    {
+      "events": 500,
+      "workers": 1,
+      "seed_seconds": 2.272,
+      "producer_events_per_second": 220.04,
+      "drain_seconds": 7.302,
+      "consumer_events_per_second": 68.47,
+      "stage_latency_ms": {
+        "p50_queue": 4133.23,
+        "p95_queue": 6109.093,
+        "p50_exec": 719.401,
+        "p95_exec": 1398.296,
+        "p99_exec": 1479.974,
+        "p50_e2e": 4881.7,
+        "p95_e2e": 7044.769,
+        "max_e2e": 7244.706
+      },
+      "peak_rss_mb": 69.71,
+      "totals": {
+        "claimed": 500,
+        "published": 500,
+        "duplicates": 0,
+        "dead_lettered": 0,
+        "failed": 0
+      },
+      "counts": {
+        "statuses": {
+          "PUBLISHED": 500
+        },
+        "processed": 500,
+        "projection_events": 500
+      },
+      "invariants": {
+        "all_published": true,
+        "processed_equals_events": true,
+        "projection_equals_events": true,
+        "no_dead_letters": true
+      },
+      "elapsed_seconds": 10.44
+    },
+    {
+      "events": 500,
+      "workers": 4,
+      "seed_seconds": 1.999,
+      "producer_events_per_second": 250.14,
+      "drain_seconds": 8.992,
+      "consumer_events_per_second": 55.6,
+      "stage_latency_ms": {
+        "p50_queue": 1417.832,
+        "p95_queue": 4885.627,
+        "p50_exec": 3063.792,
+        "p95_exec": 8637.965,
+        "p99_exec": 8935.202,
+        "p50_e2e": 5633.911,
+        "p95_e2e": 10095.62,
+        "max_e2e": 10606.625
+      },
+      "peak_rss_mb": 70.57,
+      "totals": {
+        "claimed": 500,
+        "published": 500,
+        "duplicates": 0,
+        "dead_lettered": 0,
+        "failed": 0
+      },
+      "counts": {
+        "statuses": {
+          "PUBLISHED": 500
+        },
+        "processed": 500,
+        "projection_events": 500
+      },
+      "invariants": {
+        "all_published": true,
+        "processed_equals_events": true,
+        "projection_equals_events": true,
+        "no_dead_letters": true
+      },
+      "elapsed_seconds": 11.08
+    },
+    {
+      "events": 1000,
+      "workers": 1,
+      "seed_seconds": 4.386,
+      "producer_events_per_second": 227.99,
+      "drain_seconds": 12.756,
+      "consumer_events_per_second": 78.39,
+      "stage_latency_ms": {
+        "p50_queue": 8928.411,
+        "p95_queue": 11927.953,
+        "p50_exec": 644.46,
+        "p95_exec": 1336.365,
+        "p99_exec": 1493.634,
+        "p50_e2e": 9411.749,
+        "p95_e2e": 12466.81,
+        "max_e2e": 12698.949
+      },
+      "peak_rss_mb": 70.76,
+      "totals": {
+        "claimed": 1000,
+        "published": 1000,
+        "duplicates": 0,
+        "dead_lettered": 0,
+        "failed": 0
+      },
+      "counts": {
+        "statuses": {
+          "PUBLISHED": 1000
+        },
+        "processed": 1000,
+        "projection_events": 1000
+      },
+      "invariants": {
+        "all_published": true,
+        "processed_equals_events": true,
+        "projection_equals_events": true,
+        "no_dead_letters": true
+      },
+      "elapsed_seconds": 17.25
+    },
+    {
+      "events": 1000,
+      "workers": 4,
+      "seed_seconds": 3.486,
+      "producer_events_per_second": 286.86,
+      "drain_seconds": 13.874,
+      "consumer_events_per_second": 72.08,
+      "stage_latency_ms": {
+        "p50_queue": 7202.255,
+        "p95_queue": 8755.766,
+        "p50_exec": 2298.439,
+        "p95_exec": 7023.714,
+        "p99_exec": 8009.711,
+        "p50_e2e": 8367.44,
+        "p95_e2e": 13524.543,
+        "max_e2e": 14225.969
+      },
+      "peak_rss_mb": 71.12,
+      "totals": {
+        "claimed": 1000,
+        "published": 1000,
+        "duplicates": 0,
+        "dead_lettered": 0,
+        "failed": 0
+      },
+      "counts": {
+        "statuses": {
+          "PUBLISHED": 1000
+        },
+        "processed": 1000,
+        "projection_events": 1000
+      },
+      "invariants": {
+        "all_published": true,
+        "processed_equals_events": true,
+        "projection_equals_events": true,
+        "no_dead_letters": true
+      },
+      "elapsed_seconds": 17.46
+    },
+    {
+      "events": 5000,
+      "workers": 1,
+      "seed_seconds": 14.425,
+      "producer_events_per_second": 346.61,
+      "drain_seconds": 74.121,
+      "consumer_events_per_second": 67.46,
+      "stage_latency_ms": {
+        "p50_queue": 44052.544,
+        "p95_queue": 70381.039,
+        "p50_exec": 746.706,
+        "p95_exec": 1447.191,
+        "p99_exec": 1642.448,
+        "p50_e2e": 44321.265,
+        "p95_e2e": 71234.477,
+        "max_e2e": 74037.881
+      },
+      "peak_rss_mb": 71.74,
+      "totals": {
+        "claimed": 5000,
+        "published": 5000,
+        "duplicates": 0,
+        "dead_lettered": 0,
+        "failed": 0
+      },
+      "counts": {
+        "statuses": {
+          "PUBLISHED": 5000
+        },
+        "processed": 5000,
+        "projection_events": 5000
+      },
+      "invariants": {
+        "all_published": true,
+        "processed_equals_events": true,
+        "projection_equals_events": true,
+        "no_dead_letters": true
+      },
+      "elapsed_seconds": 88.87
+    },
+    {
+      "events": 5000,
+      "workers": 4,
+      "seed_seconds": 16.598,
+      "producer_events_per_second": 301.25,
+      "drain_seconds": 90.377,
+      "consumer_events_per_second": 55.32,
+      "stage_latency_ms": {
+        "p50_queue": 48856.237,
+        "p95_queue": 83217.973,
+        "p50_exec": 3486.848,
+        "p95_exec": 10131.457,
+        "p99_exec": 13268.609,
+        "p50_e2e": 52434.699,
+        "p95_e2e": 86193.955,
+        "max_e2e": 91043.246
+      },
+      "peak_rss_mb": 73.0,
+      "totals": {
+        "claimed": 5000,
+        "published": 5000,
+        "duplicates": 0,
+        "dead_lettered": 0,
+        "failed": 0
+      },
+      "counts": {
+        "statuses": {
+          "PUBLISHED": 5000
+        },
+        "processed": 5000,
+        "projection_events": 5000
+      },
+      "invariants": {
+        "all_published": true,
+        "processed_equals_events": true,
+        "projection_equals_events": true,
+        "no_dead_letters": true
+      },
+      "elapsed_seconds": 107.24
+    },
+    {
+      "events": 10000,
+      "workers": 1,
+      "seed_seconds": 34.61,
+      "producer_events_per_second": 288.93,
+      "drain_seconds": 145.063,
+      "consumer_events_per_second": 68.94,
+      "stage_latency_ms": {
+        "p50_queue": 88856.063,
+        "p95_queue": 139340.749,
+        "p50_exec": 732.594,
+        "p95_exec": 1384.264,
+        "p99_exec": 1499.226,
+        "p50_e2e": 89067.077,
+        "p95_e2e": 139814.969,
+        "max_e2e": 144984.663
+      },
+      "peak_rss_mb": 70.38,
+      "totals": {
+        "claimed": 10000,
+        "published": 10000,
+        "duplicates": 0,
+        "dead_lettered": 0,
+        "failed": 0
+      },
+      "counts": {
+        "statuses": {
+          "PUBLISHED": 10000
+        },
+        "processed": 10000,
+        "projection_events": 10000
+      },
+      "invariants": {
+        "all_published": true,
+        "processed_equals_events": true,
+        "projection_equals_events": true,
+        "no_dead_letters": true
+      },
+      "elapsed_seconds": 179.98
+    },
+    {
+      "events": 10000,
+      "workers": 4,
+      "seed_seconds": 39.702,
+      "producer_events_per_second": 251.88,
+      "drain_seconds": 173.631,
+      "consumer_events_per_second": 57.59,
+      "stage_latency_ms": {
+        "p50_queue": 102423.264,
+        "p95_queue": 164514.549,
+        "p50_exec": 3088.318,
+        "p95_exec": 8824.312,
+        "p99_exec": 11946.918,
+        "p50_e2e": 103606.112,
+        "p95_e2e": 167756.644,
+        "max_e2e": 174874.797
+      },
+      "peak_rss_mb": 72.94,
+      "totals": {
+        "claimed": 10000,
+        "published": 10000,
+        "duplicates": 0,
+        "dead_lettered": 0,
+        "failed": 0
+      },
+      "counts": {
+        "statuses": {
+          "PUBLISHED": 10000
+        },
+        "processed": 10000,
+        "projection_events": 10000
+      },
+      "invariants": {
+        "all_published": true,
+        "processed_equals_events": true,
+        "projection_equals_events": true,
+        "no_dead_letters": true
+      },
+      "elapsed_seconds": 213.56
+    }
+  ],
+  "captured_at": "2026-12-15T12:12:12.649002+00:00"
+}

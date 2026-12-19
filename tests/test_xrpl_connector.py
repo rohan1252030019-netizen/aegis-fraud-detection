@@ -212,6 +212,36 @@ def test_xrpl_poll_rate_limit_backoff_and_dedupe(monkeypatch):
     assert res.updated_cursors[r_acc] == (91_000_010, None)
 
 
+def test_xrpl_poll_clamps_cursor_when_ledger_range_ahead_of_validated():
+    r_acc = "rWatchAcc111111111111111111111111"
+
+    def _handler(payload: dict, call_idx: int) -> Response:
+        if payload.get("method") == "server_info":
+            return Response(
+                status=ResponseStatus.SUCCESS,
+                result={"info": {"validated_ledger": {"seq": 91_000_010}}},
+            )
+        return Response(
+            status=ResponseStatus.ERROR,
+            result={"error": "invalidLedgerRange", "error_message": "Ledger range is invalid."},
+        )
+
+    adapter = XrplIngestionAdapter(
+        XrplAdapterConfig(network="testnet", accounts=(r_acc,), backoff_base_sec=0.01)
+    )
+    fake_client = _FakeRpcClient(_handler)
+    # Cursor was advanced to the node's ledger_index_max; next request asks for
+    # ledger_min = 91_000_012 which is ahead of the latest validated ledger.
+    res = asyncio.run(
+        adapter.poll_accounts(cursors={r_acc: (91_000_011, None)}, client=fake_client)
+    )
+    assert res.raw_fetched == 0
+    assert len(res.clean_df) == 0
+    assert res.updated_cursors[r_acc] == (91_000_010, None)
+    methods = [req.get("method") for req in fake_client.requests]
+    assert "server_info" in methods
+
+
 class _FakeWsContext:
     def __init__(self, messages, fail_first: bool = True):
         self._messages = messages

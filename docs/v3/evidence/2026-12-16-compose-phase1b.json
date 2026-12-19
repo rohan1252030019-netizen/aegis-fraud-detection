@@ -1,0 +1,340 @@
+{
+  "project": "aegis_p1b_verify",
+  "started_at_utc": "2026-12-16T18:59:31Z",
+  "compose_services": [
+    "postgres",
+    "migrate",
+    "ml-service",
+    "redis",
+    "api",
+    "prometheus",
+    "web",
+    "worker",
+    "beat"
+  ],
+  "initial_health": {
+    "api": {
+      "state": "running",
+      "health": "healthy",
+      "exit_code": 0
+    },
+    "beat": {
+      "state": "running",
+      "health": "healthy",
+      "exit_code": 0
+    },
+    "migrate": {
+      "state": "exited",
+      "health": "",
+      "exit_code": 0
+    },
+    "ml-service": {
+      "state": "running",
+      "health": "",
+      "exit_code": 0
+    },
+    "postgres": {
+      "state": "running",
+      "health": "healthy",
+      "exit_code": 0
+    },
+    "prometheus": {
+      "state": "running",
+      "health": "",
+      "exit_code": 0
+    },
+    "redis": {
+      "state": "running",
+      "health": "healthy",
+      "exit_code": 0
+    },
+    "web": {
+      "state": "running",
+      "health": "healthy",
+      "exit_code": 0
+    },
+    "worker": {
+      "state": "running",
+      "health": "healthy",
+      "exit_code": 0
+    }
+  },
+  "http": {
+    "api_ready": {
+      "http": 200,
+      "status": "READY",
+      "database": "CONNECTED",
+      "broker": "CONNECTED"
+    },
+    "api_metrics": {
+      "http": 200,
+      "contains_aegis_metric": true
+    },
+    "web_login": {
+      "http": 200
+    },
+    "ml_health": {
+      "http": 200,
+      "status": "ok"
+    },
+    "prometheus_ready": {
+      "http": 200
+    },
+    "prometheus_target_aegis_api_up": true
+  },
+  "postgres": {
+    "alembic_version": "0009_event_outbox",
+    "public_table_count": 22,
+    "event_tables": [
+      "event_dead_letter",
+      "event_outbox",
+      "event_processed",
+      "event_projection"
+    ]
+  },
+  "redis_ping": "PONG",
+  "seed": {
+    "org_id": "d3336999-f577-4dfe-865c-d534690be5f4",
+    "user_id": "1477ddb2-3da5-4c6c-963c-0257b0b6b105",
+    "job_id": "fc978814-a728-494e-bbe5-8e872207931c",
+    "outbox_rows": 2,
+    "event_types": [
+      "ingestion.batch.persisted",
+      "ingestion.job.completed"
+    ],
+    "statuses_after_commit": [
+      "PENDING",
+      "PENDING"
+    ]
+  },
+  "outbox_round_trip": {
+    "outbox_counts": {
+      "PUBLISHED": 2
+    },
+    "outbox_total": 2,
+    "processed": 2,
+    "projection_rows": 2,
+    "projection_counts": {
+      "ingestion.batch.persisted": 1,
+      "ingestion.job.completed": 1
+    },
+    "transactions": 3,
+    "users": 1,
+    "dead_letters": 0,
+    "drain_wait_seconds": 1.867
+  },
+  "pipeline_health_http": {
+    "http": 200,
+    "status": "OPERATIONAL",
+    "counts": {
+      "PUBLISHED": 3
+    },
+    "pending": 0,
+    "processing": 0,
+    "published": 3,
+    "dead_letter": 0,
+    "consumer_enabled": true,
+    "delivery_semantics": "at-least-once; idempotent apply per event id"
+  },
+  "celery_evidence": {
+    "beat_log_mentions_outbox_schedule": true,
+    "beat_log_mentions_send": true,
+    "worker_log_mentions_consume_task": true,
+    "worker_log_mentions_succeeded": true
+  },
+  "volumes": [
+    "aegis_p1b_verify_audit_anchors",
+    "aegis_p1b_verify_postgres_data",
+    "aegis_p1b_verify_redis_data",
+    "aegis_p1b_verify_uploads_data"
+  ],
+  "restart_health": {
+    "api": {
+      "state": "running",
+      "health": "healthy",
+      "exit_code": 0
+    },
+    "beat": {
+      "state": "running",
+      "health": "healthy",
+      "exit_code": 0
+    },
+    "migrate": {
+      "state": "exited",
+      "health": "",
+      "exit_code": 0
+    },
+    "ml-service": {
+      "state": "running",
+      "health": "",
+      "exit_code": 0
+    },
+    "postgres": {
+      "state": "running",
+      "health": "healthy",
+      "exit_code": 0
+    },
+    "prometheus": {
+      "state": "running",
+      "health": "",
+      "exit_code": 0
+    },
+    "redis": {
+      "state": "running",
+      "health": "healthy",
+      "exit_code": 0
+    },
+    "web": {
+      "state": "running",
+      "health": "healthy",
+      "exit_code": 0
+    },
+    "worker": {
+      "state": "running",
+      "health": "healthy",
+      "exit_code": 0
+    }
+  },
+  "after_restart": {
+    "db_state": {
+      "outbox_counts": {
+        "PUBLISHED": 3
+      },
+      "outbox_total": 3,
+      "processed": 3,
+      "projection_rows": 3,
+      "projection_counts": {
+        "ingestion.batch.persisted": 1,
+        "ingestion.job.completed": 1,
+        "audit.event.appended": 1
+      },
+      "transactions": 3,
+      "users": 1,
+      "dead_letters": 0
+    },
+    "redis_key": "keep",
+    "pipeline_health_http": {
+      "http": 200,
+      "status": "OPERATIONAL",
+      "counts": {
+        "PUBLISHED": 4
+      },
+      "pending": 0,
+      "processing": 0,
+      "published": 4,
+      "dead_letter": 0,
+      "consumer_enabled": true,
+      "delivery_semantics": "at-least-once; idempotent apply per event id"
+    }
+  },
+  "after_down_up_health": {
+    "api": {
+      "state": "running",
+      "health": "healthy",
+      "exit_code": 0
+    },
+    "beat": {
+      "state": "running",
+      "health": "healthy",
+      "exit_code": 0
+    },
+    "migrate": {
+      "state": "exited",
+      "health": "",
+      "exit_code": 0
+    },
+    "ml-service": {
+      "state": "running",
+      "health": "",
+      "exit_code": 0
+    },
+    "postgres": {
+      "state": "running",
+      "health": "healthy",
+      "exit_code": 0
+    },
+    "prometheus": {
+      "state": "running",
+      "health": "",
+      "exit_code": 0
+    },
+    "redis": {
+      "state": "running",
+      "health": "healthy",
+      "exit_code": 0
+    },
+    "web": {
+      "state": "running",
+      "health": "healthy",
+      "exit_code": 0
+    },
+    "worker": {
+      "state": "running",
+      "health": "healthy",
+      "exit_code": 0
+    }
+  },
+  "after_down_up": {
+    "db_state": {
+      "outbox_counts": {
+        "PUBLISHED": 4
+      },
+      "outbox_total": 4,
+      "processed": 4,
+      "projection_rows": 3,
+      "projection_counts": {
+        "ingestion.batch.persisted": 1,
+        "ingestion.job.completed": 1,
+        "audit.event.appended": 2
+      },
+      "transactions": 3,
+      "users": 1,
+      "dead_letters": 0
+    },
+    "redis_key": "keep",
+    "pipeline_health_http": {
+      "http": 200,
+      "status": "OPERATIONAL",
+      "counts": {
+        "PUBLISHED": 5
+      },
+      "pending": 0,
+      "processing": 0,
+      "published": 5,
+      "dead_letter": 0,
+      "consumer_enabled": true,
+      "delivery_semantics": "at-least-once; idempotent apply per event id"
+    },
+    "http": {
+      "api_ready": {
+        "http": 200,
+        "status": "READY",
+        "database": "CONNECTED",
+        "broker": "CONNECTED"
+      },
+      "api_metrics": {
+        "http": 200,
+        "contains_aegis_metric": true
+      },
+      "web_login": {
+        "http": 200
+      },
+      "ml_health": {
+        "http": 200,
+        "status": "ok"
+      },
+      "prometheus_ready": {
+        "http": 200
+      },
+      "prometheus_target_aegis_api_up": true
+    }
+  },
+  "volumes_after_recreate": [
+    "aegis_p1b_verify_audit_anchors",
+    "aegis_p1b_verify_postgres_data",
+    "aegis_p1b_verify_redis_data",
+    "aegis_p1b_verify_uploads_data"
+  ],
+  "finished_at_utc": "2026-12-16T19:01:18Z",
+  "status": "PASS"
+}

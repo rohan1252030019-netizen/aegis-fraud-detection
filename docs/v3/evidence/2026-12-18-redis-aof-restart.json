@@ -1,0 +1,22 @@
+{
+  "generated_at": "2026-12-18T14:52:18.993449+00:00",
+  "status": "PASS",
+  "checks": {
+    "before_restart": {
+      "applied": true,
+      "status": "FRESH",
+      "tx_count_total": 1,
+      "tx_amount_total": 55.25,
+      "aof_enabled": true,
+      "schema_version": "3"
+    },
+    "after_restart": {
+      "status": "FRESH",
+      "tx_count_total": 1,
+      "tx_amount_total": 55.25,
+      "device_count": 1,
+      "currency_count": 1,
+      "failure_safe": true
+    }
+  }
+}

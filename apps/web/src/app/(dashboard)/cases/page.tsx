@@ -18,6 +18,10 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Timeline, type TimelineItem } from "@/components/ui/timeline";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { formatDateTime, formatStatusLabel } from "@/lib/format";
 import {
   AlertTriangle,
   Ban,
@@ -79,6 +83,99 @@ function durationLabel(ms: number | null | undefined) {
   return ms > 1000 ? `${(ms / 1000).toFixed(2)}s` : `${ms}ms`;
 }
 
+
+function CaseTimeline({ caseItem, jobs }: { caseItem: CaseItem | null; jobs: InvestigationJob[] }) {
+  if (!caseItem) {
+    return (
+      <Card className="p-10 text-center">
+        <History className="mx-auto h-8 w-8 text-muted-foreground/60" aria-hidden="true" />
+        <p className="mt-3 text-sm font-medium text-foreground">Select a case to view its timeline</p>
+        <p className="mt-1 text-xs text-muted-foreground">Case events, investigations and analyst notes appear here.</p>
+      </Card>
+    );
+  }
+  const relatedJobs = jobs.filter(
+    (job) =>
+      job.case_id === caseItem.id ||
+      job.case_id === caseItem.case_number ||
+      (job.account_id && `${caseItem.title} ${caseItem.description}`.includes(job.account_id))
+  );
+  const items: TimelineItem[] = [
+    ...(caseItem.created_at
+      ? [
+          {
+            id: "case-created",
+            title: "Case created",
+            description: `${caseItem.case_number} · ${formatStatusLabel(caseItem.status)}`,
+            timestamp: formatDateTime(caseItem.created_at),
+            tone: "info" as const,
+          },
+        ]
+      : []),
+    ...(caseItem.updated_at && caseItem.updated_at !== caseItem.created_at
+      ? [
+          {
+            id: "case-updated",
+            title: "Case updated",
+            description: `Priority ${formatStatusLabel(caseItem.priority)}${caseItem.assigned_to ? ` · Assigned to ${caseItem.assigned_to}` : ""}`,
+            timestamp: formatDateTime(caseItem.updated_at),
+            tone: "default" as const,
+          },
+        ]
+      : []),
+    ...(caseItem.evidence_json
+      ? [
+          {
+            id: "case-evidence",
+            title: "Evidence attached",
+            description: "Case evidence and model context are available in the Overview tab.",
+            timestamp: formatDateTime(caseItem.created_at),
+            tone: "default" as const,
+          },
+        ]
+      : []),
+    ...relatedJobs.map((job) => ({
+      id: `job-${job.job_id}`,
+      title: `Investigation ${formatStatusLabel(job.status).toLowerCase()}`,
+      description: `${job.account_id}${job.current_stage_label ? ` · ${job.current_stage_label}` : ""}`,
+      timestamp: formatDateTime(job.completed_at || job.started_at),
+      tone: job.status === "COMPLETED" ? ("success" as const) : job.status === "FAILED" ? ("danger" as const) : ("warning" as const),
+    })),
+    ...(caseItem.notes_json ?? []).map((note, index): TimelineItem => ({
+      id: `note-${index}`,
+      title: `Analyst note${note.author ? ` · ${note.author}` : ""}`,
+      description: note.text,
+      tone: "default" as const,
+    })),
+    ...(caseItem.briefing_json
+      ? [
+          {
+            id: "case-briefing",
+            title: "Investigation briefing generated",
+            description: caseItem.briefing_json.briefing || "Briefing ready in the Overview tab.",
+            timestamp: formatDateTime(caseItem.briefing_json.generated_at),
+            tone: "info" as const,
+          },
+        ]
+      : []),
+  ];
+  if (items.length === 0) {
+    return (
+      <Card className="p-10 text-center">
+        <History className="mx-auto h-8 w-8 text-muted-foreground/60" aria-hidden="true" />
+        <p className="mt-3 text-sm font-medium text-foreground">No timeline events recorded yet</p>
+        <p className="mt-1 text-xs text-muted-foreground">Actions on this case will appear here as they are recorded.</p>
+      </Card>
+    );
+  }
+  return (
+    <Card className="p-6">
+      <h3 className="mb-4 text-[15px] font-semibold text-foreground">Case timeline</h3>
+      <Timeline items={items} />
+    </Card>
+  );
+}
+
 export default function CasesPage() {
   const demo = isDemoMode();
   const [cases, setCases] = useState<CaseItem[]>(demo ? (MOCK_CASES as any) : []);
@@ -98,6 +195,7 @@ export default function CasesPage() {
   const [error, setError] = useState("");
   const [feedbackSuccess, setFeedbackSuccess] = useState("");
   const [showExportModal, setShowExportModal] = useState(false);
+  const [caseTab, setCaseTab] = useState<"overview" | "investigation" | "timeline">("overview");
 
   const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const pollGeneration = useRef(0);
@@ -181,6 +279,7 @@ export default function CasesPage() {
     clearTimers();
     const generation = pollGeneration.current;
     setInvestigating(true);
+    setCaseTab("investigation");
     setError("");
     setFeedbackSuccess("");
     setInvestigationData(null);
@@ -214,6 +313,7 @@ export default function CasesPage() {
           if (job.status === "COMPLETED") {
             clearTimers();
             setInvestigationData(job.result);
+            setCaseTab("investigation");
             setInvestigating(false);
           } else if (job.status === "FAILED") {
             clearTimers();
@@ -310,44 +410,43 @@ export default function CasesPage() {
           </span>
         }
       >
-        {selectedCase && (
+      </PageHeader>
+
+      {selectedCase && (
+        <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-xs xl:flex-row xl:items-center xl:justify-between">
+          <div className="min-w-0">
+            <p className="text-[13px] font-semibold text-foreground">Case workspace</p>
+            <p className="mt-0.5 truncate text-xs text-muted-foreground">
+              {selectedCase.case_number} ? {selectedCase.title}
+            </p>
+          </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="outline"
               size="sm"
               onClick={() => setShowExportModal(true)}
               disabled={!investigationData}
-              className="h-8 gap-1.5 text-xs"
-              title={
-                investigationData
-                  ? "Export the dossier in 6 formats"
-                  : "Run an investigation before exporting"
-              }
+              className="gap-2"
+              title={investigationData ? "Export the dossier in 6 formats" : "Run an investigation before exporting"}
             >
-              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              <Download className="h-4 w-4" aria-hidden="true" />
               Export report
             </Button>
             {investigating ? (
-              <Button
-                variant="destructive"
-                size="sm"
-                onClick={cancelInvestigation}
-                disabled={isCancelling}
-                className="h-8 gap-1.5 text-xs"
-              >
-                <Ban className="h-3.5 w-3.5" aria-hidden="true" />
-                {isCancelling ? "Cancelling…" : "Cancel investigation"}
+              <Button variant="destructive" size="sm" onClick={cancelInvestigation} disabled={isCancelling} className="gap-2">
+                <Ban className="h-4 w-4" aria-hidden="true" />
+                {isCancelling ? "Cancelling..." : "Cancel investigation"}
               </Button>
             ) : (
               <>
                 <div className="w-48">
-                <Input
-                  value={targetAccountId}
-                  onChange={(event) => setTargetAccountId(event.target.value)}
-                  placeholder="Target account (e.g. ACC_…)"
-                  aria-label="Target account ID"
-                  className="h-8 font-mono text-xs"
-                />
+                  <Input
+                    value={targetAccountId}
+                    onChange={(event) => setTargetAccountId(event.target.value)}
+                    placeholder="Target account (e.g. ACC_.)"
+                    aria-label="Target account ID"
+                    className="h-9 font-mono text-xs"
+                  />
                 </div>
                 <Button
                   size="sm"
@@ -357,16 +456,16 @@ export default function CasesPage() {
                       targetAccountId || extractAccountIdFromCase(selectedCase) || undefined
                     )
                   }
-                  className="h-8 gap-1.5 text-xs"
+                  className="gap-2"
                 >
-                  <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Play className="h-4 w-4" aria-hidden="true" />
                   {investigationData ? "Re-run" : "Run investigation"}
                 </Button>
               </>
             )}
           </div>
-        )}
-      </PageHeader>
+        </div>
+      )}
 
       {error && (
         <div className="flex items-start gap-2 rounded-md border border-destructive/25 bg-destructive/[0.06] p-3.5 text-sm text-foreground">
@@ -399,11 +498,22 @@ export default function CasesPage() {
             setTargetAccountId(extractAccountIdFromCase(item));
             setInvestigationData(null);
             setActiveJob(null);
+            setCaseTab("overview");
           }}
         />
 
-        <div className="space-y-6 lg:col-span-2">
-          {showProgressPanel ? (
+        <div className="min-w-0 space-y-6 lg:col-span-2">
+          {selectedCase && (
+            <Tabs value={caseTab} onValueChange={(value) => setCaseTab(value as "overview" | "investigation" | "timeline")} className="w-auto">
+              <TabsList aria-label="Case workspace sections">
+                <TabsTrigger value="overview">Overview</TabsTrigger>
+                <TabsTrigger value="investigation">Investigation results</TabsTrigger>
+                <TabsTrigger value="timeline">Timeline</TabsTrigger>
+              </TabsList>
+            </Tabs>
+          )}
+          {caseTab === "investigation" ? (
+            showProgressPanel ? (
             <Card className="space-y-6 p-6">
               <div className="flex flex-col justify-between gap-4 border-b border-border/60 pb-4 sm:flex-row sm:items-center">
                 <div>
@@ -562,7 +672,7 @@ export default function CasesPage() {
               </div>
 
               {jobHistory.length > 0 && (
-                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border/60 bg-muted/20 px-3 py-2 text-[11px] text-muted-foreground">
+                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border/60 bg-muted/20 px-3 py-2 text-2xs text-muted-foreground">
                   <span className="font-semibold">Recent worker jobs:</span>
                   {jobHistory.slice(0, 4).map((job) => (
                     <span
@@ -603,7 +713,7 @@ export default function CasesPage() {
                         className="flex flex-col gap-0.5 border-b border-border/40 py-1"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="truncate font-mono text-[11px] text-foreground">
+                          <span className="truncate font-mono text-2xs text-foreground">
                             {chk.check_name}
                           </span>
                           <span className="font-mono text-2xs font-semibold text-success">
@@ -739,24 +849,39 @@ export default function CasesPage() {
                 </div>
               </Card>
             </div>
-          ) : selectedCase ? (
-            <MlCaseEvidencePanel
-              caseItem={selectedCase}
-              onCaseUpdated={(updated) => {
-                setSelectedCase(updated);
-                setCases((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
-              }}
-            />
           ) : (
-            <Card className="p-12 text-center">
-              <FolderKanban className="mx-auto h-12 w-12 text-muted-foreground/50" aria-hidden="true" />
-              <h3 className="mt-4 text-base font-semibold text-foreground">
-                {loading ? "Loading cases…" : "No cases yet"}
+            <Card className="p-10 text-center">
+              <FolderKanban className="mx-auto h-8 w-8 text-muted-foreground/60" aria-hidden="true" />
+              <h3 className="mt-3 text-[15px] font-semibold text-foreground">
+                {loading ? "Loading cases..." : "No investigation results yet"}
               </h3>
-              <p className="mx-auto mt-1 max-w-md text-xs text-muted-foreground">
-                Score a transaction on Live ML Scoring or Batch CSV Scoring, then click Create case on a flagged alert or mule cluster — or ingest a CRITICAL account via Data Import.
+              <p className="mx-auto mt-1.5 max-w-md text-sm leading-6 text-muted-foreground">
+                Choose a case and select <strong>Run investigation</strong> to execute the multi-layer pipeline. Case details, evidence and notes stay available in the Overview tab.
               </p>
             </Card>
+          )
+          ) : caseTab === "overview" ? (
+            selectedCase ? (
+              <MlCaseEvidencePanel
+                caseItem={selectedCase}
+                onCaseUpdated={(updated) => {
+                  setSelectedCase(updated);
+                  setCases((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
+                }}
+              />
+            ) : (
+              <Card className="p-12 text-center">
+                <FolderKanban className="mx-auto h-12 w-12 text-muted-foreground/50" aria-hidden="true" />
+                <h3 className="mt-4 text-base font-semibold text-foreground">
+                  {loading ? "Loading cases..." : "No cases yet"}
+                </h3>
+                <p className="mx-auto mt-1 max-w-md text-sm leading-6 text-muted-foreground">
+                  Score a transaction on Live Scoring or Batch Scoring, then create a case from a flagged alert or mule cluster, or import a CRITICAL account via Data Import.
+                </p>
+              </Card>
+            )
+          ) : (
+            <CaseTimeline caseItem={selectedCase} jobs={jobHistory} />
           )}
         </div>
       </div>

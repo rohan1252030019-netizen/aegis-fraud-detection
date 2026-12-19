@@ -139,10 +139,12 @@ ClickHouse, Timescale, Redpanda, Debezium, Faust, or Confluent outside research 
 
 ## 7. Constraints and risks
 
-1. **Docker is unavailable in this environment.** Any v3 service that requires a
-   container cannot be verified end-to-end here without starting Docker Desktop.
-   The implementation must therefore keep an explicit “single-node / laptop”
-   profile and a degraded-but-honest mode.
+1. **Docker was unavailable at audit time (2026-12-13).** Any v3 service that
+   requires a container could not then be verified end-to-end without starting
+   Docker Desktop. It was later started and the Phase 1b 9-service Compose stack
+   was verified on 2026-12-16 (`evidence/2026-12-16-phase1b-compose-closure.md`).
+   The implementation still keeps an explicit "single-node / laptop" profile and
+   a degraded-but-honest mode.
 2. **Two Python environments.** Event/streaming code added to the gateway must not
    pull ML pins into 3.13, and vice versa.
 3. **Model artifacts and datasets are immutable** for this work; no retraining or

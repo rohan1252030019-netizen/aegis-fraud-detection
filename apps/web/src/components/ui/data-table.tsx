@@ -2,14 +2,7 @@
 
 import React from "react";
 import { cn } from "@/lib/utils";
-import {
-  Table,
-  TableHeader,
-  TableBody,
-  TableHead,
-  TableRow,
-  TableCell,
-} from "@/components/ui/table";
+import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { LucideIcon } from "lucide-react";
@@ -20,7 +13,6 @@ export interface Column<T> {
   cell: (row: T) => React.ReactNode;
   className?: string;
   headerClassName?: string;
-  /** Semantic scope is inferred from the first column; override if needed. */
   scope?: "col" | "row";
 }
 
@@ -39,21 +31,17 @@ export interface DataTableProps<T> {
   };
   onRowClick?: (row: T) => void;
   isRowSelected?: (row: T) => boolean;
-  /** Extra attributes per row (e.g. aria-label). */
   rowProps?: (row: T) => React.HTMLAttributes<HTMLTableRowElement>;
   className?: string;
 }
 
-/**
- * Generic table with accessible headers and keyboard-activatable rows.
- * Replaces three hand-rolled table implementations.
- */
+/** Generic accessible table with keyboard-activatable rows and polished spacing. */
 export function DataTable<T>({
   columns,
   rows,
   rowKey,
   loading = false,
-  skeletonRows = 5,
+  skeletonRows = 6,
   empty,
   onRowClick,
   isRowSelected,
@@ -61,16 +49,12 @@ export function DataTable<T>({
   className,
 }: DataTableProps<T>) {
   return (
-    <div className={cn("overflow-hidden rounded-lg border border-border bg-card shadow-xs", className)}>
+    <div className={cn("overflow-hidden rounded-xl border border-border bg-card shadow-xs", className)}>
       <Table>
         <TableHeader>
           <TableRow>
-            {columns.map((col, index) => (
-              <TableHead
-                key={col.key}
-                scope={col.scope ?? (index === 0 ? "col" : "col")}
-                className={col.headerClassName}
-              >
+            {columns.map((col) => (
+              <TableHead key={col.key} scope={col.scope ?? "col"} className={col.headerClassName}>
                 {col.header}
               </TableHead>
             ))}
@@ -99,9 +83,7 @@ export function DataTable<T>({
                     onAction={empty.onAction}
                   />
                 ) : (
-                  <div className="p-8 text-center text-xs text-muted-foreground">
-                    No rows returned.
-                  </div>
+                  <div className="p-10 text-center text-sm text-muted-foreground">No rows returned.</div>
                 )}
               </TableCell>
             </TableRow>
@@ -132,8 +114,9 @@ export function DataTable<T>({
                   }
                   className={cn(
                     "transition-colors",
-                    interactive && "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                    selected ? "bg-accent" : interactive && "hover:bg-muted/60",
+                    interactive &&
+                      "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50",
+                    selected ? "bg-accent" : interactive && "hover:bg-hover/70",
                     extra.className
                   )}
                 >

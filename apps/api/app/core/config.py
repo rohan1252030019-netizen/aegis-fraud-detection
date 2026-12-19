@@ -8,7 +8,7 @@ from typing import Any
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-DEFAULT_SECRET_KEY = "aegis_super_secret_jwt_key_development_32chars_min_length_ok"
+DEFAULT_SECRET_KEY = "aegis_super_secret_jwt_key_development_32chars_min_length_ok"  # noqa: S105 - explicit insecure development placeholder rejected in production
 _CFG_FILE = Path(__file__).resolve()
 REPO_ROOT = _CFG_FILE.parents[4] if (_CFG_FILE.parents[2].name == "api" and len(_CFG_FILE.parents) > 4) else _CFG_FILE.parents[2]
 
@@ -162,6 +162,11 @@ class Settings(BaseSettings):
     XRPL_ACCOUNT_COUNTRY_MAP_JSON: str = "{}"
     XRPL_ALERT_RISK_THRESHOLD: float = 60.0
     XRPL_CASE_RISK_THRESHOLD: float = 80.0
+    # Phase 5/8: emit validated transaction.ingested events from XRPL into the
+    # outbox (requires EVENT_OUTBOX_ENABLED and EVENT_OUTBOX_TRANSACTION_ENABLED)
+    # so continuous ML/monitoring consumers see XRPL flows. Existing XRPL
+    # scoring/cursor behavior is unchanged.
+    XRPL_CONTINUOUS_EVENTS_ENABLED: bool = False
     XRPL_RECONNECT_BASE_SECONDS: float = 1.0
     XRPL_RECONNECT_MAX_SECONDS: float = 60.0
 
@@ -189,6 +194,116 @@ class Settings(BaseSettings):
     EVENT_OUTBOX_POLL_INTERVAL_SECONDS: float = 10.0
     EVENT_OUTBOX_WORKER_BATCH_SIZE: int = 100
     EVENT_OUTBOX_WORKER_ORG_ID: str = ""
+
+    # TimescaleDB shadow time-series store (Phase 2). Off by default and inert
+    # unless the optional TimescaleDB Compose override/migration 0010 is present.
+    TIMESCALE_ENABLED: bool = False
+    TIMESCALE_READS_ENABLED: bool = False
+    TIMESCALE_BACKFILL_CHUNK_SIZE: int = 5000
+
+    # Redis online feature store (Phase 3). Off by default; requires Redis and
+    # an outbox consumer applying transaction.ingested events. Reads are never
+    # treated as fresh past REDIS_FEATURE_STALE_SECONDS.
+    EVENT_OUTBOX_TRANSACTION_ENABLED: bool = False
+    REDIS_FEATURES_ENABLED: bool = False
+    REDIS_FEATURES_READS_ENABLED: bool = False
+    REDIS_FEATURE_TTL_SECONDS: int = 604800
+    REDIS_FEATURE_STALE_SECONDS: int = 300
+    REDIS_FEATURE_IDEMPOTENCY_TTL_SECONDS: int = 604800
+    REDIS_FEATURE_SOCKET_TIMEOUT_SECONDS: float = 1.0
+    REDIS_FEATURE_SCAN_LIMIT: int = 1000
+    REDIS_FEATURE_KEY_PREFIX: str = "aegis:feat"
+
+    # Neo4j durable graph projection (Phase 4). Off by default; the in-process
+    # graph detector remains the default read path and the fallback whenever
+    # Neo4j is disabled, absent or unreachable. No password default is provided.
+    NEO4J_URI: str = "bolt://127.0.0.1:7687"
+    NEO4J_USER: str = "neo4j"
+    NEO4J_PASSWORD: str = ""
+    NEO4J_DATABASE: str = "neo4j"
+    NEO4J_PROJECTION_ENABLED: bool = False
+    NEO4J_GRAPH_READS_ENABLED: bool = False
+    NEO4J_CONNECTION_TIMEOUT_SECONDS: float = 2.0
+    NEO4J_QUERY_TIMEOUT_SECONDS: float = 5.0
+    NEO4J_PROJECTION_LAG_WARN_SECONDS: float = 300.0
+
+    # Phase 6 stateful mule monitoring and investigation evidence. Off by
+    # default; monitoring state is an analyst-review indicator only (never
+    # freezes accounts or moves money) and links to existing Case rows.
+    MULE_MONITORING_ENABLED: bool = False
+    MULE_MONITORING_POLICY_ENABLED: bool = False
+    EVENT_OUTBOX_MONITORING_ENABLED: bool = False
+    MULE_MONITORING_LEASE_SECONDS: int = 30
+    MULE_MONITORING_RISK_SUSPICIOUS: float = 60.0
+    MULE_MONITORING_RISK_HIGH: float = 80.0
+    MULE_MONITORING_WINDOW_DAYS: int = 30
+
+    # Continuous streaming simulator (Phase 7). Off by default. Replays
+    # synthetic/fixture records through the unified ingestion service; never
+    # presented as live customer data. Each tick advances a durable checkpoint.
+    SIMULATOR_ENABLED: bool = False
+    SIMULATOR_MAX_BATCH_PER_TICK: int = 100
+    SIMULATOR_DEFAULT_TPS: float = 5.0
+    SIMULATOR_MAX_TOTAL_EVENTS: int = 100_000
+    SIMULATOR_TICK_INTERVAL_SECONDS: float = 5.0
+
+    # Continuous ML fast/deep path (Phase 5/6 upgrade). Consumes validated
+    # transaction.ingested events from the outbox; off by default. Alert and
+    # deep investigation triggers are analyst-review signals, never decisions.
+    CONTINUOUS_ML_ENABLED: bool = False
+    CONTINUOUS_ML_DATASET: str = "paysim"
+    CONTINUOUS_ML_ALERT_ENABLED: bool = False
+    CONTINUOUS_ML_ALERT_THRESHOLD: float = 60.0
+    CONTINUOUS_ML_DEEP_ENABLED: bool = False
+    CONTINUOUS_ML_DEEP_THRESHOLD: float = 80.0
+
+    # Live monitoring API/UI (Phase 7). Reads are tenant-scoped and report
+    # DISABLED/DEGRADED/UNAVAILABLE explicitly instead of synthesizing data.
+    LIVE_MONITORING_ENABLED: bool = False
+    LIVE_MONITORING_POLL_SECONDS: float = 2.0
+    LIVE_MONITORING_SSE_SECONDS: float = 15.0
+    LIVE_MONITORING_MAX_EVENTS: int = 50
+
+    # Optional Kafka sink (Phase 7/streaming profile). Off by default; requires
+    # the optional aiokafka package and a running broker. The outbox remains
+    # the authoritative transport when Kafka is disabled or unavailable.
+    KAFKA_ENABLED: bool = False
+    KAFKA_BOOTSTRAP_SERVERS: str = "127.0.0.1:9092"
+    KAFKA_TOPIC_EVENTS: str = "aegis.events.v1"
+    KAFKA_CLIENT_ID: str = "aegis-api"
+    KAFKA_PUBLISH_TIMEOUT_SECONDS: float = 5.0
+    # Optional application-level Kafka consumer group (final hardening). Off by
+    # default; the outbox/Celery consumer remains the lightweight default path.
+    KAFKA_CONSUMER_ENABLED: bool = False
+    KAFKA_CONSUMER_GROUP_ID: str = "aegis-event-consumers"
+    KAFKA_CONSUMER_TOPIC: str = ""  # empty -> KAFKA_TOPIC_EVENTS
+    KAFKA_CONSUMER_DEAD_LETTER_SUFFIX: str = ".dlq"
+    KAFKA_CONSUMER_MAX_ATTEMPTS: int = 3
+    KAFKA_CONSUMER_RETRY_BACKOFF_SECONDS: float = 0.2
+    KAFKA_CONSUMER_POLL_TIMEOUT_MS: int = 1000
+    KAFKA_CONSUMER_MAX_MESSAGES: int = 100
+    KAFKA_CONSUMER_AUTO_OFFSET_RESET: str = "earliest"
+    KAFKA_CONSUMER_ORG_ID: str = ""  # optional single-tenant restriction
+
+    # Phase 8 secure service-to-service ingestion and event-plane auth. Off by
+    # default; service clients authenticate with a per-client id + hashed
+    # secret (never logged, never stored in plaintext). Events are validated
+    # against the registry and rejected records land in event_dead_letter.
+    UNIFIED_INGESTION_ENABLED: bool = False
+    UNIFIED_INGESTION_MAX_BATCH: int = 1000
+    SERVICE_INGEST_RATE_LIMIT_PER_MINUTE: int = 600
+    SERVICE_CLIENT_DEFAULT_TTL_DAYS: int = 90
+
+    # ClickHouse analytics projection (Phase 5). Off by default; append-only
+    # event/score tables with tenant/time ordering and event-id dedupe. Reads
+    # are separately gated and return 503 with a reason when unavailable.
+    CLICKHOUSE_ENABLED: bool = False
+    CLICKHOUSE_READS_ENABLED: bool = False
+    CLICKHOUSE_URL: str = "http://127.0.0.1:8123"
+    CLICKHOUSE_DATABASE: str = "aegis_analytics"
+    CLICKHOUSE_USER: str = "default"
+    CLICKHOUSE_PASSWORD: str = ""
+    CLICKHOUSE_TIMEOUT_SECONDS: float = 5.0
 
     # Live Hybrid GNN Serving (Feature-flagged default OFF)
     ENABLE_LIVE_GNN: bool = False

@@ -573,3 +573,229 @@ export interface MlClustersResponse {
   clusters: MlClusterGroup[];
   source: string;
 }
+
+export interface LiveEventSummary {
+  event_id: string;
+  event_type: string;
+  event_version: number;
+  aggregate_type: string;
+  aggregate_id: string;
+  producer: string;
+  status: string;
+  occurred_at: string | null;
+  created_at: string | null;
+  published_at: string | null;
+  attempts: number;
+  summary: Record<string, string | number | boolean>;
+}
+
+export interface LiveEvidenceItem {
+  id: string;
+  org_id: string;
+  entity_type: string;
+  entity_id: string;
+  case_id?: string | null;
+  event_id?: string | null;
+  evidence_type: string;
+  source: string;
+  summary: string;
+  payload?: Record<string, unknown>;
+  occurred_at: string | null;
+  created_by?: string | null;
+  created_at: string | null;
+}
+
+export interface LiveMonitoringSnapshot {
+  enabled: boolean;
+  status: string;
+  reason?: string;
+  org_id: string;
+  generated_at: string;
+  stale_after_seconds: number;
+  last_event_at?: string | null;
+  last_published_at?: string | null;
+  consumer_lag_seconds: number;
+  outbox: {
+    status: string;
+    counts?: Record<string, number>;
+    pending?: number;
+    processing?: number;
+    published?: number;
+    failed?: number;
+    dead_letter?: number;
+    attempts_total?: number;
+    retry_attempts?: number;
+    consumer_enabled?: boolean;
+    delivery_semantics?: string;
+    [key: string]: unknown;
+  };
+  monitoring: {
+    status: string;
+    counts?: Record<string, number>;
+    active_leases?: number;
+    [key: string]: unknown;
+  };
+  events: LiveEventSummary[];
+  evidence: LiveEvidenceItem[];
+  empty: boolean;
+}
+
+export interface LiveEntityTimelineResponse {
+  org_id: string;
+  entity_id: string;
+  generated_at: string;
+  events: LiveEventSummary[];
+  evidence: LiveEvidenceItem[];
+  empty: boolean;
+}
+
+export interface AccountRiskTimelineEntry {
+  timestamp: string | null;
+  investigation_id: string;
+  case_id: string | null;
+  account_id: string;
+  composite_score: number;
+  risk_level: string;
+  classification: string;
+  risk_delta: number | null;
+  engine_scores?: Record<string, number | null>;
+  model_versions?: Record<string, unknown>;
+}
+
+export interface AccountRiskHistoryResponse {
+  org_id: string;
+  account_id: string;
+  account: {
+    id: string;
+    account_id: string;
+    classification: string;
+    risk_level: string;
+    composite_risk_score: number;
+    individual_risk_score: number;
+    network_risk_score: number;
+    total_transactions: number;
+    total_sent: number;
+    total_received: number;
+    is_watchlisted: boolean;
+    first_seen: string | null;
+    last_seen: string | null;
+  };
+  risk_timeline: AccountRiskTimelineEntry[];
+  alerts: Array<{
+    id: string;
+    alert_type: string;
+    severity: string;
+    status: string;
+    title: string;
+    risk_score: number | null;
+    risk_level: string | null;
+    created_at: string | null;
+  }>;
+  recent_transactions: Array<{
+    transaction_id: string;
+    sender_account_id: string;
+    receiver_account_id: string;
+    amount: number;
+    currency: string;
+    direction: string;
+    is_flagged: boolean;
+    risk_score: number | null;
+    risk_level: string | null;
+    timestamp: string | null;
+  }>;
+  monitoring: {
+    status: string;
+    enabled: boolean;
+    reason?: string;
+    state?: {
+      entity_id: string;
+      monitoring_state: string;
+      previous_state?: string | null;
+      composite_score: number;
+      risk_level: string;
+      evidence_count: number;
+      case_id?: string | null;
+      last_event_at?: string | null;
+      updated_at?: string | null;
+    } | null;
+    evidence?: Array<{
+      id: string;
+      entity_type: string;
+      entity_id: string;
+      evidence_type: string;
+      source: string;
+      summary: string;
+      occurred_at: string | null;
+    }>;
+  };
+  continuous_ml: {
+    status: string;
+    enabled: boolean;
+    items: Array<Record<string, unknown>>;
+  };
+  insufficient_data: boolean;
+  generated_at: string;
+}
+
+export type SimulatorMode = "historical" | "accelerated" | "synthetic" | "continuous";
+
+export interface SimulatorRun {
+  id: string;
+  org_id: string;
+  name: string;
+  mode: SimulatorMode | string;
+  status: string;
+  source: string;
+  tps: number;
+  speed: number;
+  batch_size: number;
+  total_events: number | null;
+  emitted_events: number;
+  cursor: number;
+  last_error?: string | null;
+  created_by?: string | null;
+  started_at?: string | null;
+  completed_at?: string | null;
+  paused_at?: string | null;
+  stopped_at?: string | null;
+  last_tick_at?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+export interface SimulatorStatusResponse {
+  org_id: string;
+  status: string;
+  enabled: boolean;
+  unified_ingestion_enabled: boolean;
+  scheduler_enabled: boolean;
+  tick_interval_seconds: number;
+  max_batch_per_tick: number;
+  backpressure_limit_reached: number;
+  counts: Record<string, number>;
+  modes: string[];
+  data_notice: string;
+}
+
+export interface SimulatorRunsResponse {
+  org_id?: string;
+  items: SimulatorRun[];
+}
+
+export interface SimulatorRunResponse {
+  run: SimulatorRun;
+}
+
+export interface SimulatorTickResponse {
+  run_id: string;
+  status: string;
+  ticked: boolean;
+  batch?: number;
+  emitted_events?: number;
+  accepted?: number;
+  duplicates?: number;
+  dead_lettered?: number;
+  reason?: string;
+  error?: string;
+  run?: SimulatorRun;
+}

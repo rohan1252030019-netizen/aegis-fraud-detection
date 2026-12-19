@@ -18,7 +18,7 @@ from typing import Any, AsyncIterator, Mapping, Optional
 
 import pandas as pd
 from xrpl.asyncio.clients import AsyncJsonRpcClient, AsyncWebsocketClient
-from xrpl.models.requests import AccountTx, Subscribe
+from xrpl.models.requests import AccountTx, ServerInfo, Subscribe
 from xrpl.utils import drops_to_xrp, hex_to_str, ripple_time_to_datetime
 
 from ml.preprocessing.pipeline import DataQualityPipeline, PreprocessingReport
@@ -281,7 +281,7 @@ class XrplIngestionAdapter:
         base = max(0.05, float(self.config.backoff_base_sec))
         cap = max(base, float(self.config.backoff_max_sec))
         raw = min(cap, base * (2 ** max(0, attempt)))
-        return round(raw * random.uniform(0.85, 1.15), 3)
+        return round(raw * random.uniform(0.85, 1.15), 3)  # noqa: S311 - jitter, not cryptographic randomness
 
     async def _request_with_rate_limit_backoff(
         self,
@@ -398,10 +398,35 @@ class XrplIngestionAdapter:
                     if cur_marker is not None:
                         req_kwargs["marker"] = cur_marker
 
-                    resp, hits = await self._request_with_rate_limit_backoff(
-                        rpc_client,
-                        AccountTx(**req_kwargs),
-                    )
+                    try:
+                        resp, hits = await self._request_with_rate_limit_backoff(
+                            rpc_client,
+                            AccountTx(**req_kwargs),
+                        )
+                    except RuntimeError as exc:
+                        # A saved cursor may advance to the node's latest reported
+                        # ledger_index_max, which can momentarily be ahead of the
+                        # next validated ledger. Asking for ledger_min > validated
+                        # makes rippled return "Ledger range is invalid." Clamp the
+                        # cursor to the currently validated ledger instead of failing.
+                        if (
+                            "ledger range is invalid" in str(exc).lower()
+                            and ledger_min > 0
+                            and cur_marker is None
+                        ):
+                            info_resp, info_hits = await self._request_with_rate_limit_backoff(
+                                rpc_client, ServerInfo()
+                            )
+                            rate_limit_hits += info_hits
+                            validated_seq = _coerce_ledger_index(
+                                ((getattr(info_resp, "result", {}) or {}).get("info") or {})
+                                .get("validated_ledger", {})
+                                .get("seq")
+                            )
+                            if validated_seq > 0 and ledger_min > validated_seq:
+                                max_ledger = validated_seq
+                                break
+                        raise
                     rate_limit_hits += hits
                     result = getattr(resp, "result", {}) or {}
                     txs = result.get("transactions") or []

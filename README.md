@@ -479,13 +479,14 @@ AUDIT_PUBLIC_KEYS_PATH=C:/Users/<you>/.aegis/audit_public_keys.json
 
 Restart the gateway and confirm `GET /api/v1/audit/verify` now reports `signing_configured: true`, new entries increment `signed_events`, and `POST /api/v1/audit/checkpoints` returns `"signed": true`. To rotate: stop signing with the old key, add its public key to `AUDIT_PUBLIC_KEYS_PATH`, then set a new `AUDIT_SIGNING_KEY_ID`/key. Never commit the private key, and never paste it into logs or the database.
 
-### 3. Docker Compose Stack (`7` Services + Optional Prometheus Profile)
+### 3. Docker Compose Stack (`8` Services + Optional Prometheus Profile = `9`)
 
 ```powershell
 # Configure non-default production secrets (never use .env dev defaults in production)
 $env:ENVIRONMENT="production"; $env:DEBUG="false"
 $env:DB_USER="aegis"; $env:DB_PASSWORD="<strong-pg-password>"; $env:DB_NAME="aegis"
 $env:SECRET_KEY="<unique-48-char-secret>"
+$env:AEGIS_PII_MASK_SALT="<unique-pii-mask-salt>"
 
 # Validate config, build images (python:3.13-slim + node:22-alpine), and start stack
 docker compose config --quiet
@@ -494,6 +495,42 @@ docker compose up -d --build
 # Verify migrate (Exited 0) and postgres, redis, api, worker, beat, web all report (healthy)
 docker compose ps -a
 ```
+
+**Optional TimescaleDB shadow store (Phase 2, off by default).** The base
+Compose stack keeps `pgvector/pgvector:pg16`. To run against the TimescaleDB HA
+image (which also ships pgvector) with its own `timescale_data` volume, add the
+override and migrate:
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.timescale.yml up -d postgres
+python scripts/migrate_database.py --target head   # creates the guarded shadow hypertable at 0010
+python scripts/timescale_backfill.py --org-id <tenant-uuid>   # chunked/resumable backfill + parity summary
+```
+
+`transactions` remains the source of truth; `TIMESCALE_ENABLED` and
+`TIMESCALE_READS_ENABLED` default to `false`, and API reads are not cut over to
+the hypertable. See `docs/v3/evidence/2026-12-17-timescale-phase2.md` for the
+verified scope and `docs/v3/MIGRATION_PLAN.md` for rollback.
+
+**Optional Redis online feature store (Phase 3, off by default).** With Redis
+running and the outbox consumer active, set `EVENT_OUTBOX_ENABLED=true`,
+`EVENT_OUTBOX_TRANSACTION_ENABLED=true` and `REDIS_FEATURES_ENABLED=true` to
+project `transaction.ingested` events into versioned per-entity hashes under
+`aegis:feat:{org}:{entity}:v1` (1 h/24 h velocity, pass-through, device and geo
+state, TTL). `REDIS_FEATURES_READS_ENABLED=true` only marks fresh reads
+`usable_for_scoring`; **scoring still uses the batch pipeline** and is not cut
+over to Redis. Inspect freshness/lag via `/api/v1/system/pipeline-health`
+(`services.feature_store`) or:
+
+```powershell
+python scripts/redis_features.py status
+python scripts/redis_features.py read --org-id <tenant-uuid> --entity-id <account-id>
+python scripts/redis_features.py clear --org-id <tenant-uuid> --yes   # bounded SCAN
+```
+
+Stale/missing/schema-mismatch/unavailable states are explicit and never
+reported as fresh. See `docs/v3/evidence/2026-12-17-redis-features-phase3.md`
+for the verified scope and `docs/v3/MIGRATION_PLAN.md` §3 for rollback.
 
 ---
 

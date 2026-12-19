@@ -1,0 +1,123 @@
+{
+  "workers": 4,
+  "events": 2000,
+  "seed_seconds": 4.796,
+  "seed_events_per_second": 417.06,
+  "drain": {
+    "workers": 4,
+    "per_worker": [
+      {
+        "batches": 5,
+        "claimed": 500,
+        "published": 500,
+        "duplicates": 0,
+        "dead_lettered": 0,
+        "failed": 0,
+        "retries": 0,
+        "errors": 0,
+        "exec_ms": 12019.836
+      },
+      {
+        "batches": 7,
+        "claimed": 500,
+        "published": 500,
+        "duplicates": 0,
+        "dead_lettered": 0,
+        "failed": 0,
+        "retries": 0,
+        "errors": 0,
+        "exec_ms": 11797.993
+      },
+      {
+        "batches": 5,
+        "claimed": 500,
+        "published": 500,
+        "duplicates": 0,
+        "dead_lettered": 0,
+        "failed": 0,
+        "retries": 0,
+        "errors": 0,
+        "exec_ms": 12447.619
+      },
+      {
+        "batches": 5,
+        "claimed": 500,
+        "published": 500,
+        "duplicates": 0,
+        "dead_lettered": 0,
+        "failed": 0,
+        "retries": 0,
+        "errors": 0,
+        "exec_ms": 11903.903
+      }
+    ],
+    "totals": {
+      "batches": 22,
+      "claimed": 2000,
+      "published": 2000,
+      "duplicates": 0,
+      "dead_lettered": 0,
+      "failed": 0,
+      "retries": 0,
+      "errors": 0,
+      "wall_seconds": 12.449
+    }
+  },
+  "drain_events_per_second": 160.66,
+  "counts_before": {
+    "outbox": 2000,
+    "processed": 0,
+    "dead_letter": 0,
+    "projection": 0,
+    "statuses": {
+      "PENDING": 2000
+    },
+    "projection_events": 0,
+    "projection_rows": 0
+  },
+  "counts_after": {
+    "outbox": 2000,
+    "processed": 2000,
+    "dead_letter": 0,
+    "projection": 1,
+    "statuses": {
+      "PUBLISHED": 2000
+    },
+    "projection_events": 2000,
+    "projection_rows": 1
+  },
+  "stats": {
+    "counts": {
+      "PUBLISHED": 2000
+    },
+    "pending": 0,
+    "processing": 0,
+    "published": 2000,
+    "failed": 0,
+    "dead_letter": 0,
+    "attempts_total": 2000,
+    "retry_attempts": 0,
+    "oldest_pending_age_seconds": 0.0,
+    "oldest_processing_age_seconds": 0.0,
+    "processing_latency_ms": {
+      "samples": 2000,
+      "avg": 1264.585,
+      "max": 2732.761
+    }
+  },
+  "latency_ms": {
+    "samples": 2000,
+    "avg": 1264.585,
+    "max": 2732.761
+  },
+  "invariants": {
+    "all_published": true,
+    "processed_equals_events": true,
+    "projection_equals_events": true,
+    "no_dead_letters": true,
+    "no_duplicates": true,
+    "no_consumer_errors": true,
+    "single_projection_row": true
+  },
+  "captured_at": "2026-12-15T11:35:02.039291+00:00"
+}

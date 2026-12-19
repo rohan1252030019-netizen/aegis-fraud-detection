@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import json
 import shutil
+from datetime import datetime, timezone
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
@@ -171,6 +172,180 @@ async def get_account(account_id: str, auth: CurrentAuth, db: AsyncSession = Dep
         "first_seen": acc.first_seen.isoformat() if acc.first_seen else None,
         "last_seen": acc.last_seen.isoformat() if acc.last_seen else None,
         "is_watchlisted": acc.is_watchlisted,
+    }
+
+
+@router.get("/accounts/{account_id}/risk-history")
+async def get_account_risk_history(
+    account_id: str,
+    auth: CurrentAuth,
+    db: AsyncSession = Depends(get_db),
+    limit: int = Query(default=50, ge=1, le=200),
+):
+    """Tenant-scoped account risk history assembled from persisted evidence.
+
+    Combines persisted investigation risk scores (chronological timeline with
+    deltas), alerts, recent transaction summaries, and—when enabled—stateful
+    mule-monitoring state/evidence and continuous ML decisions. Returns an
+    explicit empty state when no history exists; never fabricates a risk curve.
+    """
+    from app.models.audit import Alert
+    from app.services.investigation_store import list_investigations, to_timeline_entry
+
+    org_id = require_org(auth)
+    acc = (
+        await db.execute(
+            select(Account).where(
+                Account.account_id == account_id, Account.org_id == org_id
+            )
+        )
+    ).scalar_one_or_none()
+    if acc is None:
+        raise HTTPException(status_code=404, detail="Account not found")
+
+    records = await list_investigations(db, org_id, account_id, limit=limit)
+    timeline: list[dict[str, Any]] = []
+    previous: float | None = None
+    for record in records:
+        timeline.append(to_timeline_entry(record, previous))
+        previous = record.composite_score
+
+    alert_rows = (
+        await db.execute(
+            select(Alert)
+            .where(
+                Alert.org_id == org_id,
+                Alert.entity_id == account_id,
+            )
+            .order_by(Alert.created_at.desc(), Alert.id.asc())
+            .limit(limit)
+        )
+    ).scalars().all()
+    alerts = [
+        {
+            "id": str(row.id),
+            "alert_type": row.alert_type,
+            "severity": row.severity,
+            "status": row.status,
+            "title": row.title,
+            "risk_score": row.risk_score,
+            "risk_level": row.risk_level,
+            "created_at": row.created_at.isoformat() if row.created_at else None,
+        }
+        for row in alert_rows
+    ]
+
+    tx_rows = (
+        await db.execute(
+            select(Transaction)
+            .where(
+                Transaction.org_id == org_id,
+                or_(
+                    Transaction.sender_account_id == account_id,
+                    Transaction.receiver_account_id == account_id,
+                ),
+            )
+            .order_by(Transaction.timestamp.desc())
+            .limit(min(limit, 100))
+        )
+    ).scalars().all()
+    transactions = [
+        {
+            "transaction_id": row.transaction_id,
+            "sender_account_id": row.sender_account_id,
+            "receiver_account_id": row.receiver_account_id,
+            "amount": float(row.amount or 0.0),
+            "currency": row.currency,
+            "direction": "OUT" if row.sender_account_id == account_id else "IN",
+            "is_flagged": bool(row.is_flagged),
+            "risk_score": row.risk_score,
+            "risk_level": row.risk_level,
+            "timestamp": row.timestamp.isoformat() if row.timestamp else None,
+        }
+        for row in tx_rows
+    ]
+
+    monitoring: dict[str, Any] = {"status": "DISABLED", "enabled": False}
+    if settings.MULE_MONITORING_ENABLED:
+        from app.services.mule_monitoring import (
+            get_entity_state,
+            evidence_to_dict,
+            list_entity_evidence,
+            normalize_entity_type,
+            state_to_dict,
+        )
+
+        try:
+            entity_type = normalize_entity_type("ACCOUNT")
+            state = await get_entity_state(db, org_id, entity_type, account_id)
+            evidence_rows = await list_entity_evidence(
+                db, org_id, entity_type, account_id, limit=min(limit, 200)
+            )
+            evidence = []
+            for row in evidence_rows:
+                item = evidence_to_dict(row)
+                item.pop("payload", None)
+                evidence.append(item)
+            monitoring = {
+                "status": "OPERATIONAL",
+                "enabled": True,
+                "state": state_to_dict(state) if state else None,
+                "evidence": evidence,
+            }
+        except Exception as exc:  # noqa: BLE001 - report explicit diagnostic
+            monitoring = {
+                "status": "UNAVAILABLE",
+                "enabled": True,
+                "reason": type(exc).__name__,
+            }
+
+    continuous: dict[str, Any] = {"status": "DISABLED", "enabled": False, "items": []}
+    if settings.CONTINUOUS_ML_ENABLED:
+        from app.models.continuous_ml import ContinuousMlDecision
+        from app.services.continuous_ml import decision_to_dict
+
+        decision_rows = (
+            await db.execute(
+                select(ContinuousMlDecision)
+                .where(
+                    ContinuousMlDecision.org_id == org_id,
+                    ContinuousMlDecision.account_id == account_id,
+                )
+                .order_by(ContinuousMlDecision.created_at.desc())
+                .limit(min(limit, 100))
+            )
+        ).scalars().all()
+        continuous = {
+            "status": "OPERATIONAL",
+            "enabled": True,
+            "items": [decision_to_dict(row) for row in decision_rows],
+        }
+
+    return {
+        "org_id": str(org_id),
+        "account_id": account_id,
+        "account": {
+            "id": str(acc.id),
+            "account_id": acc.account_id,
+            "classification": acc.classification,
+            "risk_level": acc.risk_level,
+            "composite_risk_score": acc.composite_risk_score,
+            "individual_risk_score": acc.individual_risk_score,
+            "network_risk_score": acc.network_risk_score,
+            "total_transactions": acc.total_transactions,
+            "total_sent": float(acc.total_sent or 0.0),
+            "total_received": float(acc.total_received or 0.0),
+            "is_watchlisted": bool(acc.is_watchlisted),
+            "first_seen": acc.first_seen.isoformat() if acc.first_seen else None,
+            "last_seen": acc.last_seen.isoformat() if acc.last_seen else None,
+        },
+        "risk_timeline": timeline,
+        "alerts": alerts,
+        "recent_transactions": transactions,
+        "monitoring": monitoring,
+        "continuous_ml": continuous,
+        "insufficient_data": not timeline and not alerts and not transactions,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
     }
 
 

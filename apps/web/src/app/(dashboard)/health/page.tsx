@@ -7,6 +7,8 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { ErrorState } from "@/components/ui/loading-state";
 import {
   AlertTriangle,
   Info,
@@ -80,19 +82,13 @@ export default function SystemHealthPage() {
     <div className="space-y-6">
       <PageHeader
         title="System Health"
-        description="Every value below comes from the live readiness check for this request. A component that is not reported is shown as missing, never as healthy."
+        description="Live status of the services that power detection, event processing and data storage."
         badge={
-          <span
-            className={
-              overall.tone === "ok"
-                ? "rounded border border-success/30 bg-success/10 px-2 py-0.5 font-mono text-xs text-success"
-                : overall.tone === "bad"
-                  ? "rounded border border-danger/30 bg-danger/10 px-2 py-0.5 font-mono text-xs text-danger"
-                  : "rounded border border-warning/30 bg-warning/10 px-2 py-0.5 font-mono text-xs text-warning"
-            }
-          >
-            {query.isLoading ? "CHECKING" : overall.label}
-          </span>
+          query.isLoading ? (
+            <span className="inline-flex h-6 items-center rounded-full border border-border bg-muted px-2.5 font-mono text-xs text-muted-foreground">CHECKING</span>
+          ) : (
+            <StatusBadge status={overall.label} />
+          )
         }
       >
         <Button
@@ -108,12 +104,11 @@ export default function SystemHealthPage() {
       </PageHeader>
 
       {query.isError && (
-        <div className="flex items-start gap-2 rounded-md border border-destructive/25 bg-destructive/[0.06] p-3.5 text-sm text-foreground">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>
-            {query.error instanceof Error ? query.error.message : "System health could not be loaded."}
-          </span>
-        </div>
+        <ErrorState
+          title="System health could not be loaded"
+          message={query.error instanceof Error ? query.error.message : "Please retry."}
+          onRetry={() => void query.refetch()}
+        />
       )}
 
       {query.isLoading && !health && (
@@ -126,12 +121,12 @@ export default function SystemHealthPage() {
       {health && (
         <>
           {degraded.length > 0 && (
-            <div className="rounded-md border border-warning/25 bg-warning/[0.06] p-4">
+            <div className="rounded-xl border border-warning/25 bg-warning/10 p-4">
               <div className="flex items-center gap-2 text-sm font-medium text-warning">
                 <ShieldAlert className="h-4 w-4" aria-hidden="true" />
                 Degraded services
               </div>
-              <p className="mt-1 font-mono text-xs text-warning">{degraded.join(", ")}</p>
+              <p className="mt-1 text-xs text-warning">{degraded.map(humanize).join(", ")}</p>
               <p className="mt-2 text-xs text-muted-foreground">
                 These components are excluded or fall back deterministically. They are not counted as
                 healthy.
@@ -191,7 +186,7 @@ export default function SystemHealthPage() {
             <CardContent className="grid gap-3 text-xs sm:grid-cols-2">
               <LayerStatus label="GNN graph layer" keyName={gnnKey} services={health.services} />
               <LayerStatus label="JA3 fingerprint layer" keyName={ja3Key} services={health.services} />
-              <div className="sm:col-span-2 flex items-start gap-2 rounded-md border border-border/50 bg-muted/20 p-2.5 text-[11px] text-muted-foreground">
+              <div className="sm:col-span-2 flex items-start gap-2 rounded-md border border-border/50 bg-muted/20 p-2.5 text-2xs text-muted-foreground">
                 <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>
                   When a layer is absent from this endpoint the UI shows &quot;Signal missing&quot; and the
@@ -262,7 +257,7 @@ export default function SystemHealthPage() {
             </Card>
           )}
 
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-2xs text-muted-foreground">
             {health.system ?? "AEGIS"} · reported at request time. No uptime percentage or latency
             figure is shown unless it was actually measured.
           </p>

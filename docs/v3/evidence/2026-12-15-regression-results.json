@@ -1,0 +1,944 @@
+{
+  "captured_at": "2026-12-15T13:07:16.742069+00:00",
+  "python": "3.13.14 (tags/v3.13.14:fd17997, Jun 10 2026, 13:03:48) [MSC v.1944 64 bit (AMD64)]",
+  "environment": {
+    "database_integration": "isolated PostgreSQL 16 (AEGIS_TEST_POSTGRES_URL)",
+    "cuda": "hidden (CUDA_VISIBLE_DEVICES='')"
+  },
+  "totals": {
+    "files": 71,
+    "files_passed": 61,
+    "files_failed": 10,
+    "passed": 396,
+    "failed": 0,
+    "skipped": 0,
+    "deselected": 3,
+    "error": 0,
+    "errors": 8,
+    "xfailed": 0,
+    "xpassed": 0
+  },
+  "files": [
+    {
+      "file": "tests/test_aegis_pipeline.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 9
+      },
+      "summary": "9 passed in 11.48s",
+      "duration_seconds": 15.03,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_aegis_pipeline.py.log",
+      "tail": ".........                                                                [100%]\n9 passed in 11.48s\n"
+    },
+    {
+      "file": "tests/test_api_workflow_functions.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 1
+      },
+      "summary": "1 passed in 23.31s",
+      "duration_seconds": 27.05,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_api_workflow_functions.py.log",
+      "tail": ".                                                                        [100%]\n1 passed in 23.31s\n"
+    },
+    {
+      "file": "tests/test_audit_anchoring_hardening.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 1
+      },
+      "summary": "1 passed in 2.63s",
+      "duration_seconds": 5.5,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_audit_anchoring_hardening.py.log",
+      "tail": ".                                                                        [100%]\n1 passed in 2.63s\n"
+    },
+    {
+      "file": "tests/test_audit_and_jobs.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 10
+      },
+      "summary": "10 passed in 31.95s",
+      "duration_seconds": 36.21,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_audit_and_jobs.py.log",
+      "tail": "..........                                                               [100%]\n10 passed in 31.95s\n"
+    },
+    {
+      "file": "tests/test_audit_remediation_2026_12.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 5
+      },
+      "summary": "5 passed in 29.09s",
+      "duration_seconds": 34.46,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_audit_remediation_2026_12.py.log",
+      "tail": ".....                                                                    [100%]\n5 passed in 29.09s\n"
+    },
+    {
+      "file": "tests/test_auth_security.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 5
+      },
+      "summary": "5 passed in 27.52s",
+      "duration_seconds": 32.93,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_auth_security.py.log",
+      "tail": ".....                                                                    [100%]\n5 passed in 27.52s\n"
+    },
+    {
+      "file": "tests/test_backup_and_load.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 3
+      },
+      "summary": "3 passed in 23.78s",
+      "duration_seconds": 30.16,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_backup_and_load.py.log",
+      "tail": "...                                                                      [100%]\n3 passed in 23.78s\n"
+    },
+    {
+      "file": "tests/test_batch_scoring.py",
+      "exit_code": 2,
+      "timed_out": false,
+      "passed": false,
+      "counts": {
+        "errors": 1
+      },
+      "summary": "1 error in 10.31s",
+      "duration_seconds": 14.95,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_batch_scoring.py.log",
+      "tail": "src\\data_loaders\\baf.py:7: in <module>\n    import pandera.pandas as pa\nE   ModuleNotFoundError: No module named 'pandera'\n=========================== short test summary info ===========================\nERROR tests/test_batch_scoring.py\n!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n1 error in 10.31s\n"
+    },
+    {
+      "file": "tests/test_data_download_and_verify.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 5
+      },
+      "summary": "5 passed in 0.44s",
+      "duration_seconds": 3.98,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_data_download_and_verify.py.log",
+      "tail": ".....                                                                    [100%]\n5 passed in 0.44s\n"
+    },
+    {
+      "file": "tests/test_data_ingestion.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 19
+      },
+      "summary": "19 passed in 1.84s",
+      "duration_seconds": 6.5,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_data_ingestion.py.log",
+      "tail": "...................                                                      [100%]\n19 passed in 1.84s\n"
+    },
+    {
+      "file": "tests/test_database_config.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 8
+      },
+      "summary": "8 passed in 1.39s",
+      "duration_seconds": 5.53,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_database_config.py.log",
+      "tail": "........                                                                 [100%]\n8 passed in 1.39s\n"
+    },
+    {
+      "file": "tests/test_distributed_jobs.py",
+      "exit_code": 4294967295,
+      "timed_out": false,
+      "passed": false,
+      "counts": {},
+      "summary": "",
+      "duration_seconds": 325.11,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_distributed_jobs.py.log",
+      "tail": "...."
+    },
+    {
+      "file": "tests/test_evaluation_b7.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 6
+      },
+      "summary": "6 passed in 17.50s",
+      "duration_seconds": 24.43,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_evaluation_b7.py.log",
+      "tail": "......                                                                   [100%]\n6 passed in 17.50s\n"
+    },
+    {
+      "file": "tests/test_evaluation_calibration.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 9
+      },
+      "summary": "9 passed in 2.72s",
+      "duration_seconds": 5.27,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_evaluation_calibration.py.log",
+      "tail": ".........                                                                [100%]\n9 passed in 2.72s\n"
+    },
+    {
+      "file": "tests/test_evaluation_metrics.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 17
+      },
+      "summary": "17 passed in 12.54s",
+      "duration_seconds": 15.4,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_evaluation_metrics.py.log",
+      "tail": ".................                                                        [100%]\n17 passed in 12.54s\n"
+    },
+    {
+      "file": "tests/test_evaluation_protocol.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 8
+      },
+      "summary": "8 passed in 85.06s (0:01:25)",
+      "duration_seconds": 91.77,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_evaluation_protocol.py.log",
+      "tail": "........                                                                 [100%]\n8 passed in 85.06s (0:01:25)\n"
+    },
+    {
+      "file": "tests/test_evaluation_stage_mapping.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 4
+      },
+      "summary": "4 passed in 15.42s",
+      "duration_seconds": 20.39,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_evaluation_stage_mapping.py.log",
+      "tail": "....                                                                     [100%]\n4 passed in 15.42s\n"
+    },
+    {
+      "file": "tests/test_event_outbox.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 9
+      },
+      "summary": "9 passed in 36.26s",
+      "duration_seconds": 43.69,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_event_outbox.py.log",
+      "tail": ".........                                                                [100%]\n9 passed in 36.26s\n"
+    },
+    {
+      "file": "tests/test_event_outbox_ingestion.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 9
+      },
+      "summary": "9 passed in 50.85s",
+      "duration_seconds": 59.78,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_event_outbox_ingestion.py.log",
+      "tail": ".........                                                                [100%]\n9 passed in 50.85s\n"
+    },
+    {
+      "file": "tests/test_event_outbox_lifecycle.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 22
+      },
+      "summary": "22 passed in 49.03s",
+      "duration_seconds": 55.3,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_event_outbox_lifecycle.py.log",
+      "tail": "......................                                                   [100%]\n22 passed in 49.03s\n"
+    },
+    {
+      "file": "tests/test_event_outbox_recovery.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 4
+      },
+      "summary": "4 passed in 9.34s",
+      "duration_seconds": 14.37,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_event_outbox_recovery.py.log",
+      "tail": "....                                                                     [100%]\n4 passed in 9.34s\n"
+    },
+    {
+      "file": "tests/test_event_outbox_scoring.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 6
+      },
+      "summary": "6 passed in 36.01s",
+      "duration_seconds": 43.48,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_event_outbox_scoring.py.log",
+      "tail": "......                                                                   [100%]\n6 passed in 36.01s\n"
+    },
+    {
+      "file": "tests/test_event_producers.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 13
+      },
+      "summary": "13 passed in 15.82s",
+      "duration_seconds": 21.3,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_event_producers.py.log",
+      "tail": ".............                                                            [100%]\n13 passed in 15.82s\n"
+    },
+    {
+      "file": "tests/test_frontend_demo_mode.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 4
+      },
+      "summary": "4 passed in 1.49s",
+      "duration_seconds": 6.24,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_frontend_demo_mode.py.log",
+      "tail": "....                                                                     [100%]\n4 passed in 1.49s\n"
+    },
+    {
+      "file": "tests/test_fusion_coverage.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 5
+      },
+      "summary": "5 passed in 0.13s",
+      "duration_seconds": 5.25,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_fusion_coverage.py.log",
+      "tail": ".....                                                                    [100%]\n5 passed in 0.13s\n"
+    },
+    {
+      "file": "tests/test_generator_v3.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 6
+      },
+      "summary": "6 passed in 23.24s",
+      "duration_seconds": 30.62,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_generator_v3.py.log",
+      "tail": "......                                                                   [100%]\n6 passed in 23.24s\n"
+    },
+    {
+      "file": "tests/test_generator_v5.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 7
+      },
+      "summary": "7 passed in 7.59s",
+      "duration_seconds": 13.32,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_generator_v5.py.log",
+      "tail": ".......                                                                  [100%]\n7 passed in 7.59s\n"
+    },
+    {
+      "file": "tests/test_gnn_serving.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 4
+      },
+      "summary": "4 passed in 58.94s",
+      "duration_seconds": 66.97,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_gnn_serving.py.log",
+      "tail": "....                                                                     [100%]\n4 passed in 58.94s\n"
+    },
+    {
+      "file": "tests/test_graph_batch_context.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 3
+      },
+      "summary": "3 passed in 3.62s",
+      "duration_seconds": 8.73,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_graph_batch_context.py.log",
+      "tail": "...                                                                      [100%]\n3 passed in 3.62s\n"
+    },
+    {
+      "file": "tests/test_ibm_aml_training.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 2
+      },
+      "summary": "2 passed in 36.66s",
+      "duration_seconds": 42.65,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_ibm_aml_training.py.log",
+      "tail": "..                                                                       [100%]\n2 passed in 36.66s\n"
+    },
+    {
+      "file": "tests/test_ingestion_and_history.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 5
+      },
+      "summary": "5 passed in 9.33s",
+      "duration_seconds": 14.18,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_ingestion_and_history.py.log",
+      "tail": ".....                                                                    [100%]\n5 passed in 9.33s\n"
+    },
+    {
+      "file": "tests/test_intelligence_v2.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 7
+      },
+      "summary": "7 passed in 26.20s",
+      "duration_seconds": 32.48,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_intelligence_v2.py.log",
+      "tail": ".......                                                                  [100%]\n7 passed in 26.20s\n"
+    },
+    {
+      "file": "tests/test_investigation_cancel_safety.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 1
+      },
+      "summary": "1 passed in 20.34s",
+      "duration_seconds": 26.76,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_investigation_cancel_safety.py.log",
+      "tail": ".                                                                        [100%]\n1 passed in 20.34s\n"
+    },
+    {
+      "file": "tests/test_ja3_signal.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 3
+      },
+      "summary": "3 passed in 31.96s",
+      "duration_seconds": 38.54,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_ja3_signal.py.log",
+      "tail": "...                                                                      [100%]\n3 passed in 31.96s\n"
+    },
+    {
+      "file": "tests/test_leakage_and_cross_generator.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 3
+      },
+      "summary": "3 passed in 29.64s",
+      "duration_seconds": 35.65,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_leakage_and_cross_generator.py.log",
+      "tail": "...                                                                      [100%]\n3 passed in 29.64s\n"
+    },
+    {
+      "file": "tests/test_ml_cases_integration.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 2
+      },
+      "summary": "2 passed in 37.27s",
+      "duration_seconds": 43.95,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_ml_cases_integration.py.log",
+      "tail": "..                                                                       [100%]\n2 passed in 37.27s\n"
+    },
+    {
+      "file": "tests/test_ml_client_and_drift.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 5
+      },
+      "summary": "5 passed in 26.96s",
+      "duration_seconds": 33.98,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_ml_client_and_drift.py.log",
+      "tail": ".....                                                                    [100%]\n5 passed in 26.96s\n"
+    },
+    {
+      "file": "tests/test_ml_gateway_integration.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 5
+      },
+      "summary": "5 passed in 101.09s (0:01:41)",
+      "duration_seconds": 107.91,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_ml_gateway_integration.py.log",
+      "tail": ".....                                                                    [100%]\n5 passed in 101.09s (0:01:41)\n"
+    },
+    {
+      "file": "tests/test_ml_rigor.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 6
+      },
+      "summary": "6 passed in 26.74s",
+      "duration_seconds": 33.47,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_ml_rigor.py.log",
+      "tail": "......                                                                   [100%]\n6 passed in 26.74s\n"
+    },
+    {
+      "file": "tests/test_ml_utility_functions.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 22
+      },
+      "summary": "22 passed in 3.22s",
+      "duration_seconds": 5.68,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_ml_utility_functions.py.log",
+      "tail": "......................                                                   [100%]\n22 passed in 3.22s\n"
+    },
+    {
+      "file": "tests/test_model_provenance_b4.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 15
+      },
+      "summary": "15 passed in 11.63s",
+      "duration_seconds": 15.15,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_model_provenance_b4.py.log",
+      "tail": "...............                                                          [100%]\n15 passed in 11.63s\n"
+    },
+    {
+      "file": "tests/test_no_z3_claims.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 2
+      },
+      "summary": "2 passed in 15.78s",
+      "duration_seconds": 17.83,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_no_z3_claims.py.log",
+      "tail": "..                                                                       [100%]\n2 passed in 15.78s\n"
+    },
+    {
+      "file": "tests/test_p0_fraud_cases.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 16
+      },
+      "summary": "16 passed in 10.94s",
+      "duration_seconds": 14.21,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_p0_fraud_cases.py.log",
+      "tail": "................                                                         [100%]\n16 passed in 10.94s\n"
+    },
+    {
+      "file": "tests/test_p1_p2_and_adversarial.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 3
+      },
+      "summary": "3 passed in 10.07s",
+      "duration_seconds": 13.08,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_p1_p2_and_adversarial.py.log",
+      "tail": "...                                                                      [100%]\n3 passed in 10.07s\n"
+    },
+    {
+      "file": "tests/test_phase2_2.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 14
+      },
+      "summary": "14 passed in 24.17s",
+      "duration_seconds": 28.35,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_phase2_2.py.log",
+      "tail": "..............                                                           [100%]\n14 passed in 24.17s\n"
+    },
+    {
+      "file": "tests/test_postgresql_integration.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 2
+      },
+      "summary": "2 passed in 9.74s",
+      "duration_seconds": 15.29,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_postgresql_integration.py.log",
+      "tail": "..                                                                       [100%]\n2 passed in 9.74s\n"
+    },
+    {
+      "file": "tests/test_privacy_salt.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 2
+      },
+      "summary": "2 passed in 9.80s",
+      "duration_seconds": 14.25,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_privacy_salt.py.log",
+      "tail": "..                                                                       [100%]\n2 passed in 9.80s\n"
+    },
+    {
+      "file": "tests/test_public_datasets.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 5
+      },
+      "summary": "5 passed in 18.64s",
+      "duration_seconds": 25.17,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_public_datasets.py.log",
+      "tail": ".....                                                                    [100%]\n5 passed in 18.64s\n"
+    },
+    {
+      "file": "tests/test_retrain_models.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 1
+      },
+      "summary": "1 passed in 26.25s",
+      "duration_seconds": 31.18,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_retrain_models.py.log",
+      "tail": ".                                                                        [100%]\n1 passed in 26.25s\n"
+    },
+    {
+      "file": "tests/test_security_and_observability.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 2
+      },
+      "summary": "2 passed in 30.64s",
+      "duration_seconds": 36.91,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_security_and_observability.py.log",
+      "tail": "..                                                                       [100%]\n2 passed in 30.64s\n"
+    },
+    {
+      "file": "tests/test_security_b5.py",
+      "exit_code": 1,
+      "timed_out": false,
+      "passed": false,
+      "counts": {},
+      "summary": "",
+      "duration_seconds": 929.27,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_security_b5.py.log",
+      "tail": "  File \"C:\\Users\\ADMIN\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\asyncio\\proactor_events.py\", line 785, in _make_self_pipe\n    self._ssock, self._csock = socket.socketpair()\n  File \"C:\\Users\\ADMIN\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\socket.py\", line 627, in _fallback_socketpair\n    ssock, _ = lsock.accept()\n  File \"C:\\Users\\ADMIN\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\socket.py\", line 295, in accept\n    fd, addr = self._accept()\n+++++++++++++++++++++++++++++++++++ Timeout +++++++++++++++++++++++++++++++++++\n"
+    },
+    {
+      "file": "tests/test_shap_genuine.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 3
+      },
+      "summary": "3 passed in 61.50s (0:01:01)",
+      "duration_seconds": 73.6,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_shap_genuine.py.log",
+      "tail": "...                                                                      [100%]\n3 passed in 61.50s (0:01:01)\n"
+    },
+    {
+      "file": "tests/test_signed_audit_trail.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 4
+      },
+      "summary": "4 passed in 48.11s",
+      "duration_seconds": 63.21,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_signed_audit_trail.py.log",
+      "tail": "....                                                                     [100%]\n4 passed in 48.11s\n"
+    },
+    {
+      "file": "tests/test_stage0_utils.py",
+      "exit_code": 2,
+      "timed_out": false,
+      "passed": false,
+      "counts": {
+        "errors": 1
+      },
+      "summary": "1 error in 3.61s",
+      "duration_seconds": 10.25,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_stage0_utils.py.log",
+      "tail": "src\\data_loaders\\base.py:9: in <module>\n    import pandera.pandas as pa\nE   ModuleNotFoundError: No module named 'pandera'\n=========================== short test summary info ===========================\nERROR tests/test_stage0_utils.py\n!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n1 error in 3.61s\n"
+    },
+    {
+      "file": "tests/test_stage1_baf.py",
+      "exit_code": 2,
+      "timed_out": false,
+      "passed": false,
+      "counts": {
+        "errors": 1
+      },
+      "summary": "1 error in 4.13s",
+      "duration_seconds": 10.52,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_stage1_baf.py.log",
+      "tail": "src\\data_loaders\\baf.py:7: in <module>\n    import pandera.pandas as pa\nE   ModuleNotFoundError: No module named 'pandera'\n=========================== short test summary info ===========================\nERROR tests/test_stage1_baf.py\n!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n1 error in 4.13s\n"
+    },
+    {
+      "file": "tests/test_stage2_paysim.py",
+      "exit_code": 2,
+      "timed_out": false,
+      "passed": false,
+      "counts": {
+        "errors": 1
+      },
+      "summary": "1 error in 2.73s",
+      "duration_seconds": 9.13,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_stage2_paysim.py.log",
+      "tail": "src\\data_loaders\\base.py:9: in <module>\n    import pandera.pandas as pa\nE   ModuleNotFoundError: No module named 'pandera'\n=========================== short test summary info ===========================\nERROR tests/test_stage2_paysim.py\n!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n1 error in 2.73s\n"
+    },
+    {
+      "file": "tests/test_stage3_ieee_cis.py",
+      "exit_code": 2,
+      "timed_out": false,
+      "passed": false,
+      "counts": {
+        "errors": 1
+      },
+      "summary": "1 error in 3.66s",
+      "duration_seconds": 10.36,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_stage3_ieee_cis.py.log",
+      "tail": "src\\data_loaders\\base.py:9: in <module>\n    import pandera.pandas as pa\nE   ModuleNotFoundError: No module named 'pandera'\n=========================== short test summary info ===========================\nERROR tests/test_stage3_ieee_cis.py\n!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n1 error in 3.66s\n"
+    },
+    {
+      "file": "tests/test_stage4_ibm_aml.py",
+      "exit_code": 2,
+      "timed_out": false,
+      "passed": false,
+      "counts": {
+        "errors": 1
+      },
+      "summary": "1 error in 3.45s",
+      "duration_seconds": 10.59,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_stage4_ibm_aml.py.log",
+      "tail": "src\\data_loaders\\ibm_aml.py:9: in <module>\n    import pandera.pandas as pa\nE   ModuleNotFoundError: No module named 'pandera'\n=========================== short test summary info ===========================\nERROR tests/test_stage4_ibm_aml.py\n!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n1 error in 3.45s\n"
+    },
+    {
+      "file": "tests/test_stage5_api.py",
+      "exit_code": 2,
+      "timed_out": false,
+      "passed": false,
+      "counts": {
+        "errors": 1
+      },
+      "summary": "1 error in 16.03s",
+      "duration_seconds": 23.06,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_stage5_api.py.log",
+      "tail": "src\\data_loaders\\baf.py:7: in <module>\n    import pandera.pandas as pa\nE   ModuleNotFoundError: No module named 'pandera'\n=========================== short test summary info ===========================\nERROR tests/test_stage5_api.py\n!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n1 error in 16.03s\n"
+    },
+    {
+      "file": "tests/test_stage_config.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 6
+      },
+      "summary": "6 passed in 22.61s",
+      "duration_seconds": 30.19,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_stage_config.py.log",
+      "tail": "......                                                                   [100%]\n6 passed in 22.61s\n"
+    },
+    {
+      "file": "tests/test_tc_full_matrix.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 9,
+        "deselected": 2
+      },
+      "summary": "9 passed, 2 deselected in 46.61s",
+      "duration_seconds": 54.42,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_tc_full_matrix.py.log",
+      "tail": ".........                                                                [100%]\n9 passed, 2 deselected in 46.61s\n"
+    },
+    {
+      "file": "tests/test_threat_memory_b6.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 11
+      },
+      "summary": "11 passed in 43.29s",
+      "duration_seconds": 53.94,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_threat_memory_b6.py.log",
+      "tail": "...........                                                              [100%]\n11 passed in 43.29s\n"
+    },
+    {
+      "file": "tests/test_threat_memory_tenant_isolation.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 3
+      },
+      "summary": "3 passed in 8.89s",
+      "duration_seconds": 17.51,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_threat_memory_tenant_isolation.py.log",
+      "tail": "...                                                                      [100%]\n3 passed in 8.89s\n"
+    },
+    {
+      "file": "tests/test_threshold_config.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 3
+      },
+      "summary": "3 passed in 15.41s",
+      "duration_seconds": 22.56,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_threshold_config.py.log",
+      "tail": "...                                                                      [100%]\n3 passed in 15.41s\n"
+    },
+    {
+      "file": "tests/test_training_serving_parity.py",
+      "exit_code": 2,
+      "timed_out": false,
+      "passed": false,
+      "counts": {
+        "errors": 1
+      },
+      "summary": "1 error in 22.03s",
+      "duration_seconds": 28.48,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_training_serving_parity.py.log",
+      "tail": "src\\data_loaders\\baf.py:7: in <module>\n    import pandera.pandas as pa\nE   ModuleNotFoundError: No module named 'pandera'\n=========================== short test summary info ===========================\nERROR tests/test_training_serving_parity.py\n!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n1 error in 22.03s\n"
+    },
+    {
+      "file": "tests/test_transformer_workflow.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 5
+      },
+      "summary": "5 passed in 29.21s",
+      "duration_seconds": 36.02,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_transformer_workflow.py.log",
+      "tail": ".....                                                                    [100%]\n5 passed in 29.21s\n"
+    },
+    {
+      "file": "tests/test_upload_background_job.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 2,
+        "deselected": 1
+      },
+      "summary": "2 passed, 1 deselected in 32.75s",
+      "duration_seconds": 40.21,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_upload_background_job.py.log",
+      "tail": "..                                                                       [100%]\n2 passed, 1 deselected in 32.75s\n"
+    },
+    {
+      "file": "tests/test_upload_resilience.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 1
+      },
+      "summary": "1 passed in 33.64s",
+      "duration_seconds": 40.92,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_upload_resilience.py.log",
+      "tail": ".                                                                        [100%]\n1 passed in 33.64s\n"
+    },
+    {
+      "file": "tests/test_verification_b1.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 16
+      },
+      "summary": "16 passed in 2.01s",
+      "duration_seconds": 7.42,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_verification_b1.py.log",
+      "tail": "................                                                         [100%]\n16 passed in 2.01s\n"
+    },
+    {
+      "file": "tests/test_wiring_gaps.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 3
+      },
+      "summary": "3 passed in 28.90s",
+      "duration_seconds": 35.48,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_wiring_gaps.py.log",
+      "tail": "...                                                                      [100%]\n3 passed in 28.90s\n"
+    },
+    {
+      "file": "tests/test_xrpl_connector.py",
+      "exit_code": 0,
+      "timed_out": false,
+      "passed": true,
+      "counts": {
+        "passed": 5
+      },
+      "summary": "5 passed in 27.42s",
+      "duration_seconds": 34.98,
+      "log": "C:\\Users\\ADMIN\\AppData\\Local\\Temp\\opencode\\aegis-live\\sweep_logs\\test_xrpl_connector.py.log",
+      "tail": ".....                                                                    [100%]\n5 passed in 27.42s\n"
+    }
+  ]
+}

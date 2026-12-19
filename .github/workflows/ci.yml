@@ -19,21 +19,63 @@ jobs:
         run: |
           pip install -r apps/api/requirements.txt
           pip install --index-url https://download.pytorch.org/whl/cpu torch==2.11.0+cpu
-          pip install pytest pytest-asyncio pytest-cov ruff pip-audit bandit
+          pip install pytest pytest-asyncio pytest-cov ruff pip-audit bandit cyclonedx-bom
       - name: Ruff Static Lint
         run: ruff check --select E4,E7,E9,F apps/api ml scripts tests
-      - name: Security SAST & Dependency Audit
+      - name: Ruff Security Rules (bandit subset)
+        run: ruff check --select S --ignore S110,S112 apps/api/app ml
+      - name: Security SAST, Dependency Audit, Secret Scan & SBOM
         run: |
           bandit -r apps/api/app ml -ll
           pip-audit -r apps/api/requirements.txt
-      - name: Core Unit, Security, Distributed Jobs & ML Suites (with Coverage)
+          pip-audit -r requirements-optional.txt
+          python scripts/secret_scan_v3.py ci-secret-scan.json
+          cyclonedx-py requirements apps/api/requirements.txt -o api-sbom.cdx.json
+      - name: Upload Security Evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: aegis-security-evidence
+          path: |
+            api-sbom.cdx.json
+            ci-secret-scan.json
+      - name: Core Unit, Security & Distributed Jobs Suites (with Coverage)
+        # Gateway/event-plane tests run on Python 3.13. ML/parity suites use
+        # Python 3.12 in the ml-parity job below so they are not silently skipped.
         run: |
-          pytest -q --tb=short --ignore=tests/test_postgresql_integration.py --ignore=tests/test_stage0_utils.py --ignore=tests/test_stage1_baf.py --ignore=tests/test_stage2_paysim.py --ignore=tests/test_stage3_ieee_cis.py --ignore=tests/test_stage4_ibm_aml.py --ignore=tests/test_stage5_api.py --ignore=tests/test_training_serving_parity.py --ignore=tests/test_batch_scoring.py --ignore=tests/test_data_download_and_verify.py --cov=apps/api/app --cov=ml --cov-report=xml:coverage.xml --cov-report=term-missing
+          pytest -q --tb=short --ignore=tests/test_postgresql_integration.py --ignore=tests/test_stage0_utils.py --ignore=tests/test_stage1_baf.py --ignore=tests/test_stage2_paysim.py --ignore=tests/test_stage3_ieee_cis.py --ignore=tests/test_stage4_ibm_aml.py --ignore=tests/test_stage5_api.py --ignore=tests/test_training_serving_parity.py --ignore=tests/test_batch_scoring.py --cov=apps/api/app --cov=ml --cov-report=xml:coverage.xml --cov-report=term-missing
       - name: Upload Coverage Artifact
         uses: actions/upload-artifact@v4
         with:
           name: aegis-pytest-coverage
           path: coverage.xml
+
+  ml-parity:
+    name: ML & Training-Serving Parity (Python 3.12)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install CPU PyTorch and ML Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install --index-url https://download.pytorch.org/whl/cpu torch==2.11.0+cpu
+          pip install -r requirements-ml.txt
+          pip install pytest pytest-timeout
+      - name: Stage, Batch Scoring & Training-Serving Parity
+        # Tests skip when host-only model/cache artifacts are absent, but the
+        # pinned ML environment is exercised and collection/import errors fail.
+        run: |
+          pytest -q --tb=short --timeout=900 \
+            tests/test_stage0_utils.py \
+            tests/test_stage1_baf.py \
+            tests/test_stage2_paysim.py \
+            tests/test_stage3_ieee_cis.py \
+            tests/test_stage4_ibm_aml.py \
+            tests/test_stage5_api.py \
+            tests/test_batch_scoring.py \
+            tests/test_training_serving_parity.py
 
   perf-benchmarks:
     name: Performance Smoke Benchmarks (perf marker)
@@ -105,6 +147,15 @@ jobs:
           cache-dependency-path: apps/web/package-lock.json
       - run: npm ci
       - run: npx tsc --noEmit
+      - run: npm run lint
+      - run: npm test
       - run: npm run build
-      - name: Audit Production Dependencies (Informational)
-        run: npm audit --omit=dev || true
+      - name: Audit Production Dependencies (blocking)
+        run: npm audit --omit=dev --audit-level=high
+      - name: Generate Web CycloneDX SBOM
+        run: npm sbom --sbom-format cyclonedx > web-sbom.cdx.json
+      - name: Upload Web SBOM
+        uses: actions/upload-artifact@v4
+        with:
+          name: aegis-web-sbom
+          path: apps/web/web-sbom.cdx.json

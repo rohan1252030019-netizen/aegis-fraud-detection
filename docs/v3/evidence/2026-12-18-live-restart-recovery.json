@@ -1,0 +1,14 @@
+{
+  "generated_at": "2026-12-18T13:44:14.297278+00:00",
+  "old_api_pid": 3004,
+  "new_api_pid": 6460,
+  "login_status": 200,
+  "health_ready": true,
+  "snapshot_status": 200,
+  "snapshot_enabled": true,
+  "snapshot_events": 50,
+  "snapshot_org_id": "449267b8-84db-4022-b20f-fdbb1ccb2bdd",
+  "risk_history_status": 200,
+  "risk_history_timeline": 1,
+  "status": "PASS"
+}

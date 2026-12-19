@@ -279,36 +279,126 @@ async def _mark_processed(db: AsyncSession, envelope: EventEnvelope) -> bool:
 
 
 async def _increment_projection(db: AsyncSession, envelope: EventEnvelope) -> None:
+    """Atomically increment the tenant projection.
+
+    A read-modify-write here loses increments as soon as two consumers claim
+    different events for the same tenant and event type: both read ``n`` and
+    both write ``n + 1``. PostgreSQL's ``SKIP LOCKED`` claiming makes that the
+    normal case under load, so the increment and the first-insert race are both
+    resolved in a single upsert instead.
+    """
     org_uuid = uuid.UUID(envelope.org_id)
-    row = (
-        await db.execute(
-            select(EventProjection).where(
-                EventProjection.org_id == org_uuid,
-                EventProjection.event_type == envelope.event_type,
+    insert_fn = _insert_factory(db)
+    values = {
+        "id": uuid.uuid4(),
+        "org_id": org_uuid,
+        "event_type": envelope.event_type,
+        "event_count": 1,
+        "first_event_at": envelope.occurred_at,
+        "last_event_at": envelope.occurred_at,
+    }
+    if insert_fn is None:  # pragma: no cover - only SQLite/PostgreSQL are supported
+        row = (
+            await db.execute(
+                select(EventProjection).where(
+                    EventProjection.org_id == org_uuid,
+                    EventProjection.event_type == envelope.event_type,
+                )
             )
-        )
-    ).scalar_one_or_none()
-    if row is None:
-        db.add(
-            EventProjection(
-                org_id=org_uuid,
-                event_type=envelope.event_type,
-                event_count=1,
-                first_event_at=envelope.occurred_at,
-                last_event_at=envelope.occurred_at,
-            )
-        )
+        ).scalar_one_or_none()
+        if row is None:
+            db.add(EventProjection(**values))
+            return
+        row.event_count = (row.event_count or 0) + 1
+        if row.first_event_at is None:
+            row.first_event_at = envelope.occurred_at
+        row.last_event_at = envelope.occurred_at
         return
-    row.event_count = (row.event_count or 0) + 1
-    if row.first_event_at is None:
-        row.first_event_at = envelope.occurred_at
-    row.last_event_at = envelope.occurred_at
+
+    stmt = insert_fn(EventProjection).values(**values)
+    if _dialect_name(db) == "postgresql":
+        first_at = func.least(EventProjection.first_event_at, stmt.excluded.first_event_at)
+        last_at = func.greatest(EventProjection.last_event_at, stmt.excluded.last_event_at)
+    else:
+        # SQLite has scalar min()/max() rather than LEAST/GREATEST, and they
+        # propagate NULL, so coalesce keeps a pre-existing first timestamp.
+        first_at = func.coalesce(
+            func.min(EventProjection.first_event_at, stmt.excluded.first_event_at),
+            EventProjection.first_event_at,
+            stmt.excluded.first_event_at,
+        )
+        last_at = func.coalesce(
+            func.max(EventProjection.last_event_at, stmt.excluded.last_event_at),
+            EventProjection.last_event_at,
+            stmt.excluded.last_event_at,
+        )
+    await db.execute(
+        stmt.on_conflict_do_update(
+            index_elements=["org_id", "event_type"],
+            set_={
+                "event_count": EventProjection.event_count + 1,
+                "first_event_at": first_at,
+                "last_event_at": last_at,
+            },
+        )
+    )
 
 
 async def _apply_event(db: AsyncSession, envelope: EventEnvelope) -> bool:
     if not await _mark_processed(db, envelope):
         return False
     await _increment_projection(db, envelope)
+    # Phase 3 opt-in projection: transaction events also update the Redis online
+    # feature store. A Redis failure propagates so consume_outbox rolls back the
+    # idempotency row and retries with backoff; the Lua idempotency marker makes
+    # a redelivery after a partial DB commit safe (no double-count).
+    if (
+        envelope.event_type == "transaction.ingested"
+        and settings.REDIS_FEATURES_ENABLED
+    ):
+        from app.services.feature_store import apply_transaction_event_from_envelope
+
+        await apply_transaction_event_from_envelope(envelope)
+    # Phase 4 opt-in projection: transaction events also upsert the Neo4j graph
+    # (tenant-scoped MERGE on natural keys). A Neo4j failure propagates so the
+    # outbox consumer rolls back event_processed and retries; replay is
+    # idempotent because the write contains no incrementing counters.
+    if (
+        envelope.event_type == "transaction.ingested"
+        and settings.NEO4J_PROJECTION_ENABLED
+    ):
+        from app.services.neo4j_graph import project_transaction_event_from_envelope
+
+        await project_transaction_event_from_envelope(envelope)
+    # Phase 5 opt-in projection: every validated outbox event is appended to the
+    # ClickHouse analytics tables (plus derived score rows). A ClickHouse failure
+    # propagates so the consumer retries; event-id filtering makes replay safe.
+    if settings.CLICKHOUSE_ENABLED:
+        from app.services.clickhouse_analytics import project_event_to_clickhouse
+
+        await project_event_to_clickhouse(envelope)
+    # Phase 6 opt-in projection: supported events append to the tenant's
+    # monitoring evidence timeline and optionally trigger the explicit policy.
+    if settings.MULE_MONITORING_ENABLED:
+        from app.services.mule_monitoring import record_monitoring_from_envelope
+
+        await record_monitoring_from_envelope(db, envelope)
+    # Continuous ML fast path: consumes validated transaction events and writes
+    # an idempotent decision. Transient ML outages are recorded as UNAVAILABLE
+    # decisions rather than dead-lettering the underlying transaction.
+    if (
+        envelope.event_type == "transaction.ingested"
+        and settings.CONTINUOUS_ML_ENABLED
+    ):
+        from app.services.continuous_ml import score_transaction_event_from_envelope
+
+        await score_transaction_event_from_envelope(db, envelope)
+    # Optional Kafka sink: only active when explicitly enabled. Failures
+    # propagate so the outbox consumer retries instead of claiming delivery.
+    if settings.KAFKA_ENABLED:
+        from app.services.kafka_transport import publish_envelope
+
+        await publish_envelope(envelope)
     return True
 
 
@@ -462,7 +552,11 @@ def _record_latency(result: ConsumeResult, elapsed_seconds: float) -> None:
 
 
 async def rebuild_projection(
-    session_factory: Callable[[], AsyncSession], org_id: str, *, limit: int | None = None
+    session_factory: Callable[[], AsyncSession],
+    org_id: str,
+    *,
+    limit: int | None = None,
+    actor_id: str | None = None,
 ) -> dict[str, int]:
     """Drop and replay one tenant's projection from the outbox.
 
@@ -510,6 +604,29 @@ async def rebuild_projection(
             update(EventProjection)
             .where(EventProjection.org_id == org_uuid)
             .values(rebuilt_at=utcnow())
+        )
+        await db.commit()
+
+    # Phase 8: a projection rebuild is an audited administrative action.
+    from app.services.audit_log import append_event
+
+    async with session_factory() as db:
+        await append_event(
+            db,
+            org_id=org_uuid,
+            actor_id=actor_id or "system",
+            action="PROJECTION_REBUILT",
+            entity_type="EVENT_PROJECTION",
+            entity_id=str(org_uuid),
+            payload={
+                "replayed": replayed,
+                "skipped": skipped,
+                "limit": limit,
+            },
+            description=(
+                f"Rebuilt event projection for tenant {org_uuid}: "
+                f"{replayed} replayed, {skipped} skipped."
+            ),
         )
         await db.commit()
 

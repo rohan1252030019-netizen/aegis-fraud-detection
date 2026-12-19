@@ -2,7 +2,11 @@
 
 Date: 2026-12-13
 Branch: `fix/audit-findings-v1` (local only; nothing pushed or merged)
-Base: `main` = `cc7ccee`, `origin/main` = `7b60691` (unchanged by this work)
+Base at the original audit: `main` = `cc7ccee`, `origin/main` = `7b60691` (unchanged by the audit fixes)
+Current repository note (2026-12-16): `main` and `origin/main` later advanced to
+`fa92fa8` (Phase 1b PostgreSQL migration remediation), and `fix/audit-findings-v1`
+continues with the v3 Phase 1/1b work. The original base hashes below are
+historical provenance, not current branch tips.
 Status: **all nine findings addressed; verification evidence below**
 
 Legend for each finding: **CONFIRMED** = the defect was reproduced in the code or
@@ -276,9 +280,18 @@ production build on both hostnames, and the dev-server runs pass on `localhost`.
    consumer and the HTTP outbox health block are implemented behind flags. Phase
    1b was verified live with Redis 7.0.15 in WSL2 and Celery 5.6.3 on an isolated
    SQLite database (14/14 scenarios, 6/6 HTTP checks; see
-   `evidence/2026-12-15-live-broker.md`). PostgreSQL `SKIP LOCKED` and the Docker
-   Compose Redis path remain unverified because the Docker daemon is unavailable,
-   so the phase stays `PARTIAL`.
+   `evidence/2026-12-15-live-broker.md`). PostgreSQL 16.16 in WSL2 was verified
+   separately on an isolated database: migrations/rollback, `FOR UPDATE SKIP
+   LOCKED` multi-worker claiming, semantics, connection interruption recovery,
+   live PostgreSQL + Redis/Celery scenarios and 500–10,000-event decompositions
+   (`evidence/2026-12-15-postgresql-verification.md`,
+   `evidence/2026-12-15-live-pg-redis-celery.md`). The Docker Compose topology
+   (postgres, migrate, redis, api, ml-service, web, worker, beat, prometheus)
+   was verified on 2026-12-16 in an isolated project on Docker Desktop: real
+   beat + Celery outbox round trip (2 events drained in 1.867 s), health checks
+   and restart/`down`/`up` volume persistence all passed
+   (`evidence/2026-12-16-phase1b-compose-closure.md`). Phase 1b is `VERIFIED`
+   on this single-host profile; this is not a production-readiness claim.
 5. **No compliance claim.** The audit chain and RBAC are controls, not SOC 2 /
    PCI certification.
 
@@ -306,9 +319,11 @@ git switch main
 git merge --no-ff fix/audit-findings-v1
 ```
 
-Note: `main` and `origin/main` are not at the same commit in this workspace
-(`main` = `cc7ccee`, `origin/main` = `7b60691`). Re-check the intended base before
-merging. Nothing in this work was pushed.
+Note: at the time of the original audit `main` and `origin/main` were not at the
+same commit in this workspace (`main` = `cc7ccee`, `origin/main` = `7b60691`).
+As of 2026-12-16 both point to `fa92fa8`; re-check the intended base before
+merging because the branch has since accumulated Phase 1/1b and later v3 work.
+Nothing in this work was pushed.
 
 ---
 

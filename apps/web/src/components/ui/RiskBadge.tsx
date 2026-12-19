@@ -5,17 +5,13 @@ import { cn } from "@/lib/utils";
 interface RiskBadgeProps {
   level: string | null | undefined;
   className?: string;
-  /** Kept for backwards compatibility; an icon is always rendered for a11y. */
   showDot?: boolean;
-  /** Optional qualifier, e.g. "index" or "alert". */
   qualifier?: string;
 }
 
 /**
  * Risk badge backed by `lib/risk.ts`.
- *
- * Status is never conveyed by colour alone: the tier icon, label and an
- * accessible title are always present.
+ * Status is never conveyed by colour alone: icon/dot, text label and title are always present.
  */
 export function RiskBadge({ level, className, showDot = true, qualifier }: RiskBadgeProps) {
   const meta = riskMeta(level);
@@ -29,7 +25,7 @@ export function RiskBadge({ level, className, showDot = true, qualifier }: RiskB
       aria-label={title}
       data-risk-tier={meta.tier as RiskTier}
       className={cn(
-        "inline-flex h-5 items-center gap-1.5 rounded border px-1.5 text-2xs font-medium leading-none select-none",
+        "inline-flex h-6 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium leading-none select-none",
         meta.bg,
         meta.text,
         meta.border,
@@ -39,7 +35,7 @@ export function RiskBadge({ level, className, showDot = true, qualifier }: RiskB
       {showDot ? (
         <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", meta.dot)} aria-hidden="true" />
       ) : (
-        <Icon className="h-3 w-3 shrink-0" aria-hidden="true" />
+        <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
       )}
       <span>{meta.label}</span>
     </span>
@@ -54,7 +50,7 @@ export function RiskBadgeCompact({ level, className }: { level: string | null | 
       title={`${meta.label}. ${meta.description}`}
       aria-label={`${meta.label} risk`}
       className={cn(
-        "inline-flex h-5 items-center rounded border px-1.5 font-mono text-2xs font-medium leading-none",
+        "inline-flex h-6 items-center rounded-full border px-2 text-xs font-medium leading-none",
         meta.bg,
         meta.text,
         meta.border,

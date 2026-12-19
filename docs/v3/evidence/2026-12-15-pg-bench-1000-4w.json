@@ -1,0 +1,132 @@
+{
+  "events": 1000,
+  "workers": 4,
+  "seed_seconds": 2.733,
+  "producer_events_per_second": 365.89,
+  "queue_window_seconds": 2.113,
+  "queue_depth_samples": [
+    1000,
+    877,
+    770,
+    628,
+    446,
+    263,
+    145,
+    66
+  ],
+  "queue_depth_max": 1000,
+  "drain": {
+    "workers": 4,
+    "per_worker": [
+      {
+        "batches": 1,
+        "claimed": 200,
+        "published": 200,
+        "duplicates": 0,
+        "dead_lettered": 0,
+        "failed": 0,
+        "retries": 0,
+        "errors": 0,
+        "exec_ms": 5540.868
+      },
+      {
+        "batches": 3,
+        "claimed": 200,
+        "published": 200,
+        "duplicates": 0,
+        "dead_lettered": 0,
+        "failed": 0,
+        "retries": 0,
+        "errors": 0,
+        "exec_ms": 5513.37
+      },
+      {
+        "batches": 1,
+        "claimed": 200,
+        "published": 200,
+        "duplicates": 0,
+        "dead_lettered": 0,
+        "failed": 0,
+        "retries": 0,
+        "errors": 0,
+        "exec_ms": 5596.816
+      },
+      {
+        "batches": 2,
+        "claimed": 400,
+        "published": 400,
+        "duplicates": 0,
+        "dead_lettered": 0,
+        "failed": 0,
+        "retries": 0,
+        "errors": 0,
+        "exec_ms": 7914.449
+      }
+    ],
+    "totals": {
+      "batches": 7,
+      "claimed": 1000,
+      "published": 1000,
+      "duplicates": 0,
+      "dead_lettered": 0,
+      "failed": 0,
+      "retries": 0,
+      "errors": 0,
+      "wall_seconds": 7.918
+    }
+  },
+  "consumer_events_per_second": 126.29,
+  "stage_latency_ms": {
+    "p50_queue": 2030.369,
+    "p95_queue": 6083.843,
+    "p50_exec": 2641.604,
+    "p95_exec": 5268.509,
+    "p99_exec": 5501.406,
+    "p50_e2e": 5600.328,
+    "p95_e2e": 8075.207,
+    "max_e2e": 8539.874,
+    "samples": 1000.0
+  },
+  "resources": {
+    "peak_rss_mb": 73.88,
+    "cpu_seconds": 8.562,
+    "samples": 55
+  },
+  "stats": {
+    "counts": {
+      "PUBLISHED": 1000
+    },
+    "pending": 0,
+    "processing": 0,
+    "published": 1000,
+    "failed": 0,
+    "dead_letter": 0,
+    "attempts_total": 1000,
+    "retry_attempts": 0,
+    "oldest_pending_age_seconds": 0.0,
+    "oldest_processing_age_seconds": 0.0,
+    "processing_latency_ms": {
+      "samples": 1000,
+      "avg": 2783.542,
+      "max": 5591.496
+    }
+  },
+  "counts": {
+    "outbox": 1000,
+    "processed": 1000,
+    "dead_letter": 0,
+    "projection": 1,
+    "statuses": {
+      "PUBLISHED": 1000
+    },
+    "projection_events": 1000,
+    "projection_rows": 1
+  },
+  "invariants": {
+    "all_published": true,
+    "processed_equals_events": true,
+    "projection_equals_events": true,
+    "no_dead_letters": true
+  },
+  "captured_at": "2026-12-15T11:36:46.530335+00:00"
+}

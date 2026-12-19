@@ -1,0 +1,128 @@
+{
+  "events": 500,
+  "workers": 4,
+  "seed_seconds": 1.341,
+  "producer_events_per_second": 372.85,
+  "queue_window_seconds": 0.684,
+  "queue_depth_samples": [
+    500,
+    349,
+    196,
+    44
+  ],
+  "queue_depth_max": 500,
+  "drain": {
+    "workers": 4,
+    "per_worker": [
+      {
+        "batches": 1,
+        "claimed": 200,
+        "published": 200,
+        "duplicates": 0,
+        "dead_lettered": 0,
+        "failed": 0,
+        "retries": 0,
+        "errors": 0,
+        "exec_ms": 3451.681
+      },
+      {
+        "batches": 2,
+        "claimed": 0,
+        "published": 0,
+        "duplicates": 0,
+        "dead_lettered": 0,
+        "failed": 0,
+        "retries": 0,
+        "errors": 0,
+        "exec_ms": 212.007
+      },
+      {
+        "batches": 1,
+        "claimed": 200,
+        "published": 200,
+        "duplicates": 0,
+        "dead_lettered": 0,
+        "failed": 0,
+        "retries": 0,
+        "errors": 0,
+        "exec_ms": 3454.19
+      },
+      {
+        "batches": 1,
+        "claimed": 100,
+        "published": 100,
+        "duplicates": 0,
+        "dead_lettered": 0,
+        "failed": 0,
+        "retries": 0,
+        "errors": 0,
+        "exec_ms": 2133.109
+      }
+    ],
+    "totals": {
+      "batches": 5,
+      "claimed": 500,
+      "published": 500,
+      "duplicates": 0,
+      "dead_lettered": 0,
+      "failed": 0,
+      "retries": 0,
+      "errors": 0,
+      "wall_seconds": 3.457
+    }
+  },
+  "consumer_events_per_second": 144.63,
+  "stage_latency_ms": {
+    "p50_queue": 1008.255,
+    "p95_queue": 1348.041,
+    "p50_exec": 1822.251,
+    "p95_exec": 3317.293,
+    "p99_exec": 3424.192,
+    "p50_e2e": 2708.276,
+    "p95_e2e": 4499.96,
+    "max_e2e": 4791.154,
+    "samples": 500.0
+  },
+  "resources": {
+    "peak_rss_mb": 73.45,
+    "cpu_seconds": 4.953,
+    "samples": 28
+  },
+  "stats": {
+    "counts": {
+      "PUBLISHED": 500
+    },
+    "pending": 0,
+    "processing": 0,
+    "published": 500,
+    "failed": 0,
+    "dead_letter": 0,
+    "attempts_total": 500,
+    "retry_attempts": 0,
+    "oldest_pending_age_seconds": 0.0,
+    "oldest_processing_age_seconds": 0.0,
+    "processing_latency_ms": {
+      "samples": 500,
+      "avg": 1837.406,
+      "max": 3449.902
+    }
+  },
+  "counts": {
+    "outbox": 500,
+    "processed": 500,
+    "dead_letter": 0,
+    "projection": 1,
+    "statuses": {
+      "PUBLISHED": 500
+    },
+    "projection_events": 500,
+    "projection_rows": 1
+  },
+  "invariants": {
+    "all_published": true,
+    "processed_equals_events": true,
+    "projection_equals_events": true,
+    "no_dead_letters": true
+  },
+  "captured_at": "2026-12-15T11:36:33.339246+00:00"
+}

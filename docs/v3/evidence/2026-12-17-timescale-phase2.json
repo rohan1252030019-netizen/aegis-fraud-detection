@@ -1,0 +1,290 @@
+{
+  "phase": "2-timescaledb",
+  "started_at": "2026-12-16T19:48:12Z",
+  "host": "windows-local-docker-desktop",
+  "synthetic_data_only": true,
+  "timescale_profile": {
+    "project": "aegis_p2_verify",
+    "image": "timescale/timescaledb-ha:pg16",
+    "profile": "docker-compose.yml + docker-compose.timescale.yml",
+    "port": "127.0.0.1:55433",
+    "base_compose_unchanged": true,
+    "compose_up": {
+      "postgres": {
+        "state": "running",
+        "health": "healthy"
+      }
+    },
+    "psql_version": "16.16 (Ubuntu 16.16-1.pgdg22.04+1)",
+    "extensions_available_before": [
+      "timescaledb|available=2.32.3|installed=2.32.3",
+      "timescaledb_toolkit|available=1.30.0|installed=1.30.0",
+      "vector|available=1.0.0|installed="
+    ],
+    "pgvector_create_exit": 0,
+    "pgvector_installed_version": "1.0.0",
+    "migration_upgrade": {
+      "exit_code": 0,
+      "log_tail": [
+        "INFO  [alembic.runtime.migration] Running upgrade 0002_production_hardening -> 0003_threat_memory_table, Threat memory table with tenant isolation and vector dimensions.",
+        "INFO  [alembic.runtime.migration] Running upgrade 0003_threat_memory_table -> 0004_xrpl_cursors, XRPL per-account ledger cursor tracking table.",
+        "INFO  [alembic.runtime.migration] Running upgrade 0004_xrpl_cursors -> 0005_tenant_unique_accounts_transactions, Enforce tenant-scoped uniqueness (org_id, account_id) and (org_id, transaction_id).",
+        "INFO  [alembic.runtime.migration] Running upgrade 0005_tenant_unique_accounts_transactions -> 0006_ja3_signal_column, Add nullable indexed ja3_hash column on transactions for trusted-proxy JA3 signal persistence.",
+        "INFO  [alembic.runtime.migration] Running upgrade 0006_ja3_signal_column -> 0007_ml_scored_events, Add ml_scored_events table for live ML scoring persistence.",
+        "INFO  [alembic.runtime.migration] Running upgrade 0007_ml_scored_events -> 0008_case_ml_evidence, Add ML evidence, source, assignment, notes, and briefing fields to cases.",
+        "INFO  [alembic.runtime.migration] Running upgrade 0008_case_ml_evidence -> 0009_event_outbox, Add the v3 event plane: outbox, dead letters, processed ledger, projection.",
+        "INFO  [alembic.runtime.migration] Running upgrade 0009_event_outbox -> 0010_timescale_timeseries, Add the Phase 2 TimescaleDB shadow time-series store."
+      ]
+    },
+    "after_upgrade": {
+      "alembic_version": "0010_timescale_timeseries",
+      "tables": [
+        "accounts",
+        "alembic_version",
+        "alerts",
+        "audit_checkpoints",
+        "audit_events",
+        "cases",
+        "event_dead_letter",
+        "event_outbox",
+        "event_processed",
+        "event_projection",
+        "ingestion_jobs",
+        "investigation_jobs",
+        "investigations",
+        "job_outbox",
+        "ml_scored_events",
+        "model_lifecycle_records",
+        "organizations",
+        "revoked_tokens",
+        "threat_pattern_records",
+        "timeseries_backfill_chunks",
+        "timeseries_backfill_state",
+        "timeseries_transactions",
+        "transactions",
+        "users",
+        "xrpl_account_cursors"
+      ],
+      "timeseries_tables": [
+        "timeseries_backfill_chunks",
+        "timeseries_backfill_state",
+        "timeseries_transactions"
+      ],
+      "extensions": [
+        "plpgsql=1.0",
+        "timescaledb=2.32.3",
+        "timescaledb_toolkit=1.30.0",
+        "vector=1.0.0"
+      ],
+      "hypertables": [
+        "timeseries_transactions|dims=1|compression=true"
+      ],
+      "primary_dimension": "timestamp|timestamp with time zone",
+      "compression_columns": [
+        "org_id|segmentby=1|orderby=",
+        "timestamp|segmentby=|orderby=1"
+      ],
+      "policies": [
+        "policy_compression|timeseries_transactions|12:00:00",
+        "policy_refresh_continuous_aggregate|timeseries_daily_entity_features|01:00:00",
+        "policy_retention|timeseries_transactions|1 day"
+      ],
+      "continuous_aggregates": [
+        "timeseries_daily_entity_features|materialized_only=true"
+      ]
+    },
+    "pgvector_available_check": true,
+    "migration_downgrade": {
+      "exit_code": 0,
+      "log_tail": [
+        "Database: postgresql+asyncpg://***@127.0.0.1:55433/aegis",
+        "Tables before: 25",
+        "Running alembic downgrade -1...",
+        "Tables after:  22 (['accounts', 'alembic_version', 'alerts', 'audit_checkpoints', 'audit_events', 'cases', 'event_dead_letter', 'event_outbox', 'event_processed', 'event_projection', 'ingestion_jobs', 'investigation_jobs', 'investigations', 'job_outbox', 'ml_scored_events', 'model_lifecycle_records', 'organizations', 'revoked_tokens', 'threat_pattern_records', 'transactions', 'users', 'xrpl_account_cursors'])",
+        "Health: CONNECTED (195.58 ms)",
+        "INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.",
+        "INFO  [alembic.runtime.migration] Will assume transactional DDL.",
+        "INFO  [alembic.runtime.migration] Running downgrade 0010_timescale_timeseries -> 0009_event_outbox, Add the Phase 2 TimescaleDB shadow time-series store."
+      ]
+    },
+    "after_downgrade": {
+      "alembic_version": "0009_event_outbox",
+      "timeseries_tables": [],
+      "hypertables": [],
+      "continuous_aggregates": [],
+      "remaining_policy_jobs": 0,
+      "transactions_rows_preserved": 8
+    },
+    "migration_reupgrade": {
+      "exit_code": 0,
+      "log_tail": [
+        "Database: postgresql+asyncpg://***@127.0.0.1:55433/aegis",
+        "Tables before: 22",
+        "Running alembic upgrade head...",
+        "Tables after:  25 (['accounts', 'alembic_version', 'alerts', 'audit_checkpoints', 'audit_events', 'cases', 'event_dead_letter', 'event_outbox', 'event_processed', 'event_projection', 'ingestion_jobs', 'investigation_jobs', 'investigations', 'job_outbox', 'ml_scored_events', 'model_lifecycle_records', 'organizations', 'revoked_tokens', 'threat_pattern_records', 'timeseries_backfill_chunks', 'timeseries_backfill_state', 'timeseries_transactions', 'transactions', 'users', 'xrpl_account_cursors'])",
+        "Health: CONNECTED (117.65 ms)",
+        "INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.",
+        "INFO  [alembic.runtime.migration] Will assume transactional DDL.",
+        "INFO  [alembic.runtime.migration] Running upgrade 0009_event_outbox -> 0010_timescale_timeseries, Add the Phase 2 TimescaleDB shadow time-series store."
+      ]
+    },
+    "pytest_live": {
+      "exit_code": 0,
+      "summary": [
+        "...                                                                      [100%]",
+        "3 passed in 6.54s"
+      ]
+    },
+    "backfill_and_parity": {
+      "partial": {
+        "exit_code": 0,
+        "status": "IN_PROGRESS",
+        "rows_copied": 4,
+        "chunks_processed": 2,
+        "parity_match": false
+      },
+      "resumed": {
+        "exit_code": 0,
+        "status": "COMPLETED",
+        "rows_copied": 7,
+        "chunks_processed": 2,
+        "last_chunk_checksum": "ae64a0e6dfc4cc4c16e313080cb009a03e230a11844c892dd7c8491b58b5d6aa",
+        "parity_match": true,
+        "parity_checks": {
+          "totals_match": true,
+          "hourly_velocity_match": true,
+          "daily_entity_features_match": true
+        },
+        "totals": {
+          "transactions": {
+            "tx_count": 7,
+            "total_amount": "1486.740000",
+            "avg_amount": "212.391429",
+            "max_amount": "999.990000",
+            "min_amount": "1.000000"
+          },
+          "timeseries_transactions": {
+            "tx_count": 7,
+            "total_amount": "1486.740000",
+            "avg_amount": "212.391429",
+            "max_amount": "999.990000",
+            "min_amount": "1.000000"
+          }
+        },
+        "hourly_velocity_rows": 6,
+        "daily_entity_feature_rows": 5,
+        "continuous_aggregate_match": true,
+        "continuous_aggregate_rows": 5
+      },
+      "idempotent": {
+        "exit_code": 0,
+        "status": "COMPLETED",
+        "chunks_processed": 0,
+        "rows_copied": 7
+      },
+      "verify_parity": {
+        "exit_code": 0,
+        "parity_match": true,
+        "parity_checks": {
+          "totals_match": true,
+          "hourly_velocity_match": true,
+          "daily_entity_features_match": true
+        },
+        "continuous_aggregate_match": true
+      },
+      "chunk_log": [
+        "1|rows=2|checksum=53f9edf74120",
+        "2|rows=2|checksum=55694bcbb49a",
+        "3|rows=2|checksum=a077237cef8e",
+        "4|rows=1|checksum=ae64a0e6dfc4"
+      ],
+      "second_tenant_hypertable_rows": 0
+    },
+    "service_status": {
+      "enabled": false,
+      "reads_enabled": false,
+      "available": true,
+      "extension_version": "2.32.3",
+      "hypertable": true,
+      "compression_policy": true,
+      "retention_policy": true,
+      "continuous_aggregate": true,
+      "reason": null
+    },
+    "compose_cleanup": {
+      "exit_code": 0,
+      "project_containers_remaining": false
+    }
+  },
+  "plain_postgres_profile": {
+    "project": "aegis_p2_plain",
+    "image": "pgvector/pgvector:pg16",
+    "profile": "base docker-compose.yml (unchanged default)",
+    "port": "127.0.0.1:55434",
+    "compose_up": {
+      "postgres": {
+        "state": "running",
+        "health": "healthy"
+      }
+    },
+    "psql_version": "16.16 (Debian 16.16-1.pgdg12+1)",
+    "extensions_available": [
+      "vector"
+    ],
+    "migration_upgrade": {
+      "exit_code": 0,
+      "log_tail": [
+        "INFO  [alembic.runtime.migration] Running upgrade 0002_production_hardening -> 0003_threat_memory_table, Threat memory table with tenant isolation and vector dimensions.",
+        "INFO  [alembic.runtime.migration] Running upgrade 0003_threat_memory_table -> 0004_xrpl_cursors, XRPL per-account ledger cursor tracking table.",
+        "INFO  [alembic.runtime.migration] Running upgrade 0004_xrpl_cursors -> 0005_tenant_unique_accounts_transactions, Enforce tenant-scoped uniqueness (org_id, account_id) and (org_id, transaction_id).",
+        "INFO  [alembic.runtime.migration] Running upgrade 0005_tenant_unique_accounts_transactions -> 0006_ja3_signal_column, Add nullable indexed ja3_hash column on transactions for trusted-proxy JA3 signal persistence.",
+        "INFO  [alembic.runtime.migration] Running upgrade 0006_ja3_signal_column -> 0007_ml_scored_events, Add ml_scored_events table for live ML scoring persistence.",
+        "INFO  [alembic.runtime.migration] Running upgrade 0007_ml_scored_events -> 0008_case_ml_evidence, Add ML evidence, source, assignment, notes, and briefing fields to cases.",
+        "INFO  [alembic.runtime.migration] Running upgrade 0008_case_ml_evidence -> 0009_event_outbox, Add the v3 event plane: outbox, dead letters, processed ledger, projection.",
+        "INFO  [alembic.runtime.migration] Running upgrade 0009_event_outbox -> 0010_timescale_timeseries, Add the Phase 2 TimescaleDB shadow time-series store."
+      ]
+    },
+    "after_upgrade": {
+      "alembic_version": "0010_timescale_timeseries",
+      "table_count": 22,
+      "tables": [
+        "accounts",
+        "alembic_version",
+        "alerts",
+        "audit_checkpoints",
+        "audit_events",
+        "cases",
+        "event_dead_letter",
+        "event_outbox",
+        "event_processed",
+        "event_projection",
+        "ingestion_jobs",
+        "investigation_jobs",
+        "investigations",
+        "job_outbox",
+        "ml_scored_events",
+        "model_lifecycle_records",
+        "organizations",
+        "revoked_tokens",
+        "threat_pattern_records",
+        "transactions",
+        "users",
+        "xrpl_account_cursors"
+      ],
+      "timeseries_tables": []
+    },
+    "migration_reversibility": {
+      "downgrade_exit": 0,
+      "version_after_downgrade": "0009_event_outbox",
+      "reupgrade_exit": 0,
+      "version_after_reupgrade": "0010_timescale_timeseries"
+    },
+    "compose_cleanup": {
+      "exit_code": 0,
+      "project_containers_remaining": false
+    }
+  },
+  "finished_at": "2026-12-16T19:50:36Z",
+  "duration_sec": 144.2,
+  "result": "PASS"
+}

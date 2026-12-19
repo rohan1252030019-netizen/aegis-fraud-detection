@@ -16,7 +16,12 @@ def create_celery_app() -> Celery:
         "aegis_worker",
         broker=settings.effective_celery_broker_url,
         backend=settings.effective_celery_result_backend,
-        include=["app.worker.tasks", "app.worker.outbox_consumer"],
+        include=[
+            "app.worker.tasks",
+            "app.worker.outbox_consumer",
+            "app.worker.simulator",
+            "app.worker.kafka_consumer",
+        ],
     )
     beat_schedule: dict[str, dict[str, object]] = {
         "aegis-sweep-outbox-and-leases": {
@@ -27,6 +32,16 @@ def create_celery_app() -> Celery:
     if settings.EVENT_OUTBOX_ENABLED and settings.EVENT_OUTBOX_WORKER_ENABLED:
         beat_schedule["aegis-consume-event-outbox"] = {
             "task": "aegis.consume_event_outbox",
+            "schedule": max(1.0, float(settings.EVENT_OUTBOX_POLL_INTERVAL_SECONDS)),
+        }
+    if settings.SIMULATOR_ENABLED and settings.UNIFIED_INGESTION_ENABLED:
+        beat_schedule["aegis-tick-simulators"] = {
+            "task": "aegis.tick_simulators",
+            "schedule": max(1.0, float(settings.SIMULATOR_TICK_INTERVAL_SECONDS)),
+        }
+    if settings.KAFKA_ENABLED and settings.KAFKA_CONSUMER_ENABLED:
+        beat_schedule["aegis-consume-kafka-events"] = {
+            "task": "aegis.consume_kafka_events",
             "schedule": max(1.0, float(settings.EVENT_OUTBOX_POLL_INTERVAL_SECONDS)),
         }
     app.conf.update(

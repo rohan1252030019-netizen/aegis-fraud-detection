@@ -31,6 +31,13 @@ import type {
   CaseBriefingResult,
   InvestigationJob,
   MlClusterGroup,
+  LiveMonitoringSnapshot,
+  LiveEntityTimelineResponse,
+  AccountRiskHistoryResponse,
+  SimulatorStatusResponse,
+  SimulatorRunsResponse,
+  SimulatorRunResponse,
+  SimulatorTickResponse,
 } from "@/types/api";
 
 /**
@@ -80,6 +87,34 @@ export function useAlerts() {
           params: { page: 1, page_size: 200 },
         })
       ).data,
+  });
+}
+
+export function useUpdateAlert() {
+  const { orgId } = useAuth();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: {
+      alertId: string;
+      status?: string;
+      risk_score?: number;
+      risk_level?: string;
+      reason?: string;
+    }) => {
+      const { alertId, ...body } = payload;
+      return (
+        await api.patch<{
+          id: string;
+          status: string;
+          risk_score: number | null;
+          risk_level: string | null;
+        }>(`/alerts/${encodeURIComponent(alertId)}`, body)
+      ).data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["alerts", orgId] });
+      void queryClient.invalidateQueries({ queryKey: ["overview", orgId] });
+    },
   });
 }
 
@@ -435,6 +470,127 @@ export function useGenerateCaseBriefing() {
       (await api.post<CaseBriefingResult>(`/cases/${caseId}/briefing`, {}, { timeout: 60_000 })).data,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["cases", orgId] });
+    },
+  });
+}
+
+/**
+ * Live monitoring snapshot. The backend returns an explicit DISABLED snapshot
+ * when the feature flag is off (never synthetic data); polling complements the
+ * optional SSE stream so the page stays truthful if the stream drops.
+ */
+export function useLiveMonitoringSnapshot(enabled = true) {
+  const { orgId } = useAuth();
+  return useQuery({
+    queryKey: ["live-monitoring-snapshot", orgId],
+    queryFn: async () =>
+      (await api.get<LiveMonitoringSnapshot>("/live/snapshot")).data,
+    enabled,
+    refetchInterval: enabled ? 5_000 : false,
+    retry: false,
+  });
+}
+
+export function useLiveEntityTimeline(entityId: string, enabled = true) {
+  const { orgId } = useAuth();
+  const trimmed = entityId.trim();
+  return useQuery({
+    queryKey: ["live-monitoring-timeline", orgId, trimmed],
+    queryFn: async () =>
+      (
+        await api.get<LiveEntityTimelineResponse>(
+          `/live/entities/${encodeURIComponent(trimmed)}/timeline`
+        )
+      ).data,
+    enabled: enabled && trimmed.length > 0,
+    retry: false,
+  });
+}
+
+export function useAccountRiskHistory(accountId: string, enabled = true) {
+  const { orgId } = useAuth();
+  const trimmed = accountId.trim();
+  return useQuery({
+    queryKey: ["account-risk-history", orgId, trimmed],
+    queryFn: async () =>
+      (
+        await api.get<AccountRiskHistoryResponse>(
+          `/accounts/${encodeURIComponent(trimmed)}/risk-history`
+        )
+      ).data,
+    enabled: enabled && trimmed.length > 0,
+    retry: false,
+  });
+}
+
+export function useSimulatorStatus(enabled = true) {
+  const { orgId } = useAuth();
+  return useQuery({
+    queryKey: ["simulator-status", orgId],
+    queryFn: async () =>
+      (await api.get<SimulatorStatusResponse>("/simulator/status")).data,
+    enabled,
+    refetchInterval: enabled ? 10_000 : false,
+    retry: false,
+  });
+}
+
+export function useSimulatorRuns(enabled = true) {
+  const { orgId } = useAuth();
+  return useQuery({
+    queryKey: ["simulator-runs", orgId],
+    queryFn: async () =>
+      (await api.get<SimulatorRunsResponse>("/simulator/runs")).data,
+    enabled,
+    refetchInterval: enabled ? 8_000 : false,
+    retry: false,
+  });
+}
+
+export function useStartSimulatorRun() {
+  const { orgId } = useAuth();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: {
+      name: string;
+      mode: string;
+      tps?: number;
+      speed?: number;
+      batch_size?: number;
+      total_events?: number;
+    }) => (await api.post<SimulatorRunResponse>("/simulator/runs", payload)).data,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["simulator-runs", orgId] });
+      void queryClient.invalidateQueries({ queryKey: ["simulator-status", orgId] });
+      void queryClient.invalidateQueries({ queryKey: ["live-monitoring-snapshot", orgId] });
+    },
+  });
+}
+
+export function useSimulatorAction() {
+  const { orgId } = useAuth();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: {
+      runId: string;
+      action: "pause" | "resume" | "stop" | "tick" | "controls";
+      controls?: { tps?: number; speed?: number; batch_size?: number };
+    }) => {
+      const path =
+        payload.action === "controls"
+          ? `/simulator/runs/${payload.runId}/controls`
+          : `/simulator/runs/${payload.runId}/${payload.action}`;
+      return (
+        await api.post<SimulatorRunResponse | SimulatorTickResponse>(
+          path,
+          payload.action === "controls" ? payload.controls ?? {} : {}
+        )
+      ).data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["simulator-runs", orgId] });
+      void queryClient.invalidateQueries({ queryKey: ["simulator-status", orgId] });
+      void queryClient.invalidateQueries({ queryKey: ["live-monitoring-snapshot", orgId] });
     },
   });
 }

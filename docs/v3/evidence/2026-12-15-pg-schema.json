@@ -1,0 +1,45 @@
+{
+  "health": {
+    "status": "CONNECTED",
+    "dialect": "postgresql",
+    "server_version": "16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)",
+    "url": "postgresql+asyncpg://***@172.26.234.2:5432/aegis_verify_20261215?ssl=disable",
+    "latency_ms": 44.72,
+    "persistent": true,
+    "pool": {
+      "size": 10,
+      "checked_in": 1,
+      "checked_out": 0,
+      "overflow": -9
+    }
+  },
+  "table_count": 22,
+  "tables": [
+    "accounts",
+    "alembic_version",
+    "alerts",
+    "audit_checkpoints",
+    "audit_events",
+    "cases",
+    "event_dead_letter",
+    "event_outbox",
+    "event_processed",
+    "event_projection",
+    "ingestion_jobs",
+    "investigation_jobs",
+    "investigations",
+    "job_outbox",
+    "ml_scored_events",
+    "model_lifecycle_records",
+    "organizations",
+    "revoked_tokens",
+    "threat_pattern_records",
+    "transactions",
+    "users",
+    "xrpl_account_cursors"
+  ],
+  "alembic_version": "0009_event_outbox",
+  "alembic_version_len": 128,
+  "missing_columns": [],
+  "captured_at": "2026-12-15T11:31:06.556154+00:00"
+}

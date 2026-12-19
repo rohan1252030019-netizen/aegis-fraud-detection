@@ -1,0 +1,806 @@
+{
+  "generated_at": "2026-12-19T07:57:50.882835+00:00",
+  "base_url": "http://localhost:3000",
+  "backend": "http://127.0.0.1:8000",
+  "screenshots": {
+    "login": [
+      "docs/v3/evidence/frontend-redesign/light/desktop/login.png",
+      "docs/v3/evidence/frontend-redesign/light/mobile/login.png",
+      "docs/v3/evidence/frontend-redesign/dark/desktop/login.png",
+      "docs/v3/evidence/frontend-redesign/dark/mobile/login.png"
+    ]
+  },
+  "routes": {
+    "/dashboard": {
+      "screenshots": [
+        "docs/v3/evidence/frontend-redesign/light/desktop/dashboard.png",
+        "docs/v3/evidence/frontend-redesign/light/mobile/dashboard.png",
+        "docs/v3/evidence/frontend-redesign/dark/desktop/dashboard.png",
+        "docs/v3/evidence/frontend-redesign/dark/mobile/dashboard.png"
+      ],
+      "checks": [
+        {
+          "theme": "light",
+          "viewport": "desktop",
+          "width": 1440,
+          "h1": "Security & Fraud Overview",
+          "overflow_px": 0,
+          "body_chars": 2696,
+          "passed": true
+        },
+        {
+          "theme": "light",
+          "viewport": "mobile",
+          "width": 390,
+          "h1": "Security & Fraud Overview",
+          "overflow_px": 0,
+          "body_chars": 2314,
+          "passed": true
+        },
+        {
+          "theme": "dark",
+          "viewport": "desktop",
+          "width": 1440,
+          "h1": "Security & Fraud Overview",
+          "overflow_px": 0,
+          "body_chars": 2695,
+          "passed": true
+        },
+        {
+          "theme": "dark",
+          "viewport": "mobile",
+          "width": 390,
+          "h1": "Security & Fraud Overview",
+          "overflow_px": 0,
+          "body_chars": 2314,
+          "passed": true
+        }
+      ]
+    },
+    "/accounts": {
+      "screenshots": [
+        "docs/v3/evidence/frontend-redesign/light/desktop/accounts.png",
+        "docs/v3/evidence/frontend-redesign/light/mobile/accounts.png",
+        "docs/v3/evidence/frontend-redesign/dark/desktop/accounts.png",
+        "docs/v3/evidence/frontend-redesign/dark/mobile/accounts.png"
+      ],
+      "checks": [
+        {
+          "theme": "light",
+          "viewport": "desktop",
+          "width": 1440,
+          "h1": "Monitored Accounts",
+          "overflow_px": 0,
+          "body_chars": 3332,
+          "passed": true
+        },
+        {
+          "theme": "light",
+          "viewport": "mobile",
+          "width": 390,
+          "h1": "Monitored Accounts",
+          "overflow_px": 0,
+          "body_chars": 2950,
+          "passed": true
+        },
+        {
+          "theme": "dark",
+          "viewport": "desktop",
+          "width": 1440,
+          "h1": "Monitored Accounts",
+          "overflow_px": 0,
+          "body_chars": 3331,
+          "passed": true
+        },
+        {
+          "theme": "dark",
+          "viewport": "mobile",
+          "width": 390,
+          "h1": "Monitored Accounts",
+          "overflow_px": 0,
+          "body_chars": 2950,
+          "passed": true
+        }
+      ]
+    },
+    "/transactions": {
+      "screenshots": [
+        "docs/v3/evidence/frontend-redesign/light/desktop/transactions.png",
+        "docs/v3/evidence/frontend-redesign/light/mobile/transactions.png",
+        "docs/v3/evidence/frontend-redesign/dark/desktop/transactions.png",
+        "docs/v3/evidence/frontend-redesign/dark/mobile/transactions.png"
+      ],
+      "checks": [
+        {
+          "theme": "light",
+          "viewport": "desktop",
+          "width": 1440,
+          "h1": "Transaction Ledger",
+          "overflow_px": 0,
+          "body_chars": 3109,
+          "passed": true
+        },
+        {
+          "theme": "light",
+          "viewport": "mobile",
+          "width": 390,
+          "h1": "Transaction Ledger",
+          "overflow_px": 0,
+          "body_chars": 2727,
+          "passed": true
+        },
+        {
+          "theme": "dark",
+          "viewport": "desktop",
+          "width": 1440,
+          "h1": "Transaction Ledger",
+          "overflow_px": 0,
+          "body_chars": 3108,
+          "passed": true
+        },
+        {
+          "theme": "dark",
+          "viewport": "mobile",
+          "width": 390,
+          "h1": "Transaction Ledger",
+          "overflow_px": 0,
+          "body_chars": 2727,
+          "passed": true
+        }
+      ]
+    },
+    "/alerts": {
+      "screenshots": [
+        "docs/v3/evidence/frontend-redesign/light/desktop/alerts.png",
+        "docs/v3/evidence/frontend-redesign/light/mobile/alerts.png",
+        "docs/v3/evidence/frontend-redesign/dark/desktop/alerts.png",
+        "docs/v3/evidence/frontend-redesign/dark/mobile/alerts.png"
+      ],
+      "checks": [
+        {
+          "theme": "light",
+          "viewport": "desktop",
+          "width": 1440,
+          "h1": "Security Alerts",
+          "overflow_px": 0,
+          "body_chars": 3699,
+          "passed": true
+        },
+        {
+          "theme": "light",
+          "viewport": "mobile",
+          "width": 390,
+          "h1": "Security Alerts",
+          "overflow_px": 0,
+          "body_chars": 3317,
+          "passed": true
+        },
+        {
+          "theme": "dark",
+          "viewport": "desktop",
+          "width": 1440,
+          "h1": "Security Alerts",
+          "overflow_px": 0,
+          "body_chars": 3698,
+          "passed": true
+        },
+        {
+          "theme": "dark",
+          "viewport": "mobile",
+          "width": 390,
+          "h1": "Security Alerts",
+          "overflow_px": 0,
+          "body_chars": 3317,
+          "passed": true
+        }
+      ]
+    },
+    "/cases": {
+      "screenshots": [
+        "docs/v3/evidence/frontend-redesign/light/desktop/cases.png",
+        "docs/v3/evidence/frontend-redesign/light/mobile/cases.png",
+        "docs/v3/evidence/frontend-redesign/dark/desktop/cases.png",
+        "docs/v3/evidence/frontend-redesign/dark/mobile/cases.png"
+      ],
+      "checks": [
+        {
+          "theme": "light",
+          "viewport": "desktop",
+          "width": 1440,
+          "h1": "Case Management & Investigation",
+          "overflow_px": 0,
+          "body_chars": 5274,
+          "passed": true
+        },
+        {
+          "theme": "light",
+          "viewport": "mobile",
+          "width": 390,
+          "h1": "Case Management & Investigation",
+          "overflow_px": 0,
+          "body_chars": 4892,
+          "passed": true
+        },
+        {
+          "theme": "dark",
+          "viewport": "desktop",
+          "width": 1440,
+          "h1": "Case Management & Investigation",
+          "overflow_px": 0,
+          "body_chars": 5273,
+          "passed": true
+        },
+        {
+          "theme": "dark",
+          "viewport": "mobile",
+          "width": 390,
+          "h1": "Case Management & Investigation",
+          "overflow_px": 0,
+          "body_chars": 4892,
+          "passed": true
+        }
+      ]
+    },
+    "/graph": {
+      "screenshots": [
+        "docs/v3/evidence/frontend-redesign/light/desktop/graph.png",
+        "docs/v3/evidence/frontend-redesign/light/mobile/graph.png",
+        "docs/v3/evidence/frontend-redesign/dark/desktop/graph.png",
+        "docs/v3/evidence/frontend-redesign/dark/mobile/graph.png"
+      ],
+      "checks": [
+        {
+          "theme": "light",
+          "viewport": "desktop",
+          "width": 1440,
+          "h1": "Graph Network Correlation",
+          "overflow_px": 0,
+          "body_chars": 1674,
+          "passed": true
+        },
+        {
+          "theme": "light",
+          "viewport": "mobile",
+          "width": 390,
+          "h1": "Graph Network Correlation",
+          "overflow_px": 0,
+          "body_chars": 1200,
+          "passed": true
+        },
+        {
+          "theme": "dark",
+          "viewport": "desktop",
+          "width": 1440,
+          "h1": "Graph Network Correlation",
+          "overflow_px": 0,
+          "body_chars": 1673,
+          "passed": true
+        },
+        {
+          "theme": "dark",
+          "viewport": "mobile",
+          "width": 390,
+          "h1": "Graph Network Correlation",
+          "overflow_px": 0,
+          "body_chars": 1200,
+          "passed": true
+        }
+      ]
+    },
+    "/live-scoring": {
+      "screenshots": [
+        "docs/v3/evidence/frontend-redesign/light/desktop/live-scoring.png",
+        "docs/v3/evidence/frontend-redesign/light/mobile/live-scoring.png",
+        "docs/v3/evidence/frontend-redesign/dark/desktop/live-scoring.png",
+        "docs/v3/evidence/frontend-redesign/dark/mobile/live-scoring.png"
+      ],
+      "checks": [
+        {
+          "theme": "light",
+          "viewport": "desktop",
+          "width": 1440,
+          "h1": "Live ML Scoring",
+          "overflow_px": 0,
+          "body_chars": 2086,
+          "passed": true
+        },
+        {
+          "theme": "light",
+          "viewport": "mobile",
+          "width": 390,
+          "h1": "Live ML Scoring",
+          "overflow_px": 0,
+          "body_chars": 1704,
+          "passed": true
+        },
+        {
+          "theme": "dark",
+          "viewport": "desktop",
+          "width": 1440,
+          "h1": "Live ML Scoring",
+          "overflow_px": 0,
+          "body_chars": 2085,
+          "passed": true
+        },
+        {
+          "theme": "dark",
+          "viewport": "mobile",
+          "width": 390,
+          "h1": "Live ML Scoring",
+          "overflow_px": 0,
+          "body_chars": 1704,
+          "passed": true
+        }
+      ]
+    },
+    "/batch-scoring": {
+      "screenshots": [
+        "docs/v3/evidence/frontend-redesign/light/desktop/batch-scoring.png",
+        "docs/v3/evidence/frontend-redesign/light/mobile/batch-scoring.png",
+        "docs/v3/evidence/frontend-redesign/dark/desktop/batch-scoring.png",
+        "docs/v3/evidence/frontend-redesign/dark/mobile/batch-scoring.png"
+      ],
+      "checks": [
+        {
+          "theme": "light",
+          "viewport": "desktop",
+          "width": 1440,
+          "h1": "Batch CSV Scoring",
+          "overflow_px": 0,
+          "body_chars": 1325,
+          "passed": true
+        },
+        {
+          "theme": "light",
+          "viewport": "mobile",
+          "width": 390,
+          "h1": "Batch CSV Scoring",
+          "overflow_px": 0,
+          "body_chars": 943,
+          "passed": true
+        },
+        {
+          "theme": "dark",
+          "viewport": "desktop",
+          "width": 1440,
+          "h1": "Batch CSV Scoring",
+          "overflow_px": 0,
+          "body_chars": 1324,
+          "passed": true
+        },
+        {
+          "theme": "dark",
+          "viewport": "mobile",
+          "width": 390,
+          "h1": "Batch CSV Scoring",
+          "overflow_px": 0,
+          "body_chars": 943,
+          "passed": true
+        }
+      ]
+    },
+    "/simulator": {
+      "screenshots": [
+        "docs/v3/evidence/frontend-redesign/light/desktop/simulator.png",
+        "docs/v3/evidence/frontend-redesign/light/mobile/simulator.png",
+        "docs/v3/evidence/frontend-redesign/dark/desktop/simulator.png",
+        "docs/v3/evidence/frontend-redesign/dark/mobile/simulator.png"
+      ],
+      "checks": [
+        {
+          "theme": "light",
+          "viewport": "desktop",
+          "width": 1440,
+          "h1": "Streaming Simulator",
+          "overflow_px": 0,
+          "body_chars": 4305,
+          "passed": true
+        },
+        {
+          "theme": "light",
+          "viewport": "mobile",
+          "width": 390,
+          "h1": "Streaming Simulator",
+          "overflow_px": 0,
+          "body_chars": 3923,
+          "passed": true
+        },
+        {
+          "theme": "dark",
+          "viewport": "desktop",
+          "width": 1440,
+          "h1": "Streaming Simulator",
+          "overflow_px": 0,
+          "body_chars": 4287,
+          "passed": true
+        },
+        {
+          "theme": "dark",
+          "viewport": "mobile",
+          "width": 390,
+          "h1": "Streaming Simulator",
+          "overflow_px": 0,
+          "body_chars": 3923,
+          "passed": true
+        }
+      ]
+    },
+    "/models": {
+      "screenshots": [
+        "docs/v3/evidence/frontend-redesign/light/desktop/models.png",
+        "docs/v3/evidence/frontend-redesign/light/mobile/models.png",
+        "docs/v3/evidence/frontend-redesign/dark/desktop/models.png",
+        "docs/v3/evidence/frontend-redesign/dark/mobile/models.png"
+      ],
+      "checks": [
+        {
+          "theme": "light",
+          "viewport": "desktop",
+          "width": 1440,
+          "h1": "Model Intelligence & Lifecycle",
+          "overflow_px": 0,
+          "body_chars": 7046,
+          "passed": true
+        },
+        {
+          "theme": "light",
+          "viewport": "mobile",
+          "width": 390,
+          "h1": "Model Intelligence & Lifecycle",
+          "overflow_px": 0,
+          "body_chars": 6681,
+          "passed": true
+        },
+        {
+          "theme": "dark",
+          "viewport": "desktop",
+          "width": 1440,
+          "h1": "Model Intelligence & Lifecycle",
+          "overflow_px": 0,
+          "body_chars": 7062,
+          "passed": true
+        },
+        {
+          "theme": "dark",
+          "viewport": "mobile",
+          "width": 390,
+          "h1": "Model Intelligence & Lifecycle",
+          "overflow_px": 0,
+          "body_chars": 6633,
+          "passed": true
+        }
+      ]
+    },
+    "/data-import": {
+      "screenshots": [
+        "docs/v3/evidence/frontend-redesign/light/desktop/data-import.png",
+        "docs/v3/evidence/frontend-redesign/light/mobile/data-import.png",
+        "docs/v3/evidence/frontend-redesign/dark/desktop/data-import.png",
+        "docs/v3/evidence/frontend-redesign/dark/mobile/data-import.png"
+      ],
+      "checks": [
+        {
+          "theme": "light",
+          "viewport": "desktop",
+          "width": 1440,
+          "h1": "Data Ingestion",
+          "overflow_px": 0,
+          "body_chars": 2528,
+          "passed": true
+        },
+        {
+          "theme": "light",
+          "viewport": "mobile",
+          "width": 390,
+          "h1": "Data Ingestion",
+          "overflow_px": 0,
+          "body_chars": 1963,
+          "passed": true
+        },
+        {
+          "theme": "dark",
+          "viewport": "desktop",
+          "width": 1440,
+          "h1": "Data Ingestion",
+          "overflow_px": 0,
+          "body_chars": 2527,
+          "passed": true
+        },
+        {
+          "theme": "dark",
+          "viewport": "mobile",
+          "width": 390,
+          "h1": "Data Ingestion",
+          "overflow_px": 0,
+          "body_chars": 1963,
+          "passed": true
+        }
+      ]
+    },
+    "/audit": {
+      "screenshots": [
+        "docs/v3/evidence/frontend-redesign/light/desktop/audit.png",
+        "docs/v3/evidence/frontend-redesign/light/mobile/audit.png",
+        "docs/v3/evidence/frontend-redesign/dark/desktop/audit.png",
+        "docs/v3/evidence/frontend-redesign/dark/mobile/audit.png"
+      ],
+      "checks": [
+        {
+          "theme": "light",
+          "viewport": "desktop",
+          "width": 1440,
+          "h1": "Cryptographic Audit Trail",
+          "overflow_px": 0,
+          "body_chars": 8706,
+          "passed": true
+        },
+        {
+          "theme": "light",
+          "viewport": "mobile",
+          "width": 390,
+          "h1": "Cryptographic Audit Trail",
+          "overflow_px": 0,
+          "body_chars": 8324,
+          "passed": true
+        },
+        {
+          "theme": "dark",
+          "viewport": "desktop",
+          "width": 1440,
+          "h1": "Cryptographic Audit Trail",
+          "overflow_px": 0,
+          "body_chars": 8705,
+          "passed": true
+        },
+        {
+          "theme": "dark",
+          "viewport": "mobile",
+          "width": 390,
+          "h1": "Cryptographic Audit Trail",
+          "overflow_px": 0,
+          "body_chars": 8324,
+          "passed": true
+        }
+      ]
+    },
+    "/health": {
+      "screenshots": [
+        "docs/v3/evidence/frontend-redesign/light/desktop/health.png",
+        "docs/v3/evidence/frontend-redesign/light/mobile/health.png",
+        "docs/v3/evidence/frontend-redesign/dark/desktop/health.png",
+        "docs/v3/evidence/frontend-redesign/dark/mobile/health.png"
+      ],
+      "checks": [
+        {
+          "theme": "light",
+          "viewport": "desktop",
+          "width": 1440,
+          "h1": "System Health",
+          "overflow_px": 0,
+          "body_chars": 5142,
+          "passed": true
+        },
+        {
+          "theme": "light",
+          "viewport": "mobile",
+          "width": 390,
+          "h1": "System Health",
+          "overflow_px": 0,
+          "body_chars": 4760,
+          "passed": true
+        },
+        {
+          "theme": "dark",
+          "viewport": "desktop",
+          "width": 1440,
+          "h1": "System Health",
+          "overflow_px": 0,
+          "body_chars": 5141,
+          "passed": true
+        },
+        {
+          "theme": "dark",
+          "viewport": "mobile",
+          "width": 390,
+          "h1": "System Health",
+          "overflow_px": 0,
+          "body_chars": 4761,
+          "passed": true
+        }
+      ]
+    },
+    "/live-monitoring": {
+      "screenshots": [
+        "docs/v3/evidence/frontend-redesign/light/desktop/live-monitoring.png",
+        "docs/v3/evidence/frontend-redesign/light/mobile/live-monitoring.png",
+        "docs/v3/evidence/frontend-redesign/dark/desktop/live-monitoring.png",
+        "docs/v3/evidence/frontend-redesign/dark/mobile/live-monitoring.png"
+      ],
+      "checks": [
+        {
+          "theme": "light",
+          "viewport": "desktop",
+          "width": 1440,
+          "h1": "Live Monitoring",
+          "overflow_px": 0,
+          "body_chars": 3552,
+          "passed": true
+        },
+        {
+          "theme": "light",
+          "viewport": "mobile",
+          "width": 390,
+          "h1": "Live Monitoring",
+          "overflow_px": 0,
+          "body_chars": 3170,
+          "passed": true
+        },
+        {
+          "theme": "dark",
+          "viewport": "desktop",
+          "width": 1440,
+          "h1": "Live Monitoring",
+          "overflow_px": 0,
+          "body_chars": 3553,
+          "passed": true
+        },
+        {
+          "theme": "dark",
+          "viewport": "mobile",
+          "width": 390,
+          "h1": "Live Monitoring",
+          "overflow_px": 0,
+          "body_chars": 3170,
+          "passed": true
+        }
+      ]
+    }
+  },
+  "themes": {
+    "switcher_visible": true,
+    "dark_selected": true,
+    "stored_after_dark": "dark",
+    "dark_persists_reload": true,
+    "light_selected": true,
+    "system_selected": true,
+    "system_dark_resolves_dark": true,
+    "system_light_resolves_light": true,
+    "passed": true
+  },
+  "interactions": {
+    "login": {
+      "login_status": 200,
+      "url": "http://localhost:3000/dashboard",
+      "passed": true
+    },
+    "mobile_navigation": {
+      "opened": true,
+      "visible": true,
+      "passed": true
+    },
+    "dashboard": {
+      "charts_rendered": 2,
+      "kpi_present": true,
+      "priority_queue_present": true,
+      "passed": true
+    },
+    "accounts": {
+      "account_id": "ACC_UI_0010",
+      "row": "AC\n\nACC_UI_0010\n\nMonitored account\n\n\tCONFIRMED_MULE\t\nCritical\n\t\n91.9\n\t308 txns\t\n",
+      "drawer_open": true,
+      "drawer_text": "Account details\n\nAccount risk history \u00b7 ACC_UI_0010\n\nRisk scores, alerts, transactions and monitoring evidence for this ",
+      "passed": true
+    },
+    "transactions": {
+      "detail_dialog": true,
+      "flagged_filter": true,
+      "passed": true
+    },
+    "alerts": {
+      "detail_dialog": true,
+      "triage_controls": true,
+      "search_empty_state": true,
+      "passed": true
+    },
+    "cases": {
+      "tabs": true,
+      "timeline": true,
+      "investigation": true,
+      "passed": true
+    },
+    "graph": {
+      "account": "ACC_UI_0010",
+      "svg": true,
+      "zoom_fit_controls": true,
+      "legend": true,
+      "node_click": true,
+      "node_inspector": true,
+      "passed": true
+    },
+    "live_monitoring": {
+      "events_card": true,
+      "timeline_request": true,
+      "passed": true
+    },
+    "simulator": {
+      "run": "ui-redesign-1797667563",
+      "created": true,
+      "paused": true,
+      "resumed": true,
+      "stopped": true,
+      "passed": true
+    },
+    "live_scoring": {
+      "scored": true,
+      "passed": true
+    },
+    "models": {
+      "cards": 9,
+      "organization_visible": true,
+      "passed": true
+    },
+    "audit": {
+      "rows": 50,
+      "search_empty": true,
+      "passed": true
+    },
+    "health": {
+      "pipeline": true,
+      "refresh": true,
+      "passed": true
+    },
+    "data_import": {
+      "stepper": true,
+      "file_input": true,
+      "passed": true
+    },
+    "batch_scoring": {
+      "upload": true,
+      "warning": true,
+      "passed": true
+    },
+    "logout_login_and_password_toggle": {
+      "logout_redirect": true,
+      "password_type_before": "password",
+      "password_type_visible": "text",
+      "password_type_hidden": "password",
+      "relogin_status": 200,
+      "passed": true
+    }
+  },
+  "overflow": [],
+  "page_errors": [],
+  "console_errors": [],
+  "failed_requests": [],
+  "summary": {
+    "routes_checked": 14,
+    "route_failed_checks": [],
+    "theme_switcher_passed": true,
+    "interactions_passed": {
+      "login": true,
+      "mobile_navigation": true,
+      "dashboard": true,
+      "accounts": true,
+      "transactions": true,
+      "alerts": true,
+      "cases": true,
+      "graph": true,
+      "live_monitoring": true,
+      "simulator": true,
+      "live_scoring": true,
+      "models": true,
+      "audit": true,
+      "health": true,
+      "data_import": true,
+      "batch_scoring": true,
+      "logout_login_and_password_toggle": true
+    },
+    "overflow_findings": 0,
+    "page_errors": 0,
+    "console_errors": 0,
+    "failed_requests_5xx": 0,
+    "passed": true
+  },
+  "status": "PASS",
+  "duration_seconds": 528.11
+}

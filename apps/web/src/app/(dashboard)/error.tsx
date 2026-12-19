@@ -21,7 +21,7 @@ export default function DashboardError({
         No synthetic value is shown in place of a failed response. Retry after checking the
         backend logs.
       </p>
-      <pre className="mt-3 overflow-x-auto rounded bg-background p-3 text-[11px] font-mono">
+      <pre className="mt-3 overflow-x-auto rounded bg-background p-3 text-2xs font-mono">
         {error.digest ? `digest: ${error.digest}\n` : ""}
         {error.message || "Unknown rendering error"}
       </pre>

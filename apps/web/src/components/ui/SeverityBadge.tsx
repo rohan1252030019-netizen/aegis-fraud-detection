@@ -21,14 +21,14 @@ export function SeverityBadge({
       title={`${meta.label} severity. ${meta.description}`}
       aria-label={`${meta.label} alert severity`}
       className={cn(
-        "inline-flex h-5 items-center gap-1 rounded border px-1.5 text-2xs font-medium leading-none",
+        "inline-flex h-6 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium leading-none",
         meta.bg,
         meta.text,
         meta.border,
         className
       )}
     >
-      <Icon className="h-3 w-3 shrink-0" aria-hidden="true" />
+      <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
       <span>{meta.label}</span>
     </span>
   );

@@ -1,0 +1,135 @@
+{
+  "generated_at": "2026-12-18T13:39:07.041541+00:00",
+  "checks": {
+    "redis_down": {
+      "feature_store_status": "UNAVAILABLE",
+      "health_feature_store_status": "UNAVAILABLE",
+      "ingest_status": 200,
+      "drain": {
+        "claimed": 10,
+        "published": 9,
+        "duplicates": 0,
+        "failed": 1,
+        "dead_lettered": 0
+      },
+      "outbox_status": "PENDING",
+      "outbox_attempts": 1,
+      "processed_rows": 0
+    },
+    "redis_recovered": {
+      "drain": {
+        "claimed": 4,
+        "published": 4,
+        "duplicates": 0,
+        "failed": 0,
+        "dead_lettered": 0
+      },
+      "outbox_status": "PUBLISHED",
+      "processed_rows": 1,
+      "replayed_events_after_restart": 1,
+      "feature_status": "FRESH",
+      "feature_tx_count": 1
+    },
+    "neo4j_down": {
+      "graph_status": "UNAVAILABLE",
+      "graph_api_status": 200,
+      "graph_api_source": "sql",
+      "graph_api_degraded": true,
+      "drain": {
+        "claimed": 2,
+        "published": 1,
+        "duplicates": 0,
+        "failed": 1,
+        "dead_lettered": 0
+      },
+      "outbox_status": "PENDING",
+      "outbox_attempts": 1,
+      "processed_rows": 0,
+      "redis_already_applied": "FRESH"
+    },
+    "neo4j_recovered": {
+      "drain": {
+        "claimed": 4,
+        "published": 4,
+        "duplicates": 0,
+        "failed": 0,
+        "dead_lettered": 0
+      },
+      "outbox_status": "PUBLISHED",
+      "processed_rows": 1,
+      "backfill_transactions": 3,
+      "graph_api_status": 200,
+      "graph_api_source": "neo4j",
+      "edges": 1
+    },
+    "clickhouse_down": {
+      "status": "UNAVAILABLE",
+      "ingest_status": 200,
+      "drain": {
+        "claimed": 2,
+        "published": 0,
+        "duplicates": 0,
+        "failed": 2,
+        "dead_lettered": 0
+      },
+      "outbox_status": "PENDING",
+      "outbox_attempts": 1,
+      "processed_rows": 0
+    },
+    "clickhouse_recovered": {
+      "drain": {
+        "claimed": 5,
+        "published": 5,
+        "duplicates": 0,
+        "failed": 0,
+        "dead_lettered": 0
+      },
+      "outbox_status": "PUBLISHED",
+      "processed_rows": 1,
+      "backfill": {
+        "org_id": "449267b8-84db-4022-b20f-fdbb1ccb2bdd",
+        "events_scanned": 32,
+        "events_inserted": 27,
+        "scores_inserted": 0,
+        "skipped_existing": 5,
+        "pages": 1,
+        "batch_size": 50
+      },
+      "projected_event_ids": 32,
+      "reconciliation_status": "OK",
+      "stores": {
+        "clickhouse": "OK",
+        "neo4j": "OK",
+        "feature_store": "OK"
+      },
+      "mismatches": []
+    },
+    "reconciliation_drill": {
+      "cleared_keys": 52,
+      "mismatch_status": "MISMATCH",
+      "mismatch_stores": {
+        "clickhouse": "SKIPPED",
+        "neo4j": "OK",
+        "feature_store": "MISMATCH"
+      },
+      "mismatch_issues": [
+        {
+          "store": "feature_store",
+          "kind": "entity_key_count_mismatch",
+          "sql_account_entities": 8,
+          "sampled_entity_keys": 0,
+          "delta": 8
+        }
+      ],
+      "replayed_events": 4,
+      "repaired_status": "OK",
+      "repaired_stores": {
+        "clickhouse": "SKIPPED",
+        "neo4j": "OK",
+        "feature_store": "OK"
+      }
+    }
+  },
+  "status": "PASS",
+  "org_id": "449267b8-84db-4022-b20f-fdbb1ccb2bdd"
+}

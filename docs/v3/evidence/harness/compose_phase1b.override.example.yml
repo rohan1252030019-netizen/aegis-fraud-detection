@@ -1,0 +1,44 @@
+# Non-secret override used with docs/v3/evidence/harness/compose_phase1b.py.
+# It remaps host ports onto isolated loopback ports (so an unrelated service on
+# 8000/3000 is never touched) and turns the event-plane flags on inside the
+# stack. Secrets stay in a separate temp env file and are never committed.
+services:
+  postgres:
+    ports: !override
+      - "127.0.0.1:55432:5432"
+  redis:
+    ports: !override
+      - "127.0.0.1:56379:6379"
+  ml-service:
+    ports: !override
+      - "127.0.0.1:58080:8080"
+  api:
+    ports: !override
+      - "127.0.0.1:58000:8000"
+    environment:
+      EVENT_OUTBOX_ENABLED: "true"
+      EVENT_OUTBOX_CONSUMER_ENABLED: "true"
+      EVENT_OUTBOX_INGESTION_ENABLED: "true"
+      EVENT_OUTBOX_SCORING_ENABLED: "true"
+      EVENT_OUTBOX_ALERT_ENABLED: "true"
+      EVENT_OUTBOX_CASE_ENABLED: "true"
+      EVENT_OUTBOX_INVESTIGATION_ENABLED: "true"
+      EVENT_OUTBOX_WORKER_ENABLED: "true"
+  worker:
+    environment:
+      EVENT_OUTBOX_ENABLED: "true"
+      EVENT_OUTBOX_WORKER_ENABLED: "true"
+      EVENT_OUTBOX_POLL_INTERVAL_SECONDS: "2"
+      EVENT_OUTBOX_WORKER_BATCH_SIZE: "100"
+  beat:
+    environment:
+      EVENT_OUTBOX_ENABLED: "true"
+      EVENT_OUTBOX_WORKER_ENABLED: "true"
+      EVENT_OUTBOX_POLL_INTERVAL_SECONDS: "2"
+      EVENT_OUTBOX_WORKER_BATCH_SIZE: "100"
+  web:
+    ports: !override
+      - "127.0.0.1:53000:3000"
+  prometheus:
+    ports: !override
+      - "127.0.0.1:59090:9090"

@@ -1,9 +1,21 @@
 # AEGIS v3 — Target Architecture
 
-Status: **PARTIALLY IMPLEMENTED** — Phase 1 (event envelope + transactional
+Status: **PARTIALLY IMPLEMENTED** - Phase 1 (event envelope + transactional
 outbox) and Phase 1b (batch/lifecycle producers + Celery consumer) are in the
-code behind flags, benchmarked, and verified live through Redis/Celery on SQLite;
-later phases (Timescale, Redis features, Neo4j, ClickHouse) remain design-stage.
+code behind flags, benchmarked, verified live through Redis/Celery on SQLite,
+PostgreSQL and an isolated 9-service Docker Compose stack. Phase 2 (TimescaleDB
+shadow time-series store: optional `docker-compose.timescale.yml` override,
+guarded migration `0010_timescale_timeseries`, chunked resumable backfill and
+query-parity verification) is **VERIFIED** on a single-host synthetic fixture
+with flags off; API request-path cutover, live dual-write and production-volume
+benchmarks were not exercised. Phase 3 (Redis online feature store: versioned
+`aegis:feat:{org}:{entity}:v1` hashes with TTL, atomic Lua updates,
+velocity/pass-through/device/geo features from `transaction.ingested`, explicit
+freshness/lag/stale states, event-id idempotency and `/system/pipeline-health` +
+CLI exposure) is **VERIFIED** on an isolated single-host Redis 7.4.9 container
+with synthetic data; online reads remain shadow/diagnostic and are not cut over
+into scoring. Later phases (Neo4j, ClickHouse, stateful investigations, live UI)
+remain design-stage.
 Companion: `REPOSITORY_AUDIT.md`, `IMPLEMENTATION_TRACKER.md`
 
 ## 1. Principles
@@ -31,6 +43,11 @@ Companion: `REPOSITORY_AUDIT.md`, `IMPLEMENTATION_TRACKER.md`
 
 The `core` profile must remain green at all times. `analytics` and `graph` are
 optional and are not claimed as verified until their checks run on real services.
+Phase 2 adds the TimescaleDB piece as an optional Compose override
+(`docker compose -f docker-compose.yml -f docker-compose.timescale.yml ...`):
+it swaps only the `postgres` image/volume for `timescale/timescaledb-ha:pg16`
+(which includes pgvector) while the base `pgvector/pgvector:pg16` service stays
+the default.
 
 ## 3. Logical architecture
 
@@ -84,8 +101,19 @@ claimed.
 The live Phase 1b run (Redis 7.0.15 in WSL2 + Celery 5.6.3, isolated SQLite)
 verified this path end to end: 14/14 scenarios, 800/800 events claimed and
 published by two workers, crash recovery in 1.51 s and graceful restart in
-7.631 s. The PostgreSQL and Docker Compose variants remain blocked on this host;
-see `evidence/2026-12-15-live-broker.md`.
+7.631 s (`evidence/2026-12-15-live-broker.md`). PostgreSQL 16.16 in WSL2 was then
+verified separately: 9 migrations applied and rolled back, 22-table schema parity,
+`FOR UPDATE SKIP LOCKED` multi-worker claiming with no lost increments after the
+atomic projection upsert fix (`fffefe2`), stale-lease/retry/dead-letter/tenant
+semantics, connection-termination recovery, and a live PostgreSQL + Redis/Celery
+scenario suite (`evidence/2026-12-15-postgresql-verification.md`,
+`evidence/2026-12-15-live-pg-redis-celery.md`). The 9-service Docker Compose
+topology (postgres, migrate, redis, api, ml-service, web, worker, beat,
+prometheus) was verified on 2026-12-16 in an isolated project: migrations and
+health checks passed, a real producer event drained through beat + Celery worker
+via Redis in 1.867 s, and PostgreSQL, Redis and outbox state survived both a
+restart and a `down`/`up` recreate (`evidence/2026-12-16-phase1b-compose-closure.md`).
+This is single-host Docker Desktop verification, not a production deployment.
 
 ## 4. Event envelope
 
@@ -112,10 +140,38 @@ with the validation error, never silently dropped.
 
 - **Postgres/SQLite (OLTP):** existing tables + outbox + consumer checkpoints +
   dead letters. Remains the source of truth for cases and audit.
-- **Redis:** online feature keys `aegis:feat:{org}:{entity}:v{n}` with TTL, atomic
-  `HINCRBY`/script updates, and a freshness timestamp. Never the only copy.
-- **TimescaleDB:** `transactions` hypertable by `occurred_at`, compression and
-  retention policies, continuous aggregates for entity velocity.
+- **Redis (Phase 3, verified behind flags):** online feature keys
+  `aegis:feat:{org}:{entity}:v1` with TTL, `schema_version`, `updated_at` and
+  `last_event_at`, updated atomically by one Lua script per
+  `transaction.ingested` event (`app/services/feature_store.py`). Sender and
+  receiver velocities (1 h/24 h), pass-through ratio, cumulative totals,
+  device set/`is_new_device` and geo state are derived from the outbox event and
+  never become the only copy (`transactions` is authoritative). Idempotency is
+  keyed by event id in a TTL'd Redis marker plus SQL `event_processed`;
+  redelivery and `rebuild_projection` replays do not double-count. Reads report
+  `FRESH|STALE|MISSING|SCHEMA_MISMATCH|UNAVAILABLE` with freshness age, event
+  lag and `usable_for_scoring` (false when stale, disabled, or
+  `REDIS_FEATURES_READS_ENABLED=false`); exposed in `/system/pipeline-health`
+  `services.feature_store`, `GET /system/feature-store/entities/{entity_id}`
+  and `scripts/redis_features.py` (`status|read|clear`, bounded `SCAN`).
+  `EVENT_OUTBOX_TRANSACTION_ENABLED`, `REDIS_FEATURES_ENABLED` and
+  `REDIS_FEATURES_READS_ENABLED` default to `false`; streaming producer emits a
+  deterministic event per inserted transaction only when explicitly enabled;
+  a Redis failure makes the outbox consumer retry instead of losing the event.
+  Online features are shadow/diagnostic and scoring is not cut over. Verified
+  2026-12-17 (`evidence/2026-12-17-redis-features-phase3.md`).
+- **TimescaleDB (Phase 2, shadow behind flags):** v2 `transactions` stays the
+  source of truth; optional `Timescale` override runs
+  `timescale/timescaledb-ha:pg16` (ships TimescaleDB + pgvector) with a guarded
+  `timeseries_transactions` hypertable keyed on `(org_id, transaction_id,
+  timestamp)`, compression (7 days, segment by `org_id`) and retention
+  (365 days) policies, a daily `timeseries_daily_entity_features` continuous
+  aggregate, and resumable backfill checkpoints (`timeseries_backfill_state` /
+  `timeseries_backfill_chunks`). `TIMESCALE_ENABLED`,
+  `TIMESCALE_READS_ENABLED` and `TIMESCALE_BACKFILL_CHUNK_SIZE` default off;
+  `scripts/timescale_backfill.py` runs backfill/parity. Base Postgres profile
+  (`pgvector/pgvector:pg16`) is unchanged and treats migration 0010 as a guarded
+  no-op. Verified 2026-12-17 (`evidence/2026-12-17-timescale-phase2.md`).
 - **ClickHouse:** append-only event/score tables, `ReplacingMergeTree` by event id,
   tenant/time sort keys for analytics.
 - **Neo4j:** account/device/beneficiary/transaction projection; idempotent `MERGE`

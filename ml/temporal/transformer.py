@@ -499,7 +499,7 @@ class TemporalTransformerEngine:
                 "reason": "Insufficient labelled accounts to train (need at least 6).",
             }
 
-        rng = random.Random(seed)
+        rng = random.Random(seed)  # noqa: S311 - deterministic synthetic/seed usage, not cryptographic
         shuffled = list(accounts)
         rng.shuffle(shuffled)
         n_test = max(1, int(round(len(shuffled) * test_fraction)))

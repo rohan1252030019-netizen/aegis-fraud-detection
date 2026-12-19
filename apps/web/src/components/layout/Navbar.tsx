@@ -1,14 +1,15 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import axios from "axios";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, Search } from "lucide-react";
-import { ThemeToggle } from "@/components/layout/ThemeToggle";
+import { ChevronRight, LogOut, Menu, Search, UserRound } from "lucide-react";
+import { ThemeSwitcher } from "@/components/layout/ThemeSwitcher";
 import { QuickFindDialog } from "@/components/ui/QuickFindDialog";
-import { BASE_URL, isDemoMode } from "@/lib/api";
-import { navTitleForPath } from "@/lib/nav";
-import { useAuth } from "@/hooks/useAuth";
+import { BASE_URL, isDemoMode, api } from "@/lib/api";
+import { navLabelForPath } from "@/lib/nav";
+import { AUTH_REFRESH_KEY, clearAuthSession, useAuth } from "@/hooks/useAuth";
 import { roleLabel } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 
@@ -16,17 +17,17 @@ interface NavbarProps {
   onOpenMobileMenu: () => void;
 }
 
-
 type ApiState = "checking" | "ready" | "degraded" | "offline";
 
 export function Navbar({ onOpenMobileMenu }: NavbarProps) {
   const pathname = usePathname();
   const auth = useAuth();
   const demo = isDemoMode();
-  const [time, setTime] = useState<string>("");
   const [quickFindOpen, setQuickFindOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [isMac, setIsMac] = useState(false);
   const [apiState, setApiState] = useState<ApiState>("checking");
+  const profileRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -48,18 +49,25 @@ export function Navbar({ onOpenMobileMenu }: NavbarProps) {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  // True UTC clock, not local browser time labelled as UTC.
   useEffect(() => {
-    const update = () => setTime(new Date().toISOString().slice(11, 19));
-    update();
-    const interval = setInterval(update, 1000);
-    return () => clearInterval(interval);
-  }, []);
+    if (!profileOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (profileRef.current && !profileRef.current.contains(event.target as Node)) setProfileOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setProfileOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [profileOpen]);
 
-  // Live readiness probe. Demo mode does not probe the network.
   useEffect(() => {
     if (demo) {
-      setApiState("checking");
+      setApiState("ready");
       return;
     }
     let active = true;
@@ -83,104 +91,145 @@ export function Navbar({ onOpenMobileMenu }: NavbarProps) {
     };
   }, [demo]);
 
-  const currentTitle = navTitleForPath(pathname);
-  const orgId = auth.orgId;
+  const currentLabel = navLabelForPath(pathname);
+  const displayName = auth.user?.full_name || "Signed-in user";
+  const displayEmail = auth.user?.email || "identity not reported";
+  const role = roleLabel(auth.role ?? auth.user?.role ?? null);
+  const initials =
+    displayName
+      .split(" ")
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase())
+      .join("") || "AU";
 
-  const statusConfig: Record<ApiState, { label: string; short: string; dot: string; text: string }> = {
-    ready: { label: "API ready", short: "Ready", dot: "bg-success", text: "text-foreground" },
-    degraded: { label: "API degraded", short: "Degraded", dot: "bg-warning", text: "text-warning" },
-    offline: { label: "API unreachable", short: "Offline", dot: "bg-danger", text: "text-danger" },
-    checking: { label: "Readiness unknown", short: "Unknown", dot: "bg-muted-foreground/60", text: "text-muted-foreground" },
+  const statusConfig: Record<ApiState, { label: string; dot: string; text: string }> = {
+    ready: { label: demo ? "Demo" : "System ready", dot: "bg-success", text: "text-muted-foreground" },
+    degraded: { label: "Degraded", dot: "bg-warning", text: "text-warning" },
+    offline: { label: "Offline", dot: "bg-danger", text: "text-danger" },
+    checking: { label: "Checking", dot: "bg-muted-foreground/50", text: "text-muted-foreground" },
   };
-  const status = demo
-    ? { label: "API not probed (demo)", short: "Demo", dot: "bg-muted-foreground/60", text: "text-muted-foreground" }
-    : statusConfig[apiState];
+  const status = statusConfig[apiState];
+
+  async function signOut() {
+    try {
+      await api.post("/auth/logout", {
+        refresh_token: window.localStorage.getItem(AUTH_REFRESH_KEY) ?? undefined,
+      });
+    } catch {
+      // Local sign-out still proceeds if the API is unreachable.
+    }
+    clearAuthSession();
+    window.location.replace("/login");
+  }
 
   return (
     <>
-      <header className="sticky top-0 z-30 flex h-14 w-full items-center justify-between gap-3 border-b border-border bg-background px-4 md:px-6">
-        <div className="flex min-w-0 items-center gap-2">
+      <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between gap-3 border-b border-border bg-background/95 px-4 backdrop-blur-sm md:px-8">
+        <div className="flex min-w-0 items-center gap-2.5">
           <button
             type="button"
             onClick={onOpenMobileMenu}
             aria-label="Open navigation"
-            className="-ml-1 rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground md:hidden"
+            className="-ml-1 rounded-lg p-2 text-muted-foreground hover:bg-hover hover:text-foreground md:hidden"
           >
             <Menu className="h-5 w-5" aria-hidden="true" />
           </button>
 
-          <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[13px]">
-            <span className="hidden text-muted-foreground sm:inline">AEGIS</span>
-            <span className="hidden text-muted-foreground/50 sm:inline" aria-hidden="true">/</span>
-            <span className="truncate font-medium text-foreground" aria-current="page">{currentTitle}</span>
+          <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-sm">
+            <Link href="/dashboard" className="hidden text-muted-foreground hover:text-foreground sm:inline">
+              AEGIS
+            </Link>
+            <ChevronRight className="hidden h-4 w-4 text-muted-foreground/60 sm:inline" aria-hidden="true" />
+            <span className="truncate font-medium text-foreground" aria-current="page">
+              {currentLabel}
+            </span>
           </nav>
-
-          {/* Environment marker: explicit text, never implied by colour alone. */}
-          <span
-            className={cn(
-              "ml-1 hidden h-5 items-center rounded border px-1.5 text-2xs font-medium leading-none sm:inline-flex",
-              demo
-                ? "border-warning/30 bg-warning/[0.07] text-warning"
-                : "border-border bg-card text-muted-foreground"
-            )}
-            title={
-              demo
-                ? "Demo mode: all data is synthetic and exports are blocked."
-                : "Live mode: data comes from the AEGIS API."
-            }
-          >
-            {demo ? "Demo data" : "Live"}
-          </span>
         </div>
 
-        <div className="flex items-center gap-1.5 md:gap-2">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => setQuickFindOpen(true)}
-            className="flex h-8 cursor-pointer items-center gap-2 rounded-md border border-input bg-card px-2.5 text-xs text-muted-foreground shadow-xs transition-colors hover:border-muted-foreground/40 hover:text-foreground md:w-56"
+            className="hidden h-9 w-48 cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs text-muted-foreground shadow-xs transition-colors hover:bg-hover hover:text-foreground lg:flex xl:w-64"
+            aria-label="Open search"
           >
-            <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span className="hidden flex-1 truncate text-left sm:inline">Search…</span>
-            <span className="sm:hidden">Find</span>
-            <kbd className="hidden rounded border border-border bg-muted px-1 font-mono text-2xs leading-4 text-muted-foreground sm:inline-block">
+            <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="flex-1 truncate text-left">Search accounts, cases...</span>
+            <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-2xs leading-4 text-muted-foreground">
               {isMac ? "⌘K" : "Ctrl K"}
             </kbd>
           </button>
-
-          <div className="mx-1 hidden h-5 w-px bg-border lg:block" aria-hidden="true" />
-
-          <span
-            className="hidden font-mono text-2xs tabular-nums text-muted-foreground lg:inline"
-            title="Coordinated Universal Time"
+          <button
+            type="button"
+            onClick={() => setQuickFindOpen(true)}
+            aria-label="Search"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground shadow-xs hover:bg-hover hover:text-foreground lg:hidden"
           >
-            {time ? `${time} UTC` : "--:--:-- UTC"}
-          </span>
+            <Search className="h-4 w-4" aria-hidden="true" />
+          </button>
 
-          <div
-            className={cn("hidden items-center gap-1.5 px-1 text-xs sm:flex", status.text)}
-            role="status"
-            aria-live="polite"
-            title={
-              demo
-                ? "Demo mode: readiness is not probed."
-                : `Backend /health/ready probe: ${status.label}`
-            }
+          <Link
+            href="/health"
+            className="hidden items-center gap-2 rounded-lg border border-border bg-card px-2.5 py-2 text-xs font-medium text-muted-foreground shadow-xs transition-colors hover:bg-hover sm:inline-flex"
+            title="System health"
           >
-            <span className={cn("h-1.5 w-1.5 rounded-full", status.dot)} aria-hidden="true" />
-            <span className="hidden xl:inline">{status.label}</span>
-            <span className="xl:hidden">{status.short}</span>
+            <span className={cn("h-2 w-2 rounded-full", status.dot)} aria-hidden="true" />
+            <span className={status.text}>{status.label}</span>
+          </Link>
+
+          <ThemeSwitcher />
+
+          <div className="relative" ref={profileRef}>
+            <button
+              type="button"
+              onClick={() => setProfileOpen((value) => !value)}
+              aria-haspopup="menu"
+              aria-expanded={profileOpen}
+              aria-label="Open profile menu"
+              className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-1.5 text-sm shadow-xs transition-colors hover:bg-hover"
+            >
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-2xs font-semibold text-primary">
+                {initials}
+              </span>
+              <span className="hidden max-w-[130px] truncate text-xs font-medium text-foreground xl:inline">
+                {displayName}
+              </span>
+            </button>
+            {profileOpen && (
+              <div
+                role="menu"
+                aria-label="Profile menu"
+                className="absolute right-0 top-11 z-50 w-64 overflow-hidden rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-lg animate-zoom-in"
+              >
+                <div className="border-b border-border px-3 py-2.5">
+                  <p className="truncate text-sm font-semibold text-foreground">{displayName}</p>
+                  <p className="truncate text-xs text-muted-foreground">{displayEmail}</p>
+                  <p className="mt-1 inline-flex rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                    {role}
+                  </p>
+                </div>
+                <Link
+                  href="/health"
+                  role="menuitem"
+                  onClick={() => setProfileOpen(false)}
+                  className="mt-1 flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-hover hover:text-foreground"
+                >
+                  <UserRound className="h-4 w-4" aria-hidden="true" />
+                  System health
+                </Link>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={signOut}
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-muted-foreground hover:bg-hover hover:text-foreground"
+                >
+                  <LogOut className="h-4 w-4" aria-hidden="true" />
+                  Sign out
+                </button>
+              </div>
+            )}
           </div>
-
-          <span
-            className="hidden items-center gap-1 text-xs text-muted-foreground 2xl:flex"
-            title={orgId ? `Tenant org_id: ${orgId}` : "The backend did not report an org_id."}
-          >
-            <span className="font-mono">org {orgId ? orgId.slice(0, 8) : "—"}</span>
-            <span aria-hidden="true">·</span>
-            <span>{roleLabel(auth.role ?? auth.user?.role ?? null)}</span>
-          </span>
-
-          <ThemeToggle />
         </div>
       </header>
 
